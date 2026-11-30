@@ -1,7 +1,7 @@
 /// テキストファイルを本文要素に変換する（フォークで追加）。
 ///
 /// 1. 文字コードの判別（[PlainTextNovelParser.decodeDetailed]）：
-///    BOM → BOM の無い UTF-16 → UTF-8 → Shift_JIS / EUC-JP の順に試す。
+///    BOM → BOM の無い UTF-16 → ISO-2022-JP → UTF-8 → Shift_JIS / EUC-JP の順に試す。
 /// 2. 本文の掃除（[PlainTextNovelParser.cleanMarkup]、任意）：HTML のタグ・
 ///    青空文庫の注記を取り除く。
 /// 3. ルビ（｜漢字《かんじ》）と傍点の解析。
@@ -65,6 +65,11 @@ class PlainTextNovelParser {
     final bomless = hasUtf16Bom ? null : _decodeBomlessUtf16(bytes);
     if (bomless != null) {
       return (text: bomless, encoding: 'UTF-16', errors: 0);
+    }
+    // JIS（ISO-2022-JP）は 7 ビットなので、UTF-8 として読む前に見分ける
+    if (!hasUtf16Bom && looksLikeIso2022Jp(bytes)) {
+      final jis = decodeIso2022Jp(bytes);
+      return (text: jis.text, encoding: 'ISO-2022-JP', errors: jis.errors);
     }
     try {
       return (

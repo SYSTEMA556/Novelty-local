@@ -17,6 +17,7 @@ import 'package:novelty/screens/database_maintenance_screen.dart';
 import 'package:novelty/screens/migration_progress_splash.dart';
 import 'package:novelty/screens/migration_recovery_screen.dart';
 import 'package:novelty/services/backup_service.dart';
+import 'package:novelty/theme/novelty_design.dart';
 import 'package:novelty/utils/font_family.dart';
 import 'package:novelty/utils/settings_provider.dart';
 import 'package:novelty/widgets/network_fallback_snackbar.dart';
@@ -309,10 +310,12 @@ class _AppWithSettings extends ConsumerWidget {
               ColorScheme.fromSeed(
                 seedColor: const Color.fromARGB(255, 179, 220, 226),
               );
+          // 暗いテーマは暗い配色で作る（フォークで修正）
           final darkColorSchema =
               darkDynamic ??
               ColorScheme.fromSeed(
                 seedColor: const Color.fromARGB(255, 179, 220, 226),
+                brightness: Brightness.dark,
               );
 
           return MaterialApp.router(
@@ -321,12 +324,10 @@ class _AppWithSettings extends ConsumerWidget {
             supportedLocales: appSupportedLocales,
             localizationsDelegates: appLocalizationsDelegates,
             themeMode: settings.themeMode,
-            theme: ThemeData(
-              colorScheme: colorScheme,
-              fontFamily: appUiFontFamily,
-            ),
-            darkTheme: ThemeData(
-              colorScheme: darkColorSchema,
+            // 見た目の決まりは novelty_design.dart（フォークで追加）
+            theme: noveltyTheme(colorScheme, fontFamily: appUiFontFamily),
+            darkTheme: noveltyTheme(
+              darkColorSchema,
               fontFamily: appUiFontFamily,
             ),
             routerConfig: router,

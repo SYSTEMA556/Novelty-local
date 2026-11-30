@@ -13,6 +13,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:novelty/local_library/folder_scan.dart';
 import 'package:novelty/local_library/local_library_models.dart';
 import 'package:novelty/local_library/local_library_providers.dart';
+import 'package:novelty/screens/local_text_reader_page.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 /// 取り込み方法を選ぶボトムシートを表示する。
@@ -49,6 +50,16 @@ Future<void> showLocalImportSheet(BuildContext context, WidgetRef ref) {
             onTap: () async {
               Navigator.pop(sheetContext);
               await importFromFiles(context, ref);
+            },
+          ),
+          // 以前は「もっと」にあったもの（取り込みと同じ場所にまとめた）
+          ListTile(
+            leading: const Icon(Icons.file_open_outlined),
+            title: const Text('取り込まずに1つだけ開く'),
+            subtitle: const Text('本棚に入れず、その場で読書画面に表示します'),
+            onTap: () async {
+              Navigator.pop(sheetContext);
+              await openLocalTextFile(context);
             },
           ),
         ],

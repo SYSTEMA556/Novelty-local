@@ -24,6 +24,15 @@ void main() {
     expect(pin.snippet.startsWith('一つ目の文。二つ目の文'), isTrue);
   });
 
+  test('英文の目印は単語の間の空白を残す', () {
+    expect(
+      joinSnippet('', '  In the flow of time,  my friend '),
+      'In the flow of time, my friend',
+    );
+    expect(joinSnippet('It ends.', 'Next one'), 'It ends. Next one');
+    expect(joinSnippet('一つ目。', '　二つ目'), '一つ目。二つ目');
+  });
+
   test('しおりは保存して読み戻せ、前の版の読書位置も読める', () {
     final position = ReadingPosition(
       offsets: const {'v': 1},

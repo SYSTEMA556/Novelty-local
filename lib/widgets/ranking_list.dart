@@ -103,7 +103,8 @@ class RankingList extends HookConsumerWidget {
             crossAxisCount: 2,
             mainAxisSpacing: 8,
             crossAxisSpacing: 8,
-            childAspectRatio: 0.72,
+            // 題名3行＋ひとこと＋札が収まる高さ（空きを作りすぎない）
+            childAspectRatio: 0.86,
           ),
           itemCount:
               rankingState.novels.length +
@@ -186,9 +187,10 @@ class RankingCard extends StatelessWidget {
     return NovelCard(
       title: novel.title ?? 'タイトルなし',
       colorSeed: '${novel.source.name}:${genreId ?? ''}',
+      colorVariant: novel.title,
       rank: rank,
       label: genre,
-      blurb: novelCardBlurb(novel.story),
+      blurb: novelCardBlurb(novel.story, maxLength: 90),
       badge: status,
       meta: meta.isEmpty ? null : meta,
       onTap: () {

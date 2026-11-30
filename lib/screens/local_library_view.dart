@@ -16,17 +16,16 @@ import 'package:novelty/local_library/local_library_models.dart';
 import 'package:novelty/local_library/local_library_providers.dart';
 import 'package:novelty/local_library/read_aloud_playlist.dart';
 import 'package:novelty/local_library/work_meta_detector.dart';
+import 'package:novelty/local_library/work_title.dart';
 import 'package:novelty/screens/local_author_works_page.dart';
 import 'package:novelty/screens/local_bookmarks_page.dart';
 import 'package:novelty/screens/local_import.dart';
-import 'package:novelty/screens/local_meta_rules_page.dart';
-import 'package:novelty/screens/local_text_options_sheet.dart';
+import 'package:novelty/screens/local_maintenance_page.dart';
 import 'package:novelty/screens/local_work_reader_page.dart';
 import 'package:novelty/screens/read_aloud_playlist_sheet.dart';
 import 'package:novelty/utils/settings_provider.dart';
 import 'package:novelty/widgets/indexed_list.dart';
 import 'package:novelty/widgets/novel_card.dart';
-import 'package:novelty/widgets/reading_dictionary_sheet.dart';
 
 /// ローカル作品の並び順。
 enum LocalSort {
@@ -300,11 +299,28 @@ class LocalLibraryView extends HookConsumerWidget {
             ),
       [allWorks, sortPositions, debouncedQuery, sort.value, profiles, reader],
     );
-    // おすすめ順のときの順位（グリッドのカードに出す）
-    final rankOf = useMemoized(
-      () => {for (var i = 0; i < works.length; i++) works[i].id: i + 1},
+    // 同じ作品の版違い（「(2)」付きのコピーや「校正」付き）を1枚にまとめる
+    final grouped = useMemoized(
+      () => groupWorkVersions(works, readIds: positions.keys.toSet()),
       [works],
     );
+    final shown = grouped.heads;
+    // おすすめ順のときの順位（グリッドのカードに出す）
+    final rankOf = useMemoized(
+      () => {for (var i = 0; i < shown.length; i++) shown[i].id: i + 1},
+      [shown],
+    );
+    // 作品を開く（版違いがあれば、どの版かを選んでから）
+    Future<void> open(LocalWork work) async {
+      final versions = grouped.versions[work.id];
+      final chosen = versions == null
+          ? work
+          : await showWorkVersionsSheet(context, versions, positions);
+      if (chosen != null && context.mounted) {
+        await openLocalWork(context, chosen);
+      }
+    }
+
     final groups = useMemoized(
       () => allWorks == null
           ? const <AuthorGroup>[]
@@ -353,55 +369,63 @@ class LocalLibraryView extends HookConsumerWidget {
               ],
             ),
           IconButton(
-            icon: const Icon(Icons.bookmarks_outlined),
-            tooltip: 'しおり一覧',
-            onPressed: () => unawaited(
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const LocalBookmarksPage(),
-                ),
-              ),
-            ),
+            icon: const Icon(Icons.queue_music),
+            tooltip: '連続再生リスト',
+            onPressed: () => unawaited(showReadAloudPlaylistSheet(context)),
           ),
           IconButton(
             icon: const Icon(Icons.add),
             tooltip: '取り込み',
             onPressed: () => unawaited(showLocalImportSheet(context, ref)),
           ),
+          // よく使うものだけを残し、取り込みや作者の判定は別の画面にまとめた
           PopupMenuButton<String>(
             tooltip: 'その他',
             onSelected: (value) {
               switch (value) {
-                case 'rules':
+                case 'reading':
                   unawaited(
                     Navigator.of(context).push(
                       MaterialPageRoute<void>(
-                        builder: (_) => const LocalMetaRulesPage(),
+                        builder: (_) => const LocalBookmarksPage(),
                       ),
                     ),
                   );
-                case 'redetect':
-                  unawaited(runRedetectAll(context, ref));
                 case 'display':
                   unawaited(showLocalDisplayDialog(context, ref));
-                case 'text':
-                  unawaited(showLocalTextOptionsSheet(context, ref));
-                case 'dictionary':
-                  unawaited(showReadingDictionarySheet(context));
-                case 'playlist':
-                  unawaited(showReadAloudPlaylistSheet(context));
-                case 'rescan':
-                  unawaited(showRescanSheet(context, ref));
+                case 'maintenance':
+                  unawaited(
+                    Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const LocalMaintenancePage(),
+                      ),
+                    ),
+                  );
               }
             },
             itemBuilder: (_) => const [
-              PopupMenuItem(value: 'playlist', child: Text('連続再生リスト')),
-              PopupMenuItem(value: 'dictionary', child: Text('読み方の辞書')),
-              PopupMenuItem(value: 'rescan', child: Text('取り込んだフォルダを再スキャン')),
-              PopupMenuItem(value: 'display', child: Text('表示の設定（リスト／グリッド）')),
-              PopupMenuItem(value: 'text', child: Text('テキストの読み込み設定')),
-              PopupMenuItem(value: 'rules', child: Text('作者の読み取りルール')),
-              PopupMenuItem(value: 'redetect', child: Text('全作品の作者を再判定')),
+              PopupMenuItem(
+                value: 'reading',
+                child: ListTile(
+                  leading: Icon(Icons.history),
+                  title: Text('読みかけの作品'),
+                ),
+              ),
+              PopupMenuItem(
+                value: 'display',
+                child: ListTile(
+                  leading: Icon(Icons.grid_view_rounded),
+                  title: Text('表示の設定'),
+                ),
+              ),
+              PopupMenuDivider(),
+              PopupMenuItem(
+                value: 'maintenance',
+                child: ListTile(
+                  leading: Icon(Icons.inventory_2_outlined),
+                  title: Text('取り込みと整理…'),
+                ),
+              ),
             ],
           ),
         ],
@@ -435,7 +459,7 @@ class LocalLibraryView extends HookConsumerWidget {
               }
               final countText = isAuthorMode
                   ? '${groups.length} 人'
-                  : '${works.length} / ${all.length} 件';
+                  : '${shown.length} / ${all.length} 件';
               return Column(
                 children: [
                   Padding(
@@ -478,7 +502,7 @@ class LocalLibraryView extends HookConsumerWidget {
                           )
                         : grid != null
                         ? GridIndexedList<LocalWork>(
-                            items: works,
+                            items: shown,
                             options: grid,
                             showIndex: sort.value == LocalSort.title,
                             labelOf: (work) =>
@@ -486,32 +510,34 @@ class LocalLibraryView extends HookConsumerWidget {
                             tileBuilder: (context, work) => _WorkGridTile(
                               work: work,
                               position: positions[work.id],
+                              versionCount:
+                                  grouped.versions[work.id]?.length ?? 1,
                               showName: grid.showNames,
                               // おすすめ順では、上からの順位を付ける
                               rank: sort.value == LocalSort.picks
                                   ? rankOf[work.id]
                                   : null,
-                              onTap: () =>
-                                  unawaited(openLocalWork(context, work)),
+                              onTap: () => unawaited(open(work)),
                               onLongPress: () => unawaited(
                                 showLocalWorkActions(context, ref, work),
                               ),
                             ),
                           )
                         : IndexedList(
-                            itemCount: works.length,
+                            itemCount: shown.length,
                             // 見出しが意味を持つのはタイトル順のときだけ
                             showIndex: sort.value == LocalSort.title,
                             labelOf: (index) => KanaIndex.labelOf(
-                              workReading(works[index], reader),
+                              workReading(shown[index], reader),
                             ),
                             itemBuilder: (context, index) {
-                              final work = works[index];
+                              final work = shown[index];
                               return LocalWorkTile(
                                 work: work,
                                 position: positions[work.id],
-                                onTap: () =>
-                                    unawaited(openLocalWork(context, work)),
+                                versionCount:
+                                    grouped.versions[work.id]?.length ?? 1,
+                                onTap: () => unawaited(open(work)),
                                 onLongPress: () => unawaited(
                                   showLocalWorkActions(context, ref, work),
                                 ),
@@ -784,12 +810,14 @@ class _WorkGridTile extends ConsumerWidget {
     required this.onTap,
     required this.onLongPress,
     this.rank,
+    this.versionCount = 1,
   });
 
   final LocalWork work;
   final ReadingPosition? position;
   final bool showName;
   final int? rank;
+  final int versionCount;
   final VoidCallback onTap;
   final VoidCallback onLongPress;
 
@@ -811,8 +839,9 @@ class _WorkGridTile extends ConsumerWidget {
     final author = profiles.effectiveName(work.author);
     final progress = pos?.progress;
     return NovelCard(
-      title: work.title,
+      title: displayTitleOf(work.title),
       colorSeed: 'local:${author ?? ''}',
+      colorVariant: work.title,
       rank: rank,
       label: author,
       badge: pos == null
@@ -820,7 +849,10 @@ class _WorkGridTile extends ConsumerWidget {
           : (progress ?? 0) >= 0.97
           ? '読了'
           : '読みかけ',
-      meta: '${(work.charCount / 10000).toStringAsFixed(1)}万字',
+      meta: [
+        if (versionCount > 1) '$versionCount版',
+        '${(work.charCount / 10000).toStringAsFixed(1)}万字',
+      ].join('・'),
       progress: pos == null ? null : progress,
       onTap: onTap,
       onLongPress: onLongPress,
@@ -1225,11 +1257,15 @@ class LocalWorkTile extends ConsumerWidget {
     this.showLastRead = false,
     this.showAuthor = true,
     this.trailing,
+    this.versionCount = 1,
     super.key,
   });
 
   /// 作品。
   final LocalWork work;
+
+  /// 版違いの数（まとめて1行にしているとき）。
+  final int versionCount;
 
   /// 読書位置（未読なら null）。
   final ReadingPosition? position;
@@ -1258,6 +1294,7 @@ class LocalWorkTile extends ConsumerWidget {
     final details = [
       if (showAuthor && author != null) author,
       if (work.manualMeta) '手修正',
+      if (versionCount > 1) '$versionCount版',
       formatCharCount(work.charCount),
       if (pos != null) '${(pos.progress * 100).round()}%',
       if (pos != null && showLastRead) formatDateTime(pos.updatedAt),
@@ -1268,7 +1305,11 @@ class LocalWorkTile extends ConsumerWidget {
         pos == null ? Icons.description_outlined : Icons.bookmark,
         color: pos == null ? null : Theme.of(context).colorScheme.primary,
       ),
-      title: Text(work.title, maxLines: 2, overflow: TextOverflow.ellipsis),
+      title: Text(
+        displayTitleOf(work.title),
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+      ),
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1320,3 +1361,59 @@ T useSettledValue<T>(T value, Duration delay, {bool immediateWhen = false}) {
   }, [value, immediateWhen]);
   return settled.value;
 }
+
+/// 版違いの中から、どれを開くか選ぶ（フォークで追加）。
+Future<LocalWork?> showWorkVersionsSheet(
+  BuildContext context,
+  List<LocalWork> versions,
+  Map<String, ReadingPosition> positions,
+) {
+  return showModalBottomSheet<LocalWork>(
+    context: context,
+    useSafeArea: true,
+    builder: (sheetContext) {
+      final theme = Theme.of(sheetContext);
+      return SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+              child: Text(
+                '${displayTitleOf(versions.first.title)}（${versions.length}版）',
+                style: theme.textTheme.titleMedium,
+              ),
+            ),
+            Flexible(
+              child: ListView(
+                shrinkWrap: true,
+                children: [
+                  for (final work in versions)
+                    LocalWorkTile(
+                      work: work,
+                      position: positions[work.id],
+                      showAuthor: false,
+                      onTap: () => Navigator.pop(sheetContext, work),
+                      // 版の見分けには、元のファイル名がいちばん確か
+                      trailing: SizedBox(
+                        width: 96,
+                        child: Text(
+                          work.fileName,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.end,
+                          style: theme.textTheme.labelSmall,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    },
+  );
+}
+

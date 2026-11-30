@@ -1,4 +1,4 @@
-/// Shift_JIS（CP932）と EUC-JP のデコーダ（フォークで追加）。
+/// Shift_JIS（CP932）・EUC-JP・ISO-2022-JP（JIS）のデコーダ（フォークで追加）。
 ///
 /// 依存パッケージを増やさないよう、対応表（japanese_legacy_tables.dart）を
 /// zlib + base64 で埋め込み、初回使用時に Uint16List へ展開する。
@@ -139,6 +139,96 @@ LegacyDecodeResult decodeEucJp(List<int> bytes) {
     } else {
       units.add(code);
       i += length - 1;
+    }
+    if (units.length >= 4096) flush();
+  }
+  flush();
+  return LegacyDecodeResult(out.toString(), errors, kana);
+}
+
+/// ISO-2022-JP（JIS コード。古いメールやテキストに多い）らしいか。
+///
+/// 全部が 7 ビットの文字で、漢字の始まりの合図（ESC $ B など）を含むもの。
+/// 7 ビットなので UTF-8 としても「読めてしまう」ため、UTF-8 より先に調べる。
+bool looksLikeIso2022Jp(List<int> bytes) {
+  var escapes = 0;
+  for (var i = 0; i < bytes.length; i++) {
+    final b = bytes[i];
+    if (b >= 0x80) return false;
+    if (b == 0x1B && i + 2 < bytes.length && bytes[i + 1] == 0x24) {
+      final c = bytes[i + 2];
+      if (c == 0x42 || c == 0x40 || c == 0x28) escapes++;
+    }
+  }
+  return escapes > 0;
+}
+
+/// ISO-2022-JP として読む。
+///
+/// 合図（ESC の並び）で「英数字」「漢字（JIS X 0208）」「補助漢字（JIS X 0212）」
+/// 「半角カナ」を切り替える。漢字は EUC-JP と同じ表を使う（1バイト目と2バイト目に
+/// 0x80 を足すと EUC-JP になる）。
+LegacyDecodeResult decodeIso2022Jp(List<int> bytes) {
+  final out = StringBuffer();
+  final units = <int>[];
+  var errors = 0;
+  var kana = 0;
+  void flush() {
+    out.write(String.fromCharCodes(units));
+    units.clear();
+  }
+
+  // 0: 英数字　1: 漢字　2: 補助漢字　3: 半角カナ
+  var mode = 0;
+  for (var i = 0; i < bytes.length; i++) {
+    final b = bytes[i];
+    if (b == 0x1B && i + 2 < bytes.length) {
+      final b1 = bytes[i + 1];
+      final b2 = bytes[i + 2];
+      if (b1 == 0x24 && (b2 == 0x42 || b2 == 0x40)) {
+        mode = 1;
+        i += 2;
+        continue;
+      }
+      if (b1 == 0x24 && b2 == 0x28 && i + 3 < bytes.length) {
+        mode = bytes[i + 3] == 0x44 ? 2 : 1;
+        i += 3;
+        continue;
+      }
+      if (b1 == 0x28) {
+        mode = b2 == 0x49 ? 3 : 0;
+        i += 2;
+        continue;
+      }
+    }
+    if (b == 0x0A || b == 0x0D || mode == 0) {
+      // 改行で英数字に戻る決まりもあるので、改行はそのまま書く
+      units.add(b);
+    } else if (mode == 3) {
+      if (b >= 0x21 && b <= 0x5F) {
+        units.add(0xFF61 + b - 0x21);
+        kana++;
+      } else {
+        units.add(b);
+      }
+    } else {
+      final t = i + 1 < bytes.length ? bytes[i + 1] : -1;
+      if (b >= 0x21 && b <= 0x7E && t >= 0x21 && t <= 0x7E) {
+        final index = (b - 0x21) * 94 + (t - 0x21);
+        final code = mode == 2 ? _euc212[index] : _euc[index];
+        if (code == 0) {
+          errors++;
+          units.add(_replacement);
+        } else {
+          units.add(code);
+        }
+        i++;
+      } else if (b == 0x20 || b == 0x09) {
+        units.add(b);
+      } else {
+        errors++;
+        units.add(_replacement);
+      }
     }
     if (units.length >= 4096) flush();
   }

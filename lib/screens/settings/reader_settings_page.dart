@@ -10,6 +10,7 @@ import 'package:novelty/read_aloud/voicevox_models.dart';
 import 'package:novelty/utils/reader_appearance.dart';
 import 'package:novelty/utils/settings_provider.dart';
 import 'package:novelty/widgets/read_aloud_bar.dart';
+import 'package:novelty/widgets/reading_dictionary_sheet.dart';
 import 'package:novelty/widgets/tap_zone_guide.dart';
 
 /// 閲覧設定ページ
@@ -428,6 +429,13 @@ class ReaderSettingsPage extends ConsumerWidget {
         ),
         const _VoicevoxDiagnosis(),
         const _VoicevoxModelList(),
+        // 読み方の辞書（以前はローカル本棚のメニューにあった）
+        ListTile(
+          leading: const Icon(Icons.spellcheck),
+          title: const Text('読み方の辞書'),
+          subtitle: const Text('読み間違える言葉や英単語の読みを登録します'),
+          onTap: () => unawaited(showReadingDictionarySheet(context)),
+        ),
         const Padding(
           padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
           child: Text(

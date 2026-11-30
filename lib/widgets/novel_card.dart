@@ -10,18 +10,13 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:novelty/theme/novelty_design.dart';
 
 /// [seed]（ジャンルや作者）ごとに決まった、カードの背景色。
 ///
 /// 同じ [seed] なら毎回同じ色になる。白い文字が読めるよう暗めにする。
-Color novelCardColor(String seed) {
-  // 文字列から 0〜359 の色相を決める（FNV-1a）
-  var hash = 0x811c9dc5;
-  for (final unit in seed.codeUnits) {
-    hash = ((hash ^ unit) * 0x01000193) & 0xffffffff;
-  }
-  return HSLColor.fromAHSL(1, (hash % 360).toDouble(), 0.42, 0.32).toColor();
-}
+Color novelCardColor(String seed, {String? variant}) =>
+    NoveltyCardPalette.base(seed, variant: variant);
 
 /// あらすじから、カードに載せるひとこと（最初の一文）を作る。
 ///
@@ -44,6 +39,7 @@ class NovelCard extends StatelessWidget {
     required this.title,
     required this.colorSeed,
     required this.onTap,
+    this.colorVariant,
     this.rank,
     this.label,
     this.blurb,
@@ -59,6 +55,9 @@ class NovelCard extends StatelessWidget {
 
   /// 背景色を決める文字列（ジャンルや作者）。
   final String colorSeed;
+
+  /// 色を少しずらす文字列（題名など。同じジャンルのカードを見分けるため）。
+  final String? colorVariant;
 
   /// 順位（無ければ出さない）。
   final int? rank;
@@ -84,11 +83,16 @@ class NovelCard extends StatelessWidget {
   /// 長押ししたとき。
   final VoidCallback? onLongPress;
 
+  // 1〜3位の数字の色（金・銀・銅）
+  static const _medals = [
+    Color(0xFFFFD54F),
+    Color(0xFFE0E0E0),
+    Color(0xFFFFB47A),
+  ];
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final base = novelCardColor(colorSeed);
-    final dark = HSLColor.fromColor(base).withLightness(0.18).toColor();
     const onCard = Colors.white;
     final dim = onCard.withValues(alpha: 0.78);
     final rankValue = rank;
@@ -101,122 +105,108 @@ class NovelCard extends StatelessWidget {
     return Card(
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
+      elevation: 1,
+      shadowColor: Colors.black54,
       child: InkWell(
         onTap: onTap,
         onLongPress: onLongPress,
         child: Ink(
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [base, dark],
+            gradient: NoveltyCardPalette.gradient(
+              colorSeed,
+              variant: colorVariant,
             ),
           ),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 150),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // 順位と見出し
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (rankValue != null)
-                        Text(
-                          '$rankValue',
-                          style: theme.textTheme.headlineSmall?.copyWith(
-                            color: rankValue <= 3
-                                ? const Color(0xFFFFD54F)
-                                : onCard,
-                            fontWeight: FontWeight.w900,
-                            height: 1,
-                          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              NoveltySpace.m,
+              NoveltySpace.m,
+              NoveltySpace.m,
+              NoveltySpace.s + 2,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // 順位と見出し
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    if (rankValue != null) ...[
+                      Text(
+                        '$rankValue',
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                          color: rankValue <= 3
+                              ? _medals[rankValue - 1]
+                              : onCard,
+                          fontWeight: FontWeight.w900,
+                          fontStyle: FontStyle.italic,
+                          height: 1,
                         ),
-                      const Spacer(),
-                      if (labelText != null)
-                        Flexible(
-                          flex: 4,
-                          child: Text(
-                            labelText,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.end,
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: dim,
-                            ),
-                          ),
-                        ),
+                      ),
+                      const SizedBox(width: NoveltySpace.s),
                     ],
+                    if (labelText != null)
+                      Flexible(child: NoveltyPill(labelText)),
+                  ],
+                ),
+                const SizedBox(height: NoveltySpace.s),
+                // 題名（サムネイルの太い見出しの代わり）
+                Text(
+                  title,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: onCard,
+                    fontWeight: FontWeight.w800,
+                    height: 1.3,
                   ),
-                  const SizedBox(height: 6),
-                  // 題名（サムネイルの太い見出しの代わり）
-                  Text(
-                    title,
-                    maxLines: 4,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      color: onCard,
-                      fontWeight: FontWeight.bold,
-                      height: 1.25,
-                    ),
-                  ),
-                  if (blurbText != null) ...[
-                    const SizedBox(height: 6),
-                    Text(
+                ),
+                if (blurbText != null) ...[
+                  const SizedBox(height: NoveltySpace.xs + 2),
+                  Flexible(
+                    child: Text(
                       blurbText,
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(color: dim),
+                      overflow: TextOverflow.fade,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: dim,
+                        height: 1.45,
+                      ),
                     ),
-                  ],
-                  const Spacer(),
-                  const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      if (badgeText != null)
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 1,
-                          ),
-                          decoration: BoxDecoration(
-                            border: Border.all(color: dim),
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(
-                            badgeText,
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: onCard,
-                            ),
-                          ),
-                        ),
-                      const SizedBox(width: 6),
-                      if (metaText != null)
-                        Expanded(
-                          child: Text(
-                            metaText,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.end,
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: dim,
-                            ),
-                          ),
-                        ),
-                    ],
                   ),
-                  if (progressValue != null) ...[
-                    const SizedBox(height: 6),
-                    LinearProgressIndicator(
-                      value: progressValue,
-                      color: onCard,
-                      backgroundColor: onCard.withValues(alpha: 0.25),
-                    ),
-                  ],
                 ],
-              ),
+                const Spacer(),
+                Row(
+                  children: [
+                    if (badgeText != null) NoveltyPill(badgeText),
+                    const SizedBox(width: NoveltySpace.s),
+                    if (metaText != null)
+                      Expanded(
+                        child: Text(
+                          metaText,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.end,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: dim,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                if (progressValue != null) ...[
+                  const SizedBox(height: NoveltySpace.s),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(999),
+                    child: LinearProgressIndicator(
+                      value: progressValue,
+                      minHeight: 3,
+                      color: onCard,
+                      backgroundColor: onCard.withValues(alpha: 0.2),
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
         ),

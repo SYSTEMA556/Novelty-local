@@ -29,12 +29,11 @@ PinnedBookmark pinnedBookmarkAt(
   final index = segmentIndex.clamp(0, segments.length - 1);
   final start = segments[index].start;
   // 冒頭の文字：その文から続けて、30文字ほどになるまでつなぐ
-  final buffer = StringBuffer();
+  var text = '';
   for (var i = index; i < segments.length; i++) {
-    buffer.write(segments[i].text.replaceAll(RegExp(r'\s+'), ''));
-    if (buffer.length >= pinnedSnippetLength) break;
+    text = joinSnippet(text, segments[i].text);
+    if (text.length >= pinnedSnippetLength) break;
   }
-  final text = buffer.toString();
   final snippet = text.length > pinnedSnippetLength
       ? '${text.substring(0, pinnedSnippetLength)}…'
       : text;
@@ -44,6 +43,41 @@ PinnedBookmark pinnedBookmarkAt(
     snippet: snippet,
     createdAt: now ?? DateTime.now(),
   );
+}
+
+/// しおりの冒頭の文をつなぐ。
+///
+/// 空白は1つに縮める（英文の単語の区切りは残す）。日本語の字下げの全角空白は
+/// 取り除く。英語の文どうしは空白を挟んでつなぐ。
+String joinSnippet(String head, String next) {
+  final tidy = next
+      .replaceAll(RegExp(r'[\s\u3000]+'), ' ')
+      .trim();
+  if (tidy.isEmpty) return head;
+  if (head.isEmpty) return tidy;
+  final ascii = RegExp('[A-Za-z0-9.,!?;:\'"]');
+  final needsSpace =
+      ascii.hasMatch(head[head.length - 1]) && ascii.hasMatch(tidy[0]);
+  return needsSpace ? '$head $tidy' : '$head$tidy';
+}
+
+/// しおりの場所が近すぎる（同じ文に挟んだ）とみなす文字数。
+const _samePinDistance = 20;
+
+void _showPinSnack(BuildContext context, String message, VoidCallback? undo) {
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 3),
+        // 「外す」があっても時間で消す（画面を移っても残り続けないように）
+        persist: false,
+        content: Text(message),
+        action: undo == null
+            ? null
+            : SnackBarAction(label: '外す', onPressed: undo),
+      ),
+    );
 }
 
 /// 今の場所にしおりを挟む。3つ埋まっていたら、どれと入れ替えるかを選ぶ。
@@ -59,6 +93,11 @@ Future<void> addPinnedBookmark(
   final pin = pinnedBookmarkAt(document, segmentIndex);
   final notifier = ref.read(readingPositionsProvider.notifier);
   final pins = ref.read(readingPositionsProvider).value?[workId]?.pins ?? [];
+  // 同じ所に二重に挟まない
+  if (pins.any((p) => (p.offset - pin.offset).abs() < _samePinDistance)) {
+    _showPinSnack(context, 'ここにはもうしおりがあります', null);
+    return;
+  }
 
   int? replaceIndex;
   if (pins.length >= ReadingPosition.maxPins) {
@@ -79,17 +118,11 @@ Future<void> addPinnedBookmark(
   }
   notifier.addPin(workId, pin, replaceIndex: replaceIndex);
   if (!context.mounted) return;
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(
-      SnackBar(
-        content: Text('しおりを挟みました（${_percent(pin.fraction)}）'),
-        action: SnackBarAction(
-          label: '外す',
-          onPressed: () => notifier.removePin(workId, pin),
-        ),
-      ),
-    );
+  _showPinSnack(
+    context,
+    'しおりを挟みました（${_percent(pin.fraction)}）',
+    () => notifier.removePin(workId, pin),
+  );
 }
 
 /// しおりの一覧で選んだこと。
@@ -182,7 +215,10 @@ class _PinLabel extends StatelessWidget {
   }
 }
 
-String _percent(double fraction) => '${(fraction * 100).toStringAsFixed(1)}%';
+// ほぼ最初（0.0% と出るところ）は「冒頭」と出す（目次や題名が目印になって分かりにくいため）
+String _percent(double fraction) => fraction < 0.0005
+    ? '冒頭'
+    : '${(fraction * 100).toStringAsFixed(1)}%';
 
 // ---- Web 小説（なろう・カクヨム）のしおり ----
 
@@ -214,6 +250,17 @@ Future<void> addWebPin(
   final notifier = ref.read(webPinsProvider.notifier);
   await ref.read(webPinsProvider.future);
   final mine = notifier.pinsOf(source, workId);
+  // 同じ話の同じ所に二重に挟まない
+  if (mine.any(
+    (p) =>
+        p.episode == episode &&
+        (p.offset - pin.offset).abs() < _samePinDistance,
+  )) {
+    if (context.mounted) {
+      _showPinSnack(context, 'ここにはもうしおりがあります', null);
+    }
+    return;
+  }
   WebPin? replace;
   if (mine.length >= WebPin.maxPerWork) {
     if (!context.mounted) return;
@@ -234,18 +281,11 @@ Future<void> addWebPin(
   }
   await notifier.add(pin, replace: replace);
   if (!context.mounted) return;
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(
-      SnackBar(
-        duration: const Duration(seconds: 2),
-        content: Text('しおりを挟みました（第$episode話・${_percent(pin.fraction)}）'),
-        action: SnackBarAction(
-          label: '外す',
-          onPressed: () => unawaited(notifier.remove(pin)),
-        ),
-      ),
-    );
+  _showPinSnack(
+    context,
+    'しおりを挟みました（第$episode話・${_percent(pin.fraction)}）',
+    () => unawaited(notifier.remove(pin)),
+  );
 }
 
 /// Web 小説の作品のしおりの一覧を出し、選んだしおりとすることを返す。

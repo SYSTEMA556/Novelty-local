@@ -14,11 +14,12 @@ import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:novelty/local_library/local_library_models.dart';
 import 'package:novelty/local_library/local_library_providers.dart';
+import 'package:novelty/local_library/work_title.dart';
 import 'package:novelty/screens/local_work_reader_page.dart';
 import 'package:novelty/screens/novel_page.dart';
 import 'package:novelty/sites/novel_source.dart';
+import 'package:novelty/theme/novelty_design.dart';
 import 'package:novelty/utils/web_pins.dart';
-import 'package:novelty/widgets/novel_card.dart';
 import 'package:novelty/widgets/pinned_bookmarks_sheet.dart';
 
 /// しおりの出どころ。
@@ -108,7 +109,7 @@ class AllPinsView extends ConsumerWidget {
               timeline: pin.fraction,
               order: pin.fraction,
               origin: PinOrigin.local,
-              title: work.title,
+              title: displayTitleOf(work.title),
               snippet: pin.snippet,
               place: pinPercent(pin.fraction),
               createdAt: pin.createdAt,
@@ -189,8 +190,6 @@ class _BookPinsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final first = pins.first;
     final theme = Theme.of(context);
-    final base = novelCardColor(first.colorSeed);
-    final dark = HSLColor.fromColor(base).withLightness(0.16).toColor();
     const onCard = Colors.white;
     final dim = onCard.withValues(alpha: 0.75);
     final timeline = [for (final p in pins) ?p.timeline];
@@ -198,17 +197,22 @@ class _BookPinsCard extends StatelessWidget {
     return Card(
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
-      elevation: 2,
+      elevation: 1,
+      shadowColor: Colors.black54,
       child: Ink(
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [base, dark],
+          gradient: NoveltyCardPalette.gradient(
+            first.colorSeed,
+            variant: first.title,
           ),
         ),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 12, 6, 8),
+          padding: const EdgeInsets.fromLTRB(
+            NoveltySpace.l,
+            NoveltySpace.m + 2,
+            NoveltySpace.s,
+            NoveltySpace.s,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -244,9 +248,30 @@ class _BookPinsCard extends StatelessWidget {
                   child: _PinTimeline(points: timeline, color: onCard),
                 ),
               const SizedBox(height: 4),
+              // 外すときは横にすべらせる（× ボタンは押し間違えやすいのでやめた）
               for (final pin in pins)
-                InkWell(
-                  borderRadius: BorderRadius.circular(8),
+                Dismissible(
+                  key: ValueKey('${pin.bookKey}:${pin.order}:${pin.createdAt}'),
+                  direction: DismissDirection.endToStart,
+                  onDismissed: (_) => pin.remove(),
+                  background: Container(
+                    alignment: Alignment.centerRight,
+                    padding: const EdgeInsets.only(right: NoveltySpace.l),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.28),
+                      borderRadius: BorderRadius.circular(NoveltyRadius.s),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.bookmark_remove_outlined, color: onCard),
+                        SizedBox(width: NoveltySpace.xs),
+                        Text('外す', style: TextStyle(color: onCard)),
+                      ],
+                    ),
+                  ),
+                  child: InkWell(
+                  borderRadius: BorderRadius.circular(NoveltyRadius.s),
                   onTap: () => pin.open(readAloud: false),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 6),
@@ -289,14 +314,9 @@ class _BookPinsCard extends StatelessWidget {
                           tooltip: 'ここから読み上げ',
                           onPressed: () => pin.open(readAloud: true),
                         ),
-                        IconButton(
-                          visualDensity: VisualDensity.compact,
-                          icon: Icon(Icons.close, color: dim, size: 20),
-                          tooltip: '外す',
-                          onPressed: pin.remove,
-                        ),
                       ],
                     ),
+                  ),
                   ),
                 ),
             ],
@@ -362,16 +382,48 @@ class _OriginChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.labelSmall;
+    // 暗いカードの上：半透明の札に、出どころの色の点
+    if (onDark) {
+      return Container(
+        padding: const EdgeInsets.fromLTRB(6, 2, 8, 2),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.16),
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(
+                color: origin.color,
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white, width: 1.2),
+              ),
+            ),
+            const SizedBox(width: 5),
+            Text(
+              origin.label,
+              style: style?.copyWith(
+                color: Colors.white,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
-        color: onDark ? Colors.white : origin.color.withValues(alpha: 0.12),
-        border: Border.all(color: onDark ? Colors.white : origin.color),
-        borderRadius: BorderRadius.circular(4),
+        color: origin.color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
         origin.label,
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+        style: style?.copyWith(
           color: origin.color,
           fontWeight: FontWeight.bold,
         ),

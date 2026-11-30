@@ -12,6 +12,24 @@ void main() {
       expect(PlainTextNovelParser.decode(bytes), '吾輩は猫である');
     });
 
+    test('ISO-2022-JP（JIS）をデコードできる', () {
+      // 「漢字のテスト、abc\n二行目」を ISO-2022-JP にしたもの
+      final bytes = Uint8List.fromList([
+        27, 36, 66, 52, 65, 59, 122, 36, 78, 37, 70, 37, 57, 37, 72, 33, 34, //
+        27, 40, 66, 97, 98, 99, 10, 27, 36, 66, 70, 115, 57, 84, 76, 92, //
+        27, 40, 66,
+      ]);
+      final result = PlainTextNovelParser.decodeDetailed(bytes);
+      expect(result.text, '漢字のテスト、abc\n二行目');
+      expect(result.encoding, 'ISO-2022-JP');
+      expect(result.errors, 0);
+    });
+
+    test('ESC を含まない ASCII は UTF-8 のまま', () {
+      final bytes = Uint8List.fromList(utf8.encode('plain text'));
+      expect(PlainTextNovelParser.decodeDetailed(bytes).encoding, 'UTF-8');
+    });
+
     test('BOM付きUTF-8はBOMを除いてデコードする', () {
       final bytes = Uint8List.fromList([0xEF, 0xBB, 0xBF, ...utf8.encode('猫')]);
       expect(PlainTextNovelParser.decode(bytes), '猫');
