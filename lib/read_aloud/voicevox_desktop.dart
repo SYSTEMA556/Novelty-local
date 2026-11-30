@@ -711,19 +711,6 @@ typedef _Ptr = Pointer<Void>;
 
 /// voicevox_core.dll の関数たち（厨房の isolate の中だけで使う）。
 class _Core {
-  _Core._(this._lib);
-
-  final DynamicLibrary _lib;
-  late final _ToMessage _message = _lib
-      .lookupFunction<Pointer<Utf8> Function(Int32), _ToMessage>(
-        'voicevox_error_result_to_message',
-      );
-  late final _JsonFree _jsonFree = _lib
-      .lookupFunction<Void Function(Pointer<Utf8>), _JsonFree>(
-        'voicevox_json_free',
-      );
-  _Ptr _synth = nullptr;
-
   factory _Core.open({
     required String core,
     required String ort,
@@ -774,6 +761,20 @@ class _Core {
     });
     return c;
   }
+
+  _Core._(this._lib);
+
+  final DynamicLibrary _lib;
+  late final _ToMessage _message = _lib
+      .lookupFunction<Pointer<Utf8> Function(Int32), _ToMessage>(
+        'voicevox_error_result_to_message',
+      );
+  late final _JsonFree _jsonFree = _lib
+      .lookupFunction<Void Function(Pointer<Utf8>), _JsonFree>(
+        'voicevox_json_free',
+      );
+  _Ptr _synth = nullptr;
+
 
   void _check(String step, int code) {
     if (code == 0) return;
