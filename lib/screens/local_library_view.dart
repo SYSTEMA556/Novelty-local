@@ -10,11 +10,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:novelty/local_library/author_profiles.dart';
+import 'package:novelty/local_library/book_tags.dart';
 import 'package:novelty/local_library/kana_index.dart';
 import 'package:novelty/local_library/kanji_reader.dart';
 import 'package:novelty/local_library/local_library_models.dart';
 import 'package:novelty/local_library/local_library_providers.dart';
 import 'package:novelty/local_library/read_aloud_playlist.dart';
+import 'package:novelty/local_library/reading_journal.dart';
 import 'package:novelty/local_library/work_meta_detector.dart';
 import 'package:novelty/local_library/work_title.dart';
 import 'package:novelty/screens/local_author_works_page.dart';
@@ -24,6 +26,7 @@ import 'package:novelty/screens/local_maintenance_page.dart';
 import 'package:novelty/screens/local_work_reader_page.dart';
 import 'package:novelty/screens/read_aloud_playlist_sheet.dart';
 import 'package:novelty/utils/settings_provider.dart';
+import 'package:novelty/widgets/book_record_sheet.dart';
 import 'package:novelty/widgets/indexed_list.dart';
 import 'package:novelty/widgets/novel_card.dart';
 
@@ -39,7 +42,22 @@ enum LocalSort {
   recent('最近読んだ順'),
 
   /// おすすめ順（最近読んだ・読みかけ・新しく入れた作品を上に）。フォークで追加。
-  picks('おすすめ順');
+  picks('おすすめ順'),
+
+  /// 文字数が多い順（読み終えるのに時間がかかる順）。フォークで追加。
+  longest('文字数が多い順'),
+
+  /// 文字数が少ない順（すぐ読める順）。フォークで追加。
+  shortest('文字数が少ない順'),
+
+  /// 読み終えるまでの残りの時間が短い順（読みかけの続きを片付けたいとき）。
+  remaining('残りの読書時間が短い順'),
+
+  /// 評価が高い順（付けていない作品は後ろ）。フォークで追加。
+  rating('評価が高い順'),
+
+  /// ジャンル順（内容のタグごとにまとめる）。フォークで追加。
+  genre('ジャンル順');
 
   const LocalSort(this.label);
 
@@ -66,6 +84,7 @@ List<LocalWork> filterAndSortWorks(
   AuthorProfiles profiles = AuthorProfiles.empty,
   KanjiReader? reader,
   DateTime? now,
+  Map<String, JournalEntry> journal = const {},
 }) {
   final readings = <String, String>{};
   String readingOf(LocalWork w) =>
@@ -73,8 +92,25 @@ List<LocalWork> filterAndSortWorks(
   int byTitle(LocalWork a, LocalWork b) =>
       KanaIndex.compare(readingOf(a), readingOf(b));
 
-  final q = query.trim().toLowerCase();
+  // 「#恋愛」のように # で始まる語はタグで絞り込む（ほかの語と組み合わせられる）
+  final words = query.trim().split(RegExp(r'\s+'));
+  final tagWords = [
+    for (final w in words)
+      if (w.length > 1 && (w.startsWith('#') || w.startsWith('＃')))
+        w.substring(1),
+  ];
+  final q = [
+    for (final w in words)
+      if (!(w.length > 1 && (w.startsWith('#') || w.startsWith('＃')))) w,
+  ].join(' ').toLowerCase();
+  bool hasTags(LocalWork w) {
+    final tags = localTagsOf(w, journal[w.id]);
+    return tagWords.every((t) => tags.any((tag) => tag.contains(t)));
+  }
+
   bool matches(LocalWork w) {
+    if (tagWords.isNotEmpty && !hasTags(w)) return false;
+    if (q.isEmpty) return true;
     if (w.title.toLowerCase().contains(q)) return true;
     if (KanaIndex.sortKey(readingOf(w)).contains(KanaIndex.sortKey(q))) {
       return true;
@@ -83,7 +119,9 @@ List<LocalWork> filterAndSortWorks(
     return author?.toLowerCase().contains(q) ?? false;
   }
 
-  final result = q.isEmpty ? [...works] : works.where(matches).toList();
+  final result = q.isEmpty && tagWords.isEmpty
+      ? [...works]
+      : works.where(matches).toList();
 
   switch (sort) {
     case LocalSort.title:
@@ -108,6 +146,52 @@ List<LocalWork> filterAndSortWorks(
       result.sort((a, b) {
         final byScore = scores[b.id]!.compareTo(scores[a.id]!);
         return byScore != 0 ? byScore : byTitle(a, b);
+      });
+    case LocalSort.longest:
+      result.sort((a, b) {
+        final c = b.charCount.compareTo(a.charCount);
+        return c != 0 ? c : byTitle(a, b);
+      });
+    case LocalSort.shortest:
+      result.sort((a, b) {
+        final c = a.charCount.compareTo(b.charCount);
+        return c != 0 ? c : byTitle(a, b);
+      });
+    case LocalSort.remaining:
+      // 読みかけの作品だけ残りで比べ、ほかは文字数（全部が残り）で比べる
+      double left(LocalWork w) {
+        final progress = (positions[w.id]?.progress ?? 0).clamp(0.0, 1.0);
+        return w.charCount * (1 - progress).toDouble();
+      }
+
+      final lefts = {for (final w in result) w.id: left(w)};
+      result.sort((a, b) {
+        final c = lefts[a.id]!.compareTo(lefts[b.id]!);
+        return c != 0 ? c : byTitle(a, b);
+      });
+    case LocalSort.rating:
+      result.sort((a, b) {
+        final ra = journal[a.id]?.rating ?? 0;
+        final rb = journal[b.id]?.rating ?? 0;
+        return ra != rb ? rb.compareTo(ra) : byTitle(a, b);
+      });
+    case LocalSort.genre:
+      // 内容のタグ（恋愛・ミステリーなど）の名前順、無いものは後ろ
+      final genres = {
+        for (final w in result)
+          w.id: localTagsOf(w, journal[w.id])
+              .where(contentTagKeywords.containsKey)
+              .firstOrNull,
+      };
+      result.sort((a, b) {
+        final ga = genres[a.id];
+        final gb = genres[b.id];
+        if (ga != gb) {
+          if (ga == null) return 1;
+          if (gb == null) return -1;
+          return ga.compareTo(gb);
+        }
+        return byTitle(a, b);
       });
   }
   return result;
@@ -275,7 +359,13 @@ class LocalLibraryView extends HookConsumerWidget {
     //   生きている）ので、並べ直すのは変化が落ち着いてから
     // - 検索語は打ち終わるまで少し待つ
     final usesPositions =
-        sort.value == LocalSort.recent || sort.value == LocalSort.picks;
+        sort.value == LocalSort.recent ||
+        sort.value == LocalSort.picks ||
+        sort.value == LocalSort.remaining;
+    // 評価・タグ（並べ替えと #タグ の絞り込みに使う）
+    final journal =
+        ref.watch(readingJournalProvider).value ??
+        const <String, JournalEntry>{};
     final sortPositions = useSettledValue(
       usesPositions ? positions : const <String, ReadingPosition>{},
       const Duration(seconds: 3),
@@ -296,8 +386,17 @@ class LocalLibraryView extends HookConsumerWidget {
               sort: sort.value,
               profiles: profiles,
               reader: reader,
+              journal: journal,
             ),
-      [allWorks, sortPositions, debouncedQuery, sort.value, profiles, reader],
+      [
+        allWorks,
+        sortPositions,
+        debouncedQuery,
+        sort.value,
+        profiles,
+        reader,
+        journal,
+      ],
     );
     // 同じ作品の版違い（「(2)」付きのコピーや「校正」付き）を1枚にまとめる
     final grouped = useMemoized(
@@ -838,18 +937,26 @@ class _WorkGridTile extends ConsumerWidget {
     // 名前を出すときはカードにする（背景の色は作者ごと。フォークで変更）
     final author = profiles.effectiveName(work.author);
     final progress = pos?.progress;
+    // 読了は自分で印を付けたものだけ（最後まで読んだだけなら「最後まで」）
+    final entry = ref.watch(
+      readingJournalProvider.select((v) => v.value?[work.id]),
+    );
+    final rating = entry?.rating;
     return NovelCard(
       title: displayTitleOf(work.title),
       colorSeed: 'local:${author ?? ''}',
       colorVariant: work.title,
       rank: rank,
       label: author,
-      badge: pos == null
+      badge: entry?.finished ?? false
+          ? '読了'
+          : pos == null
           ? '未読'
           : (progress ?? 0) >= 0.97
-          ? '読了'
+          ? '最後まで'
           : '読みかけ',
       meta: [
+        if (rating != null) '★$rating',
         if (versionCount > 1) '$versionCount版',
         '${(work.charCount / 10000).toStringAsFixed(1)}万字',
       ].join('・'),
@@ -1064,6 +1171,14 @@ Future<void> showLocalWorkActions(
             subtitle: Text(work.fileName),
           ),
           const Divider(height: 1),
+          ListTile(
+            leading: const Icon(Icons.auto_stories_outlined),
+            title: const Text('記録（読了・評価・メモ・タグ）'),
+            onTap: () {
+              Navigator.pop(sheetContext);
+              unawaited(showLocalRecordSheet(context, ref, work));
+            },
+          ),
           _PlaylistToggleTile(work: work, sheetContext: sheetContext),
           ListTile(
             leading: const Icon(Icons.edit_outlined),

@@ -3,15 +3,18 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:novelty/local_library/read_aloud_playlist.dart';
+import 'package:novelty/local_library/reading_journal.dart';
 import 'package:novelty/models/download_result.dart';
 import 'package:novelty/models/episode.dart';
 import 'package:novelty/models/novel_info.dart';
 import 'package:novelty/repositories/novel_repository.dart';
 import 'package:novelty/router/router.dart';
+import 'package:novelty/sites/novel_site_registry.dart';
 import 'package:novelty/sites/novel_source.dart';
 import 'package:novelty/utils/clipboard_helper.dart';
 import 'package:novelty/utils/settings_provider.dart';
 import 'package:novelty/utils/work_url.dart';
+import 'package:novelty/widgets/book_record_sheet.dart';
 
 /// 小説の詳細ページ
 class NovelDetailPage extends ConsumerStatefulWidget {
@@ -66,6 +69,36 @@ class _NovelDetailPageState extends ConsumerState<NovelDetailPage> {
       WebPlaylistEntry(widget.source, widget.workId);
 
   /// 連続再生リストに入れる・外す（フォークで追加）。
+  // 作品の記録を開く。サイトのジャンルを自動のタグに、キーワードを候補にする
+  Future<void> _openRecord(
+    BuildContext context,
+    WidgetRef ref,
+    NovelInfo info,
+  ) async {
+    final key = webJournalKey(widget.source, widget.workId);
+    final journal = ref.read(readingJournalProvider.notifier);
+    final site = defaultNovelSiteRegistry[widget.source];
+    final genreId = info.genreId;
+    final genre = genreId == null
+        ? null
+        : site?.genres.where((g) => g.id == genreId).firstOrNull?.name;
+    await journal.setAutoTags({
+      key: [?genre],
+    });
+    await journal.rememberTitle(key, info.title ?? '');
+    if (!context.mounted) return;
+    final keywords = (info.keyword ?? '')
+        .split(RegExp(r'[\s　]+'))
+        .where((k) => k.isNotEmpty)
+        .toList();
+    await showBookRecordSheet(
+      context,
+      recordKey: key,
+      title: info.title ?? '',
+      suggestions: keywords,
+    );
+  }
+
   Future<void> _togglePlaylist({required bool inPlaylist}) async {
     final notifier = ref.read(readAloudPlaylistProvider.notifier);
     final key = _playlistEntry.key;
@@ -288,6 +321,13 @@ class _NovelDetailPageState extends ConsumerState<NovelDetailPage> {
                 child: progressBar,
               ),
               actions: [
+                // 読了・評価・メモ・タグ（フォークで追加）
+                IconButton(
+                  tooltip: '記録',
+                  icon: const Icon(Icons.auto_stories_outlined),
+                  onPressed: () =>
+                      unawaited(_openRecord(context, ref, novelInfo)),
+                ),
                 IconButton(
                   tooltip: 'コピー',
                   icon: const Icon(Icons.copy),

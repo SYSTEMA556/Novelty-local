@@ -9,6 +9,7 @@ import 'package:novelty/models/novel_search_query.dart';
 import 'package:novelty/repositories/novel_repository.dart';
 import 'package:novelty/screens/local_library_view.dart';
 import 'package:novelty/screens/pins_tab.dart';
+import 'package:novelty/screens/reading_record_tab.dart';
 import 'package:novelty/screens/search_page.dart';
 import 'package:novelty/sites/novel_site_registry.dart';
 import 'package:novelty/sites/novel_source.dart';
@@ -85,7 +86,7 @@ class LibraryPage extends ConsumerWidget {
     }
 
     return DefaultTabController(
-      length: 3,
+      length: 4,
       child: Scaffold(
       appBar: AppBar(
         // Web小説とローカル作品をタブで切り替える
@@ -95,6 +96,8 @@ class LibraryPage extends ConsumerWidget {
             Tab(text: 'ローカル'),
             // 長押しで挟んだしおり（フォークで追加）
             Tab(text: 'しおり'),
+            // 読了・評価・タグの記録（フォークで追加）
+            Tab(text: '記録'),
           ],
         ),
         title: Row(
@@ -227,6 +230,7 @@ class LibraryPage extends ConsumerWidget {
       ),
           const LocalLibraryView(),
           const AllPinsView(),
+          const ReadingRecordView(),
         ],
       ),
       ),

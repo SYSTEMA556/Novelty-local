@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novelty/local_library/local_library_models.dart';
+import 'package:novelty/local_library/reading_journal.dart';
 import 'package:novelty/screens/local_library_view.dart';
 import 'package:novelty/widgets/persistent_page_storage.dart';
 
@@ -23,6 +24,40 @@ void main() {
   final works = [work('a', 'いろは', 3), work('b', 'あいう', 1), work('c', 'かきく', 2)];
 
   group('filterAndSortWorks', () {
+    test('文字数・評価で並べ、#タグで絞り込む', () {
+      LocalWork sized(String id, int chars) => LocalWork(
+        id: id,
+        title: id,
+        fileName: '$id.txt',
+        charCount: chars,
+        addedAt: DateTime.fromMillisecondsSinceEpoch(0),
+      );
+      final list = [sized('x', 50000), sized('y', 1000), sized('z', 200000)];
+      List<String> ids(LocalSort sort, {String query = ''}) => [
+        for (final w in filterAndSortWorks(
+          list,
+          const {},
+          query: query,
+          sort: sort,
+          journal: {
+            'x': JournalEntry(
+              updatedAt: DateTime(2026),
+              rating: 5,
+              tags: const ['泣ける'],
+            ),
+            'z': JournalEntry(updatedAt: DateTime(2026), rating: 3),
+          },
+        ))
+          w.id,
+      ];
+      expect(ids(LocalSort.longest), ['z', 'x', 'y']);
+      expect(ids(LocalSort.shortest), ['y', 'x', 'z']);
+      expect(ids(LocalSort.rating), ['x', 'z', 'y']);
+      expect(ids(LocalSort.title, query: '#泣ける'), ['x']);
+      // 自動のタグ（文字数の短編）でも絞り込める
+      expect(ids(LocalSort.title, query: '#短編'), ['y']);
+    });
+
     test('タイトル順', () {
       final result = filterAndSortWorks(
         works,

@@ -9,7 +9,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:novelty/local_library/book_tags.dart';
 import 'package:novelty/local_library/local_library_providers.dart';
+import 'package:novelty/local_library/reading_journal.dart';
 import 'package:novelty/screens/local_import.dart';
 import 'package:novelty/screens/local_meta_rules_page.dart';
 import 'package:novelty/screens/local_text_options_sheet.dart';
@@ -73,6 +75,15 @@ class LocalMaintenancePage extends ConsumerWidget {
           _Section(
             title: 'まとめて直す',
             children: [
+              _ActionTile(
+                icon: Icons.sell_outlined,
+                title: '本文からタグを推測',
+                subtitle: [
+                  'まだ推測していない作品の冒頭を読み、恋愛・ミステリーなどの',
+                  'タグを付けます。外れたタグは記録の画面で外せます。',
+                ].join(),
+                onTap: () => unawaited(runContentTagging(context, ref)),
+              ),
               _ActionTile(
                 icon: Icons.manage_search,
                 color: scheme.error,
@@ -166,4 +177,77 @@ class _ActionTile extends StatelessWidget {
       onTap: onTap,
     );
   }
+}
+
+/// まだ推測していない作品すべてに、本文からタグを付ける（途中でやめられる）。
+Future<void> runContentTagging(BuildContext context, WidgetRef ref) async {
+  final works = await ref.read(localWorksProvider.future);
+  final journal = await ref.read(readingJournalProvider.future);
+  final targets = [
+    for (final w in works)
+      if (journal[w.id]?.contentGuessed != true) w,
+  ];
+  if (!context.mounted) return;
+  if (targets.isEmpty) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('すべての作品で推測が済んでいます')),
+    );
+    return;
+  }
+  final done = ValueNotifier(0);
+  var cancelled = false;
+  unawaited(
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('本文からタグを推測しています'),
+        content: ValueListenableBuilder<int>(
+          valueListenable: done,
+          builder: (_, value, _) => Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              LinearProgressIndicator(value: value / targets.length),
+              const SizedBox(height: NoveltySpace.s),
+              Text('$value / ${targets.length} 作品'),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              cancelled = true;
+              Navigator.pop(dialogContext);
+            },
+            child: const Text('やめる（ここまでは保存）'),
+          ),
+        ],
+      ),
+    ),
+  );
+  final store = await ref.read(localLibraryStoreProvider.future);
+  final notifier = ref.read(readingJournalProvider.notifier);
+  final pending = <String, List<String>>{};
+  for (final work in targets) {
+    if (cancelled) break;
+    try {
+      pending[work.id] = guessContentTags(await store.readHead(work.id));
+    } on Object {
+      pending[work.id] = const [];
+    }
+    done.value++;
+    // 保存はまとめて（毎回書くと遅い）
+    if (pending.length >= 300) {
+      await notifier.setAutoTags({...pending}, contentGuessed: true);
+      pending.clear();
+    }
+  }
+  await notifier.setAutoTags(pending, contentGuessed: true);
+  if (!cancelled && context.mounted) {
+    Navigator.of(context, rootNavigator: true).pop();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('${done.value} 作品のタグを推測しました')),
+    );
+  }
+  done.dispose();
 }

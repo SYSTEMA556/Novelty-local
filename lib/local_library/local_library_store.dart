@@ -197,6 +197,18 @@ class LocalLibraryStore {
     await _writeAtomically(_indexFile, raw);
   }
 
+  /// 本文の冒頭だけを読み込む（タグの推測用。全体を読むより軽い）。
+  Future<String> readHead(String id, {int bytes = 96 * 1024}) async {
+    final file = await File(p.join(textsDir.path, '$id.txt')).open();
+    try {
+      final data = await file.read(bytes);
+      // 途中で切れた文字は捨てる
+      return utf8.decode(data, allowMalformed: true).replaceAll('\uFFFD', '');
+    } finally {
+      await file.close();
+    }
+  }
+
   /// 本文を読み込む。
   Future<String> readText(String id) {
     return File(p.join(textsDir.path, '$id.txt')).readAsString();
