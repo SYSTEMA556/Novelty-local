@@ -1,4 +1,4 @@
-//! Kotlin（moe.l4ph.novelty.Kanalizer）から呼ぶ入口。
+//! Kotlin（moe.l4ph.novelty.Kanalizer）と、Windows 版の Dart（FFI）から呼ぶ入口。
 //!
 //! 英単語（a〜z だけ）を受け取り、推測したカタカナの読みを返す。
 //! 推測が最後まで終わらなかったとき・失敗したときは空文字を返し、
@@ -7,6 +7,7 @@
 use jni::JNIEnv;
 use jni::objects::{JClass, JObjectArray, JString};
 use jni::sys::jobjectArray;
+use std::ffi::{CStr, CString, c_char};
 
 fn convert_one(word: &str) -> String {
     let lower = word.to_ascii_lowercase();
@@ -45,6 +46,35 @@ pub extern "system" fn Java_moe_l4ph_novelty_Kanalizer_convertAll<'local>(
         Ok(out.into_raw())
     })();
     result.unwrap_or(std::ptr::null_mut())
+}
+
+/// Windows 版（Dart の FFI）から呼ぶ入口。[word] は UTF-8 の C 文字列。
+///
+/// 返した文字列は必ず [kanalizer_free] で返すこと。推測できなければ空文字。
+///
+/// # Safety
+/// [word] は NUL で終わる有効な文字列（または null）であること。
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kanalizer_convert(word: *const c_char) -> *mut c_char {
+    let word = if word.is_null() {
+        String::new()
+    } else {
+        unsafe { CStr::from_ptr(word) }.to_string_lossy().into_owned()
+    };
+    CString::new(convert_one(&word))
+        .unwrap_or_default()
+        .into_raw()
+}
+
+/// [kanalizer_convert] が返した文字列を返す。
+///
+/// # Safety
+/// [kanalizer_convert] が返したものを一度だけ渡すこと。
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn kanalizer_free(text: *mut c_char) {
+    if !text.is_null() {
+        drop(unsafe { CString::from_raw(text) });
+    }
 }
 
 #[cfg(test)]

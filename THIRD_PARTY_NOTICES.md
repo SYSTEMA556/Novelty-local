@@ -45,19 +45,19 @@ APK に同梱します。同梱しているものは次のとおりです。
 
 ### あとから追加する声
 
-次のモデルは APK に入れず、アプリの閲覧設定「声を追加する」から、利用者の端末が
-公式の配布元（`https://github.com/VOICEVOX/voicevox_vvm/releases/download/0.17.1/<番号>.vvm`）
-へ直接取りに行きます。届いたファイルは SHA-256 で公式のものと照合してから使います
-（一覧と照合値は `lib/read_aloud/voicevox_models.dart`）。
+0.vvm・11.vvm 以外のモデル（1.vvm〜25.vvm）は APK・Windows 版に入れず、アプリの閲覧設定
+「声を追加する」から、利用者の端末が公式の配布元
+（`https://github.com/VOICEVOX/voicevox_vvm/releases/download/0.17.1/<番号>.vvm`）へ直接取りに行きます。
+届いたファイルは SHA-256 で公式のものと照合してから使います。
 
-| ファイル | 使う声 |
-|---|---|
-| 18.vvm | 中部つるぎ |
-| 24.vvm | 暁記ミタマ・里石ユカ（同じファイルに夜語トバリも入っていますが選べません） |
-| 5.vvm | 四国めたん・ずんだもん・九州そらのささやき・ヒソヒソ |
-| 15.vvm | ずんだもんのなみだめ（同じファイルの青山龍星・もち子さん・小夜/SAYO は選べません） |
-| 2.vvm | 九州そら |
-| 21.vvm | 東北きりたん（同じファイルの東北ずん子・東北イタコ・猫使アル・猫使ビィは選べません） |
+選べる声・番号・クレジット・利用規約の場所は、公式の README（利用規約と対応表）から
+`tool/gen_voicevox_catalog.py` で写した `lib/read_aloud/voicevox_catalog.dart` にあり、
+アプリの「ライセンス」画面にも全員分を載せています。README に利用規約の載っていない声
+（雨晴はう）は選べません。声を使うときは、その声のクレジット（例: 「VOICEVOX:中部つるぎ」）を
+表記してください。Voidoll は法人利用、ぞん子は商用利用に個別の問い合わせが必要です。
+
+Windows 版は同じ配布物（voicevox_core の Windows 版 DLL・VOICEVOX 版 ONNX Runtime・
+Open JTalk 辞書・0.vvm・11.vvm）と kanalizer の DLL を同梱しています。
 
 以前の版で同梱していた 2.vvm・5.vvm・15.vvm・21.vvm は、更新後も端末に残っていれば
 そのまま「追加済み」として使い続けます。

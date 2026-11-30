@@ -193,7 +193,7 @@ jobs:
           notes="最新のビルド（${GITHUB_SHA::7}、$(TZ=Asia/Tokyo date '+%Y-%m-%d %H:%M')）。
           novelty-local.apk をスマホでダウンロードして、そのままインストールしてください。
           読み上げの声に VOICEVOX:四国めたん・ずんだもん・春日部つむぎ・ナースロボ＿タイプＴ（ほか追加した声）を使用しています。
-          Windows 版は novelty-local-windows.zip を展開して novelty.exe を起動してください（読み上げは Windows 標準の声）。
+          Windows 版は novelty-local-setup.exe でインストールしてください（展開して使う novelty-local-windows.zip もあります）。
           ライセンス表記は THIRD_PARTY_NOTICES.md を参照してください。"
           if gh release view apk-latest >/dev/null 2>&1; then
             gh release upload apk-latest novelty-local.apk --clobber
@@ -204,14 +204,15 @@ jobs:
               --title "Novelty-local 最新ビルド" --notes "$notes"
           fi
 
-  # Windows 版（フォークで追加）。VOICEVOX と kanalizer は Android 用の部品なので入らず、
-  # 読み上げは Windows 標準の声になる。展開してそのまま動く zip を apk-latest に置く。
+  # Windows 版（フォークで追加）。Android 版と同じく VOICEVOX（公式の C API の DLL）と
+  # 声のモデル・辞書・kanalizer を同梱する。合成は Dart の FFI（voicevox_desktop.dart）。
+  # インストーラー（novelty-local-setup.exe）と、展開して使う zip を apk-latest に置く。
   build-windows:
     name: Build Windows
     permissions:
       contents: write
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
@@ -229,22 +230,86 @@ jobs:
       - name: Build Windows (release)
         run: flutter build windows --release
 
-      # 実行に要る DLL やデータと一緒に、フォルダごと zip にする
+      # 公式の配布物を novelty.exe の隣に置く（置き場所は voicevox_desktop.dart の先頭）
+      - name: Fetch VOICEVOX
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CORE_VERSION: "0.17.1"
+          ORT_VERSION: "1.23.2"
+          VVM_VERSION: "0.17.1"
+        run: |
+          set -euxo pipefail
+          out=build/windows/x64/runner/Release
+          work=$(mktemp -d)
+          # コア（C API の DLL）
+          gh release download "$CORE_VERSION" -R VOICEVOX/voicevox_core \
+            -p "voicevox_core-windows-x64-$CORE_VERSION.zip" -D "$work"
+          7z x -y -o"$work" "$work/voicevox_core-windows-x64-$CORE_VERSION.zip"
+          find "$work" -name 'voicevox_core.dll' -type f -exec cp -v {} "$out/" \;
+          # ONNX Runtime（VOICEVOX 版・x64）
+          gh release download "voicevox_onnxruntime-$ORT_VERSION" \
+            -R VOICEVOX/onnxruntime-builder \
+            -p "voicevox_onnxruntime-win-x64-$ORT_VERSION.tgz" -D "$work"
+          tar -xzf "$work/voicevox_onnxruntime-win-x64-$ORT_VERSION.tgz" -C "$work"
+          find "$work" -iname 'voicevox_onnxruntime*.dll' -type f
+          find "$work" -iname 'voicevox_onnxruntime*.dll' -type f | head -n 1 \
+            | xargs -I{} cp -v {} "$out/voicevox_onnxruntime.dll"
+          # Open JTalk の辞書（展開したまま置く）
+          mkdir -p "$out/voicevox"
+          gh release download v1.11.1 -R r9y9/open_jtalk \
+            -p open_jtalk_dic_utf_8-1.11.tar.gz -D "$work"
+          tar -xzf "$work/open_jtalk_dic_utf_8-1.11.tar.gz" -C "$out/voicevox"
+          # 声のモデル（Android 版と同じく2つ。ほかはアプリの設定から追加する）
+          for m in 0.vvm 11.vvm TERMS.txt; do
+            gh release download "$VVM_VERSION" -R VOICEVOX/voicevox_vvm \
+              -p "$m" -D "$out/voicevox"
+          done
+          test -f "$out/voicevox_core.dll"
+          test -f "$out/voicevox_onnxruntime.dll"
+          test -d "$out/voicevox/open_jtalk_dic_utf_8-1.11"
+          ls -la "$out" "$out/voicevox"
+
+      # 英単語の読みの推測（kanalizer）。Android と同じ crate を DLL にする
+      - name: Build kanalizer
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cd native/kanalizer_jni
+          cargo build --release
+          cp -v target/release/kanalizer_jni.dll ../../build/windows/x64/runner/Release/
+
+      # 利用者の権限で入れられるインストーラー（Inno Setup 6）
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+          }
+          $version = (Select-String -Path pubspec.yaml -Pattern '^version:\s*([0-9.]+)').Matches[0].Groups[1].Value
+          & $iscc "/DAppVersion=$version.${env:GITHUB_RUN_NUMBER}" windows/installer/novelty-local.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem build/installer
+
+      # 展開して使う版（インストールしたくないとき用）
       - name: Zip
         shell: pwsh
         run: |
           $out = "build/windows/x64/runner/Release"
-          Get-ChildItem $out
           Compress-Archive -Path "$out/*" -DestinationPath novelty-local-windows.zip
+          Get-Item novelty-local-windows.zip
 
-      - name: Upload zip
+      - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
           name: novelty-local-windows
-          path: novelty-local-windows.zip
+          path: |
+            build/installer/novelty-local-setup.exe
+            novelty-local-windows.zip
           retention-days: 14
 
-      - name: Publish zip to release
+      - name: Publish to release
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         shell: bash
         env:
@@ -253,7 +318,8 @@ jobs:
           set -euo pipefail
           # リリースは Android の方で作る。まだ無ければ今回は置かない
           if gh release view apk-latest -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload apk-latest novelty-local-windows.zip --clobber -R "$GITHUB_REPOSITORY"
+            gh release upload apk-latest build/installer/novelty-local-setup.exe \
+              novelty-local-windows.zip --clobber -R "$GITHUB_REPOSITORY"
           else
-            echo "::warning::apk-latest がまだ無いため、zip はアーティファクトだけに置きました。"
+            echo "::warning::apk-latest がまだ無いため、アーティファクトだけに置きました。"
           fi

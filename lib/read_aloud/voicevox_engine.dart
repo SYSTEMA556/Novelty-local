@@ -1,6 +1,7 @@
 /// VOICEVOX の音声合成エンジン（フォークで追加）。
 ///
-/// 合成は Kotlin 側（VoicevoxBridge.kt、チャンネル `novelty/voicevox`）で行い、
+/// 合成は Android では Kotlin 側（VoicevoxBridge.kt）、Windows では FFI
+/// （voicevox_desktop.dart）で行い（窓口は voicevox_native.dart）、
 /// ここは要求の組み立てと、長い文の分割（[splitForVoicevox]、80文字まで）を担う。
 /// 声の設定値は `voicevox:<キャラクターID>` の形で、端末の声と同じ欄に保存する。
 /// VOICEVOX が使えないときは、そのセッションの間だけ端末の音声合成に切り替える。
@@ -13,181 +14,14 @@ import 'package:flutter/services.dart';
 import 'package:novelty/read_aloud/english_reading.dart';
 import 'package:novelty/read_aloud/read_aloud_controller.dart';
 import 'package:novelty/read_aloud/speech_direction.dart';
+import 'package:novelty/read_aloud/voicevox_catalog.dart';
+import 'package:novelty/read_aloud/voicevox_character.dart';
 import 'package:novelty/read_aloud/voicevox_models.dart';
+import 'package:novelty/read_aloud/voicevox_native.dart';
 
-/// VOICEVOX の声を表す名前の頭（声の設定に「voicevox:metan」のように入れる）。
-const voicevoxVoicePrefix = 'voicevox:';
-
-/// VOICEVOX のキャラクター（このアプリに同梱している声）。
-@immutable
-class VoicevoxCharacter {
-  /// コンストラクタ。
-  const VoicevoxCharacter({
-    required this.id,
-    required this.name,
-    required this.normal,
-    this.amaama,
-    this.tsuntsun,
-    this.sasayaki,
-    this.hisohiso,
-    this.namidame,
-    this.creditName,
-    this.terms = _zunkoTerms,
-  });
-
-  /// 設定に保存する名前（voicevox: の後ろ）。
-  final String id;
-
-  /// 表示名（クレジット表記にも使う）。
-  final String name;
-
-  /// 声の種類の番号（スタイル ID）。
-  final int normal;
-
-  /// あまあま（喜びに使う）。
-  final int? amaama;
-
-  /// ツンツン（怒り・叫びに使う）。
-  final int? tsuntsun;
-
-  /// ささやき（ささやきに使う）。
-  final int? sasayaki;
-
-  /// ヒソヒソ（心の声に使う）。
-  final int? hisohiso;
-
-  /// なみだめ（悲しみに使う）。
-  final int? namidame;
-
-  /// クレジットに書く名前（表示名と違うときだけ。例: 里石ユカ（つぼみ））。
-  final String? creditName;
-
-  /// 音声ライブラリの利用規約の場所。
-  final String terms;
-
-  /// 声の設定に入れる値。
-  String get voice => '$voicevoxVoicePrefix$id';
-
-  /// クレジット表記（各音声ライブラリの規約で必要）。
-  String get credit => 'VOICEVOX:${creditName ?? name}';
-
-  /// ノーマルの声が入っているモデルのファイル（例: 0.vvm）。
-  String? get model => voicevoxModelOfStyle[normal];
-
-  /// 演出から声の種類を選ぶ（演技を切っているときは [direction] が null）。
-  ///
-  /// [installed] は入っているモデルのファイル名（null なら全部あるものとする）。
-  /// 演技用の声のモデルがまだ入っていなければ、ノーマルで読む。
-  int styleFor(SpeechDirection? direction, {Set<String>? installed}) {
-    bool usable(int? id) =>
-        id != null &&
-        (installed == null || installed.contains(voicevoxModelOfStyle[id]));
-    if (direction == null) return normal;
-    if (direction.role == SpeechRole.thought && usable(hisohiso)) {
-      return hisohiso!;
-    }
-    final style = switch (direction.emotion) {
-      SpeechEmotion.whisper => sasayaki,
-      SpeechEmotion.joy => amaama,
-      SpeechEmotion.anger || SpeechEmotion.shout => tsuntsun,
-      SpeechEmotion.sadness => namidame,
-      _ => null,
-    };
-    return usable(style) ? style! : normal;
-  }
-}
-
-const _zunkoTerms = 'https://zunko.jp/con_ongen_kiyaku.html';
-const _yogataTerms = 'https://yogataritobari.studio.site/#rules';
-
-/// このアプリで使える VOICEVOX の声。
-///
-/// 番号は公式の音声モデル（VOICEVOX/voicevox_vvm 0.17.1 の README の表）で
-/// 確かめたもの。どのモデルに入っているかは [voicevoxModelOfStyle]。
-/// 同梱は 0.vvm・11.vvm だけで、ほかは設定画面から追加する。
-const voicevoxCharacters = [
-  VoicevoxCharacter(
-    id: 'metan',
-    name: '四国めたん',
-    normal: 2,
-    amaama: 0,
-    tsuntsun: 6,
-    sasayaki: 36,
-    hisohiso: 37,
-  ),
-  VoicevoxCharacter(
-    id: 'zundamon',
-    name: 'ずんだもん',
-    normal: 3,
-    amaama: 1,
-    tsuntsun: 7,
-    sasayaki: 22,
-    hisohiso: 38,
-    namidame: 76,
-  ),
-  VoicevoxCharacter(
-    id: 'tsumugi',
-    name: '春日部つむぎ',
-    normal: 8,
-    terms: 'https://tsumugi-official.studio.site/rule',
-  ),
-  // 楽々を喜び、内緒話をささやき・心の声に使う（恐怖は悲しみと違うので使わない）
-  VoicevoxCharacter(
-    id: 'nurserobo',
-    name: 'ナースロボ＿タイプＴ',
-    normal: 47,
-    amaama: 48,
-    sasayaki: 50,
-    hisohiso: 50,
-    terms: 'https://www.krnr.top/rules',
-  ),
-  VoicevoxCharacter(
-    id: 'tsurugi',
-    name: '中部つるぎ',
-    normal: 94,
-    tsuntsun: 95,
-    sasayaki: 96,
-    hisohiso: 96,
-    namidame: 98,
-  ),
-  VoicevoxCharacter(
-    id: 'mitama',
-    name: '暁記ミタマ',
-    normal: 122,
-    tsuntsun: 123,
-    sasayaki: 125,
-    hisohiso: 125,
-    namidame: 124,
-    terms: _yogataTerms,
-  ),
-  VoicevoxCharacter(
-    id: 'yuka',
-    name: '里石ユカ',
-    normal: 126,
-    creditName: '里石ユカ（つぼみ）',
-    terms: 'https://satoishiyuka.wixsite.com/satoishi/kiyaku',
-  ),
-  VoicevoxCharacter(
-    id: 'sora',
-    name: '九州そら',
-    normal: 16,
-    amaama: 15,
-    tsuntsun: 18,
-    sasayaki: 19,
-  ),
-  // 東北きりたんは今のところノーマルだけ（高さ・速さ・抑揚・間で演じる）
-  VoicevoxCharacter(id: 'kiritan', name: '東北きりたん', normal: 108),
-];
-
-/// [voice] が VOICEVOX の声なら、そのキャラクター（違えば null）。
-VoicevoxCharacter? voicevoxCharacterOf(String? voice) {
-  if (voice == null || !voice.startsWith(voicevoxVoicePrefix)) return null;
-  final id = voice.substring(voicevoxVoicePrefix.length);
-  for (final c in voicevoxCharacters) {
-    if (c.id == id) return c;
-  }
-  return null;
-}
+export 'package:novelty/read_aloud/voicevox_catalog.dart'
+    show voicevoxCharacters, voicevoxModelOfStyle;
+export 'package:novelty/read_aloud/voicevox_character.dart';
 
 /// 声を作るときの値。
 @immutable
@@ -282,18 +116,17 @@ List<String> splitForVoicevox(String text, {int maxLength = voicevoxMaxChunk}) {
   return chunks;
 }
 
-/// Android 側（VoicevoxBridge.kt）とのやりとり。
+/// 声を作る側（Android: VoicevoxBridge.kt、Windows: voicevox_desktop.dart）との
+/// やりとり。
 class VoicevoxBridge {
   VoicevoxBridge._();
-
-  static const _channel = MethodChannel('novelty/voicevox');
 
   static Future<bool>? _available;
 
   /// この APK に VOICEVOX の部品が入っているか（結果は覚えておく）。
   static Future<bool> isAvailable() => _available ??= () async {
     try {
-      final status = await _channel.invokeMapMethod<String, Object?>(
+      final status = await voicevoxCallMap(
         'status',
       );
       return status?['available'] == true;
@@ -304,7 +137,7 @@ class VoicevoxBridge {
   }();
 
   /// 声の部品を展開して読み込む（初回は時間がかかる）。
-  static Future<void> prepare() => _channel.invokeMethod<void>('prepare');
+  static Future<void> prepare() => voicevoxNative.call('prepare');
 
   /// 声を作り、WAV ファイルの場所を返す（取り消されたら null）。
   ///
@@ -312,16 +145,16 @@ class VoicevoxBridge {
   static Future<String?> synthesize(
     VoicevoxRequest request, {
     bool fresh = false,
-  }) => _channel.invokeMethod<String>('synthesize', {
+  }) => voicevoxCallString('synthesize', {
     ...request.toMap(),
     'fresh': fresh,
   });
 
   /// [ahead] 文先の声を先に作っておく（待たない）。
   ///
-  /// どこまで先を作るかは、パフォーマンスモードに合わせて Android 側が決める。
+  /// どこまで先を作るかは、パフォーマンスモードに合わせて声を作る側が決める。
   static Future<void> prefetch(VoicevoxRequest request, {int ahead = 1}) =>
-      _channel.invokeMethod<void>('prefetch', {
+      voicevoxNative.call('prefetch', {
         ...request.toMap(),
         'ahead': ahead,
       });
@@ -330,7 +163,7 @@ class VoicevoxBridge {
   static Future<void> configure({required int performance}) async {
     if (!await isAvailable()) return;
     try {
-      await _channel.invokeMethod<void>('configure', {
+      await voicevoxNative.call('configure', {
         'performance': performance,
       });
     } on Object catch (e) {
@@ -340,11 +173,11 @@ class VoicevoxBridge {
 
   /// WAV を鳴らし、鳴り終わる（または止められる）まで待つ。
   static Future<void> play(String path) =>
-      _channel.invokeMethod<void>('play', {'path': path});
+      voicevoxNative.call('play', {'path': path});
 
   /// 英単語（a〜z の小文字）の読みを kanalizer で推測する（推測できなければ空文字）。
   static Future<List<String>> kanalize(List<String> words) async {
-    final result = await _channel.invokeListMethod<String>('kanalize', {
+    final result = await voicevoxCallList('kanalize', {
       'words': words,
     });
     return result ?? const [];
@@ -355,11 +188,11 @@ class VoicevoxBridge {
       readEnglishAsKana(text, infer: kanalize);
 
   /// 鳴らしている声を止める。
-  static Future<void> stop() => _channel.invokeMethod<void>('stop');
+  static Future<void> stop() => voicevoxNative.call('stop');
 
   /// 並んでいるだけでまだ始まっていない先読みを取り消す（移動・停止のとき）。
   static Future<void> cancelPending() =>
-      _channel.invokeMethod<void>('cancelPending');
+      voicevoxNative.call('cancelPending');
 
   /// 最後に作った声の処理時間（合成にかかった時間・待った時間・声の長さ、ミリ秒）。
   ///
@@ -377,7 +210,7 @@ class VoicevoxBridge {
     })
   >
   lastTiming() async {
-    final m = await _channel.invokeMapMethod<String, Object?>('lastTiming');
+    final m = await voicevoxCallMap('lastTiming');
     int read(String key) => (m?[key] as num?)?.toInt() ?? 0;
     return (
       synthesisMs: read('synthesisMs'),
@@ -726,7 +559,7 @@ void registerVoicevoxLicenses() {
           '利用の際は VOICEVOX を利用したことがわかるクレジット表記が必要です。',
           '',
           '各音声ライブラリの規約：',
-          for (final c in voicevoxCharacters) '${c.name}：${c.terms}',
+          for (final c in voicevoxCharacters) '${c.credit}：${c.terms}',
           '',
           '追加の声は、公式の配布元（github.com/VOICEVOX/voicevox_vvm）から',
           '端末へ直接ダウンロードしています。',

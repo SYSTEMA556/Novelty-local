@@ -49,21 +49,28 @@ void main() {
     expect(kiritan.credit, 'VOICEVOX:東北きりたん');
   });
 
-  test('使える声の一覧', () {
+  test('使える声の一覧（同梱の声が先）', () {
+    final names = voicevoxCharacters.map((c) => c.name).toList();
+    expect(names.take(4), [
+      '四国めたん',
+      'ずんだもん',
+      '春日部つむぎ',
+      'ナースロボ＿タイプＴ',
+    ]);
     expect(
-      voicevoxCharacters.map((c) => c.name),
-      [
-        '四国めたん',
-        'ずんだもん',
-        '春日部つむぎ',
-        'ナースロボ＿タイプＴ',
-        '中部つるぎ',
-        '暁記ミタマ',
-        '里石ユカ',
-        '九州そら',
-        '東北きりたん',
-      ],
+      names,
+      containsAll(['中部つるぎ', '暁記ミタマ', '里石ユカ', '九州そら', '東北きりたん']),
     );
+    // 設定に保存する名前は重ならない
+    final ids = voicevoxCharacters.map((c) => c.id).toSet();
+    expect(ids, hasLength(names.length));
+  });
+
+  test('どの声にもクレジットと規約の場所がある', () {
+    for (final c in voicevoxCharacters) {
+      expect(c.credit, startsWith('VOICEVOX'), reason: c.name);
+      expect(c.terms, startsWith('http'), reason: c.name);
+    }
   });
 
   test('どの声にも、入っているモデルが分かっている', () {
