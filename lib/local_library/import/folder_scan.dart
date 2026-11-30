@@ -344,7 +344,7 @@ WorkMeta metaOfSource(
 }
 
 /// 索引を作るときに読む冒頭の大きさ（作者・作品名の判定と文字コードの見分けに足りる量）。
-const indexHeadBytes = 24 * 1024;
+const int indexHeadBytes = 24 * 1024;
 
 /// 元のファイルの冒頭を読む（文字コードを見分けて文字にする）。
 ///

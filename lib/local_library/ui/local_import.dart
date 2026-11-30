@@ -28,9 +28,11 @@ Future<void> showLocalImportSheet(BuildContext context, WidgetRef ref) {
           ListTile(
             leading: const Icon(Icons.folder_open),
             title: const Text('フォルダを選んで取り込む'),
-            subtitle: const Text(
-              'フォルダ内（サブフォルダ含む）の .txt・.epub を本棚に並べます。'
-              '本文は写さず元の場所を読むので速く終わります',
+            subtitle: Text(
+              [
+                'フォルダ内（サブフォルダ含む）の .txt・.epub を本棚に並べます。',
+                '本文は写さず元の場所を読むので速く終わります',
+              ].join(),
             ),
             onTap: () async {
               Navigator.pop(sheetContext);
@@ -405,9 +407,11 @@ Future<void> _showResultDialog(
               ),
             if (missing.isNotEmpty)
               Text(
-                '元のフォルダから無くなっていたので本棚から外した：'
-                '${missing.length} 件（読書位置・記録は残しています。'
-                '同じ名前で戻せば、またつながります）',
+                [
+                  '元のフォルダから無くなっていたので本棚から外した：',
+                  '${missing.length} 件（読書位置・記録は残しています。',
+                  '同じ名前で戻せば、またつながります）',
+                ].join(),
               ),
             for (final folder in result.missingFolders)
               Text('見つからないフォルダ：$folder'),

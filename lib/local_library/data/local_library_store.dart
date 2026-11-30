@@ -199,7 +199,7 @@ class LocalLibraryStore {
   void _rememberSources(List<LocalWork> works) {
     _sourceOf = {
       for (final w in works)
-        if (w.sourcePath case final path?) w.id: path,
+        w.id: ?w.sourcePath,
     };
   }
 
