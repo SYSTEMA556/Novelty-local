@@ -173,8 +173,9 @@ int _mergeIndex(File current, List<int> backupBytes) {
 
 void _writeAtomically(File target, List<int> bytes) {
   target.parent.createSync(recursive: true);
-  final tmp = File('${target.path}.restore')..writeAsBytesSync(bytes);
-  tmp.renameSync(target.path);
+  File('${target.path}.restore')
+    ..writeAsBytesSync(bytes)
+    ..renameSync(target.path);
 }
 
 String _stamp(DateTime t) {
