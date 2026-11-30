@@ -62,7 +62,7 @@ class RecordBook {
     final s = source;
     final id = workId;
     if (s != null && id != null) {
-      await NovelDetailRoute(source: s, workId: id).push<void>(context);
+      await NovelDetailRoute(source: s.name, workId: id).push<void>(context);
     }
   }
 
@@ -74,7 +74,7 @@ class RecordBook {
   }
 }
 
-/// Web 小説の記録の鍵を読む（web:<サイト>:<id>）。
+/// Web 小説の記録の鍵を読む（`web:<サイト>:<id>`）。
 ({NovelSource source, String workId})? parseWebKey(String key) {
   if (!key.startsWith('web:')) return null;
   final rest = key.substring(4);

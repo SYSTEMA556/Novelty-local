@@ -161,7 +161,7 @@ List<LocalWork> filterAndSortWorks(
       // 読みかけの作品だけ残りで比べ、ほかは文字数（全部が残り）で比べる
       double left(LocalWork w) {
         final progress = (positions[w.id]?.progress ?? 0).clamp(0.0, 1.0);
-        return w.charCount * (1 - progress).toDouble();
+        return w.charCount * (1 - progress);
       }
 
       final lefts = {for (final w in result) w.id: left(w)};

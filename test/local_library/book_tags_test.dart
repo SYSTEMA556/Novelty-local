@@ -38,7 +38,7 @@ void main() {
       final tags = fileTagsOf(
         work(
           fileName:
-              '(一般小説) [澁澤龍彦] 高丘親王航海記 《読売文学賞受賞作》'
+              '(一般小説) [澁澤龍彦] 高丘親王航海記 《読売文学賞受賞作》 '
               '(青空文庫対応txt).txt',
         ),
       );

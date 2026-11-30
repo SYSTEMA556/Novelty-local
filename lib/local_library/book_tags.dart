@@ -25,7 +25,7 @@ final _leadingCategory = RegExp(r'^\s*[(（]([^)）]{1,10})[)）]');
 // 《〇〇賞受賞作》の中の賞の名前
 final _awardBlock = RegExp('《([^》]*)》');
 // 短い順に区切る（「読売文学賞受賞作」→「読売文学賞」と「受賞」）
-final _awardName = RegExp(r'[一-龥ァ-ヶー々A-Za-zＡ-Ｚａ-ｚ]+?賞');
+final _awardName = RegExp('[一-龥ァ-ヶー々A-Za-zＡ-Ｚａ-ｚ]+?賞');
 // 漢字・ひらがな（日本の作家らしさ）
 final _japaneseLetters = RegExp('[一-龥々ぁ-ゖ]');
 // カタカナ・中黒・長音だけ（海外の作家の名前らしさ）
@@ -53,7 +53,7 @@ List<String> fileTagsOf(LocalWork work) {
   final category = _leadingCategory.firstMatch(name)?.group(1)?.trim();
   if (category != null &&
       category.isNotEmpty &&
-      !RegExp(r'[0-9０-９「」『』第巻]').hasMatch(category)) {
+      !RegExp('[0-9０-９「」『』第巻]').hasMatch(category)) {
     tags.add(category);
   }
   for (final block in _awardBlock.allMatches('$name ${work.title}')) {
