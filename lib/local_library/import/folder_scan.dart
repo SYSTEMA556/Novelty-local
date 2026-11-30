@@ -374,7 +374,6 @@ SourceHead readSourceHead(
 
 // 末尾の、途中で切れているかもしれない1文字を落とす位置。
 // UTF-8 の続きのバイト（10xxxxxx）をさかのぼり、その先頭のバイトごと落とす。
-// UTF-16 は2バイトずつなので偶数にそろえる。
 int _cutPoint(List<int> data) {
   var i = data.length - 1;
   var back = 0;
@@ -382,9 +381,7 @@ int _cutPoint(List<int> data) {
     i--;
     back++;
   }
-  var end = data[i] >= 0x80 ? i : data.length;
-  if (end.isOdd) end--;
-  return end;
+  return data[i] >= 0x80 ? i : data.length;
 }
 
 /// [readSourceHead] の結果。

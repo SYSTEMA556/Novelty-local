@@ -196,10 +196,17 @@ class LocalLibraryStore {
   // 作品 ID → 元のファイルの場所（本文を読むときに引く）
   Map<String, String>? _sourceOf;
 
+  // 文字数が見積もりのままの作品
+  Set<String> _estimated = const {};
+
   void _rememberSources(List<LocalWork> works) {
     _sourceOf = {
       for (final w in works)
         w.id: ?w.sourcePath,
+    };
+    _estimated = {
+      for (final w in works)
+        if (w.charCountEstimated) w.id,
     };
   }
 
@@ -244,7 +251,13 @@ class LocalLibraryStore {
     final path = await _existingSource(id);
     final text = await _readSourceTextInBackground(path);
     // 見積もりだった文字数を、読んだついでに正しい値へ直す
-    unawaited(_fixCharCounts({id: text.length}));
+    if (_estimated.contains(id)) {
+      unawaited(
+        _fixCharCounts({id: text.length}).catchError((Object e) {
+          debugPrint('文字数を直せませんでした: $e');
+        }),
+      );
+    }
     return text;
   }
 
