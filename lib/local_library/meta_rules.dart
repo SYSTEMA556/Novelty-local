@@ -168,6 +168,18 @@ class MetaRule {
       Object.hash(id, builtin, name, target, pattern, enabled);
 }
 
+/// 先頭のかっこのまとまり（ジャンル・シリーズ名）。
+const leadingGroupsPattern = r'^(?:\s*[(（][^)）]*[)）])+\s*';
+
+/// ファイルの説明らしいかっこ・《》・末尾のコピー番号。
+const fileNotesPattern =
+    r'\s*[(（][^)）]*'
+    r'(?:青空文庫|txt|TXT|Txt|テキスト|ルビ|校正|表紙|挿絵|文庫|ノベルス|新書'
+    r'|縦書|横書|epub|EPUB|zip|ZIP)'
+    r'[^)）]*[)）]'
+    r'|\s*《[^》]*》'
+    r'|\s+[(（]\d{1,2}[)）]\s*$';
+
 /// ファイル名から取り除く部分（夜伽の番号・日時など）。
 @immutable
 class StripPattern {
@@ -196,6 +208,26 @@ class StripPattern {
     pattern: r'^\d+_\d{8}_\d{4}_',
     isBuiltin: true,
   );
+
+  /// 先頭のかっこ（「(一般小説)」「(「七瀬」三部作 １)」などのジャンル・シリーズ）。
+  static const leadingGroups = StripPattern(
+    id: 'builtin:leadingGroups',
+    name: '先頭のかっこ（ジャンル・シリーズ名）',
+    pattern: leadingGroupsPattern,
+    isBuiltin: true,
+  );
+
+  /// ファイルの説明のかっこ（青空文庫対応txt・校正・文庫名）と《受賞作》、
+  /// 末尾のコピー番号「 (2)」。作者が入った「（山田）」などは残す。
+  static const fileNotes = StripPattern(
+    id: 'builtin:fileNotes',
+    name: 'ファイルの説明・文庫名・《受賞》・コピー番号',
+    pattern: fileNotesPattern,
+    isBuiltin: true,
+  );
+
+  /// 最初から入っている除去パターン（上から順に当てる）。
+  static const builtins = [yotogiPrefix, leadingGroups, fileNotes];
 
   /// 識別子。
   final String id;
@@ -266,8 +298,12 @@ class MetaRuleSet {
       for (final s in json['strips'] as List<dynamic>? ?? const [])
         StripPattern.fromJson(s as Map<String, dynamic>),
     ];
-    if (!strips.any((s) => s.id == StripPattern.yotogiPrefix.id)) {
-      strips.insert(0, StripPattern.yotogiPrefix);
+    // 保存に無い組み込みの除去パターンは補う（後から足したものも入るように）
+    for (var i = 0; i < StripPattern.builtins.length; i++) {
+      final builtin = StripPattern.builtins[i];
+      if (!strips.any((s) => s.id == builtin.id)) {
+        strips.insert(i.clamp(0, strips.length), builtin);
+      }
     }
     return MetaRuleSet(rules: rules, strips: strips);
   }
@@ -281,7 +317,7 @@ class MetaRuleSet {
       MetaRule.builtin(BuiltinRule.nameUnderscore),
       MetaRule.builtin(BuiltinRule.nameDash),
     ],
-    strips: [StripPattern.yotogiPrefix],
+    strips: StripPattern.builtins,
   );
 
   /// 読み取りルール（適用順）。

@@ -11,22 +11,20 @@
 library;
 
 import 'package:novelty/local_library/local_library_models.dart';
+import 'package:novelty/local_library/meta_rules.dart';
 
-// 丸かっこ（全角・半角）の中に、ファイルの説明らしい言葉があるもの
-final _decoration = RegExp(
-  '[（(][^（）()]*'
-  '(?:青空文庫|txt|TXT|Txt|テキスト|ルビ|校正|表紙|縦書|横書|epub|EPUB|zip|ZIP)'
-  '[^（）()]*[）)]',
-);
+final _leading = RegExp(leadingGroupsPattern);
+final _notes = RegExp(fileNotesPattern);
 
-// 末尾の「 (2)」など、コピーしたファイルに付く番号（前に空白があるものだけ）
-final _copyNumber = RegExp(r'\s+[（(]\d{1,2}[）)]\s*$');
-
-/// 表示に使う題名（ファイルの説明やコピーの番号を外したもの）。
+/// 表示に使う題名。
+///
+/// 作者の読み取りと同じ除去パターン（meta_rules.dart の組み込み）で、
+/// 先頭のジャンル・シリーズのかっこ、ファイルの説明・文庫名・《受賞》・
+/// コピーの番号を外す。全部が外れて空になるなら元のまま。
 String displayTitleOf(String title) {
-  var text = title;
+  var text = title.replaceFirst(_leading, '');
   for (var i = 0; i < 3; i++) {
-    final next = text.replaceAll(_decoration, '').replaceAll(_copyNumber, '');
+    final next = text.replaceAll(_notes, '');
     if (next == text) break;
     text = next;
   }
