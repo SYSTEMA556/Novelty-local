@@ -192,7 +192,8 @@ jobs:
           cp build/app/outputs/flutter-apk/app-release.apk novelty-local.apk
           notes="最新のビルド（${GITHUB_SHA::7}、$(TZ=Asia/Tokyo date '+%Y-%m-%d %H:%M')）。
           novelty-local.apk をスマホでダウンロードして、そのままインストールしてください。
-          読み上げの声に VOICEVOX:四国めたん・ずんだもん・九州そら・東北きりたん を使用しています。
+          読み上げの声に VOICEVOX:四国めたん・ずんだもん・春日部つむぎ・ナースロボ＿タイプＴ（ほか追加した声）を使用しています。
+          Windows 版は novelty-local-windows.zip を展開して novelty.exe を起動してください（読み上げは Windows 標準の声）。
           ライセンス表記は THIRD_PARTY_NOTICES.md を参照してください。"
           if gh release view apk-latest >/dev/null 2>&1; then
             gh release upload apk-latest novelty-local.apk --clobber
@@ -201,4 +202,58 @@ jobs:
             gh release create apk-latest novelty-local.apk \
               --target "$GITHUB_SHA" --prerelease \
               --title "Novelty-local 最新ビルド" --notes "$notes"
+          fi
+
+  # Windows 版（フォークで追加）。VOICEVOX と kanalizer は Android 用の部品なので入らず、
+  # 読み上げは Windows 標準の声になる。展開してそのまま動く zip を apk-latest に置く。
+  build-windows:
+    name: Build Windows
+    permissions:
+      contents: write
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.44.8
+          channel: stable
+          cache: true
+
+      - name: Get Flutter packages
+        run: flutter pub get
+
+      - name: Build Windows (release)
+        run: flutter build windows --release
+
+      # 実行に要る DLL やデータと一緒に、フォルダごと zip にする
+      - name: Zip
+        shell: pwsh
+        run: |
+          $out = "build/windows/x64/runner/Release"
+          Get-ChildItem $out
+          Compress-Archive -Path "$out/*" -DestinationPath novelty-local-windows.zip
+
+      - name: Upload zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: novelty-local-windows
+          path: novelty-local-windows.zip
+          retention-days: 14
+
+      - name: Publish zip to release
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # リリースは Android の方で作る。まだ無ければ今回は置かない
+          if gh release view apk-latest -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload apk-latest novelty-local-windows.zip --clobber -R "$GITHUB_REPOSITORY"
+          else
+            echo "::warning::apk-latest がまだ無いため、zip はアーティファクトだけに置きました。"
           fi
