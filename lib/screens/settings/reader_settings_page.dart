@@ -5,13 +5,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:narou_parser/narou_parser.dart';
 import 'package:novelty/read_aloud/read_aloud_controller.dart';
 import 'package:novelty/read_aloud/speech_document.dart';
-import 'package:novelty/read_aloud/voicevox_engine.dart';
-import 'package:novelty/read_aloud/voicevox_models.dart';
-import 'package:novelty/utils/reader_appearance.dart';
+import 'package:novelty/read_aloud/ui/read_aloud_bar.dart';
+import 'package:novelty/read_aloud/ui/reading_dictionary_sheet.dart';
+import 'package:novelty/read_aloud/voicevox/voicevox_engine.dart';
+import 'package:novelty/read_aloud/voicevox/voicevox_models.dart';
+import 'package:novelty/reader/reader_appearance.dart';
+import 'package:novelty/reader/tap_zone_guide.dart';
 import 'package:novelty/utils/settings_provider.dart';
-import 'package:novelty/widgets/read_aloud_bar.dart';
-import 'package:novelty/widgets/reading_dictionary_sheet.dart';
-import 'package:novelty/widgets/tap_zone_guide.dart';
 
 /// 閲覧設定ページ
 class ReaderSettingsPage extends ConsumerWidget {

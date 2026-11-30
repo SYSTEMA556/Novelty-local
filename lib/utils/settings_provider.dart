@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:novelty/reader/reader_appearance.dart';
 import 'package:novelty/repositories/preferences_repository.dart';
-import 'package:novelty/utils/reader_appearance.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'settings_provider.g.dart';

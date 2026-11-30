@@ -44,7 +44,7 @@
 | | 読み上げ中は画面を消さない | 聞いている途中で画面が暗くならない |
 | | 読み上げの演技 | 台詞と地の文を読み分け、場面の感情で声の高さ・速さ・音量・間を変える |
 | | VOICEVOX の声 | 四国めたん・ずんだもん・春日部つむぎ・ナースロボ＿タイプＴを同梱。中部つるぎ・暁記ミタマ・里石ユカ・九州そら・東北きりたん等は設定から公式配布元よりダウンロード。感情で声の種類を変える。パフォーマンスモード付き |
-| | 英単語の読み | VOICEVOX で読むとき、英単語をカタカナにする。読みの辞書 → 内蔵の辞書（機能語・略語）→ kanalizer の推測 → 1文字ずつ、の順（`lib/read_aloud/english_reading.dart`・`native/kanalizer_jni`） |
+| | 英単語の読み | VOICEVOX で読むとき、英単語をカタカナにする。読みの辞書 → 内蔵の辞書（機能語・略語）→ kanalizer の推測 → 1文字ずつ、の順（`lib/read_aloud/pronunciation/english_reading.dart`・`native/kanalizer_jni`） |
 | Web小説 | 上と同じ読書機能 | なろう・カクヨムでも読み上げ・シークバー・設定ボタンが使える |
 | | 読み上げの自動送り | 1話読み終えたら次の話へ進んで読み続ける |
 | | 話の途中の位置を覚える | アプリを閉じても、その話の続きから |
@@ -57,6 +57,15 @@
 | | 読み方の辞書 | 読み間違える言葉に読みを登録（この作品だけ／すべての作品）。読み上げバーの🗣から、今の文を見ながら登録して読み直せる |
 | 一覧 | カード表示 | なろう・カクヨムのランキングを2列のカードで（右上の切り替え）。色はジャンルごと、大きな題名とあらすじの最初の一文 |
 | | おすすめ順 | ローカル本棚の並び順。最近読んだ・読みかけ・入れたばかりの作品を上に。グリッドではカードに順位が付く |
+| | 並べ替え | タイトル・追加・最近読んだ・おすすめに加え、文字数（多い・少ない）・残りの読書時間・評価・ジャンル |
+| | 題名の整理・版違い | ファイル名の「(一般小説)」「(青空文庫対応txt)」「《〇〇賞受賞作》」などを外して見せ、同じ作品の版違いを1枚にまとめる |
+| 記録 | 読了・評価・メモ | 「読み終えた」の印（自分で付けたものだけ数える）・星5つ・メモ。ローカルは長押し、Web 小説は詳細画面から |
+| | タグ | 自分で付けるタグと、自動のタグ（短編・長編、日本・海外の作家、ファイル名の分類、受賞作、青空文庫、本文から推測した恋愛・ミステリーなど）。検索で「#恋愛」 |
+| | 「記録」タブ | 読了冊数のスタンプカード（1〜500冊）、月ごとの冊数、タグの一覧、最近読み終えた本 |
+| データ | 読書のデータのバックアップ | 記録・しおり・読書位置・辞書・作者のルールを zip に保存して戻す（データとストレージ） |
+| | 文字コード（JIS） | ISO-2022-JP（JIS）のテキストも読む |
+| Windows | Windows 版 | インストーラー付き。VOICEVOX・英単語の読みも同梱（合成は FFI） |
+| 見た目 | デザインの決まり | 余白・角の丸み・カードの色をそろえたテーマ。暗いテーマの配色も修正 |
 
 ---
 
@@ -252,62 +261,78 @@ sequenceDiagram
 
 ## 4. ファイルの地図（どこに何があるか）
 
-### ローカル本棚（`lib/local_library/`）
+フォークで足したものは、機能ごとのフォルダにまとめています。元の Novelty のファイル
+（`screens/`・`widgets/`・`utils/` など）は元の場所のままで、手を入れたところだけ
+「（追加）」と書いています。どのフォルダも、画面は `ui/` に分けています。
+
+### 端末内の本棚（`lib/local_library/`）
 
 | ファイル | 役目 |
 |---|---|
-| `local_library_models.dart` | 作品（LocalWork）・しおり（ReadingPosition）の形 |
-| `local_library_store.dart` | ファイルへの保存・取り込み・読み取り直し |
-| `local_library_providers.dart` | 画面とデータをつなぐ係（Riverpod） |
-| `work_meta_detector.dart` | 作者・作品名の読み取り |
-| `meta_rules.dart` | 読み取りルール（組み込み＋自作の正規表現） |
-| `author_profiles.dart` | 作者名の変更・読み仮名 |
-| `kana_index.dart` | 右端の見出し（# A〜Z あ〜わ 漢）と並べ替え |
-| `kanji_reader.dart` | 漢字の読みの推測（辞書の読み込みと最長一致） |
+| `data/local_library_models.dart` | 作品（LocalWork）・読書位置としおり（ReadingPosition）の形 |
+| `data/local_library_store.dart` | ファイルへの保存・取り込み・読み取り直し |
+| `data/local_library_providers.dart` | 画面とデータをつなぐ係（Riverpod） |
+| `import/folder_scan.dart` | フォルダの取り込み・再スキャンの差分 |
+| `import/epub_text.dart` | EPUB から本文・題名・著者を取り出す |
+| `meta/work_meta_detector.dart` / `meta/meta_rules.dart` | 作者・作品名の読み取りと、そのルール |
+| `meta/work_title.dart` | 表示用の題名（ファイルの説明を外す）と版違いのまとめ |
+| `meta/author_profiles.dart` | 作者名の変更・読み仮名 |
+| `meta/kana_index.dart` / `meta/kanji_reader.dart` | あいうえお順の見出し / 漢字の読みの推測 |
+| `ui/local_library_view.dart` | ローカルタブ（一覧・検索・並び替え・グリッド・長押しメニュー） |
+| `ui/local_work_reader_page.dart` / `ui/local_text_reader_page.dart` | ローカルの読書画面 |
+| `ui/local_import.dart` / `ui/local_text_options_sheet.dart` | 取り込み / 読み込み設定 |
+| `ui/local_maintenance_page.dart` / `ui/local_meta_rules_page.dart` | 取り込みと整理 / 作者の読み取りルール |
+| `ui/local_author_works_page.dart` / `ui/local_bookmarks_page.dart` | 作者ごとの作品 / 読みかけ |
 
-### 画面（`lib/screens/`）
-
-| ファイル | 役目 |
-|---|---|
-| `local_library_view.dart` | ローカルタブ（一覧・検索・並び替え・グリッド・長押しメニュー） |
-| `local_author_works_page.dart` | 1人の作者の作品一覧 |
-| `local_bookmarks_page.dart` | しおり一覧・ローカルの履歴 |
-| `local_import.dart` | フォルダ・ファイルの取り込み |
-| `local_meta_rules_page.dart` | 作者の読み取りルールの設定 |
-| `local_work_reader_page.dart` / `local_text_reader_page.dart` | ローカルの読書画面 |
-| `novel_page.dart` | Web小説の読書画面（読み上げ・位置バー・途中の位置の記憶を追加） |
-| `settings/reader_settings_page.dart` | 閲覧設定（1行の文字数・色調・タップ位置・読み上げ） |
-| `history_page.dart` / `library_page.dart` | 「Web小説｜ローカル」のタブを追加 |
-
-### 部品（`lib/widgets/`・`lib/utils/`・`lib/read_aloud/`）
+### 読書の記録（`lib/reading_records/`）
 
 | ファイル | 役目 |
 |---|---|
-| `utils/plain_text_novel_parser.dart` | 文字コードの判別・本文の掃除・ルビの解析 |
-| `utils/japanese_legacy_codecs.dart` | Shift_JIS・EUC-JP を読む（対応表は `tool/gen_japanese_tables.py` で作る） |
-| `utils/text_width.dart` | 表記ゆれ（全角・半角）をそろえる |
-| `screens/local_text_options_sheet.dart` | テキストの読み込み設定の画面 |
-| `utils/line_length.dart` | 1行の文字数の上限 |
-| `utils/reader_appearance.dart` | 色調とタップ位置の決まり |
-| `utils/web_reading_positions.dart` | Web小説の話ごとの位置 |
-| `utils/tategaki_converter.dart` | 縦書き用への変換（本文位置の対応表つき） |
-| `widgets/reader_navigation.dart` | ページ・位置の計算と移動 |
-| `widgets/reader_position_bar.dart` | 下の位置表示とシークバー |
-| `widgets/read_aloud_bar.dart` | 読み上げの操作ボタンと開始位置の選択 |
-| `widgets/persistent_page_storage.dart` | しおりの「書き出すメモ帳」 |
-| `widgets/tap_zone_guide.dart` | タップ位置の見本 |
-| `widgets/indexed_list.dart` | 右端の見出しつきの一覧・グリッド |
-| `read_aloud/speech_document.dart` | 本文を読み上げ用の文に分ける |
-| `read_aloud/read_aloud_controller.dart` | 読み上げの進行（文ごとの声の切り替え・間） |
-| `read_aloud/speech_direction.dart` | 読み上げの演技（役割・感情・間の推定） |
-| `read_aloud/read_aloud_remote.dart` | 画面の外からの操作（ボタン・ナビ・電話・Bluetooth）を読み上げの操作に置き換える |
-| `read_aloud/read_aloud_media.dart` | 通知・ロック画面・車の画面とのつなぎ（audio_service・audio_session） |
-| `read_aloud/reading_dictionary.dart` | 読み方の辞書（音声に渡す文字だけを置き換える） |
-| `widgets/reading_dictionary_sheet.dart` | 読み方の辞書の画面 |
-| `widgets/novel_card.dart` | 作品のカード（ランキング・ローカル本棚のグリッド） |
-| `local_library/read_aloud_playlist.dart` | 連続再生リスト（`playlist.json` に保存） |
-| `screens/read_aloud_playlist_sheet.dart` | 連続再生リストの画面（並べ替え・外す・再生） |
-| `read_aloud/playlist_player.dart` | 連続再生の再生係（画面を開かずに読み込み・読み上げ・次の作品へ） |
+| `reading_journal.dart` | 読了・評価・メモ・タグの保存と、スタンプの決まり |
+| `book_tags.dart` | 自動のタグ（文字数・作者名・ファイル名・《賞》・本文の言葉） |
+| `ui/book_record_sheet.dart` | 記録のシート |
+| `ui/reading_record_tab.dart` | 「記録」タブ（スタンプカード・月ごとの冊数・タグ一覧） |
+
+### しおり（`lib/bookmarks/`）
+
+| ファイル | 役目 |
+|---|---|
+| `web_pins.dart` | Web 小説の長押しのしおり（ローカルは読書位置と一緒に保存） |
+| `ui/pinned_bookmarks_sheet.dart` | しおりを挟む・選ぶシート |
+| `ui/pins_tab.dart` | 「しおり」タブ（本ごとのカード） |
+
+### 読み上げ（`lib/read_aloud/`）
+
+| ファイル | 役目 |
+|---|---|
+| `speech_document.dart` / `speech_direction.dart` | 文に分ける / 演技（役割・感情・間）の推定 |
+| `read_aloud_controller.dart` | 読み上げの進行（文ごとの声の切り替え・間・先読み） |
+| `read_aloud_remote.dart` / `read_aloud_media.dart` | 画面の外からの操作の決まり / 通知・ロック画面・車とのつなぎ |
+| `playlist/read_aloud_playlist.dart` / `playlist/playlist_player.dart` | 連続再生リストと、その再生係 |
+| `pronunciation/reading_dictionary.dart` | 読み方の辞書 |
+| `pronunciation/english_reading.dart` | 英単語の読み（辞書 → kanalizer → 1文字ずつ） |
+| `voicevox/voicevox_engine.dart` | VOICEVOX で読む（声の選び方・分割・先読み） |
+| `voicevox/voicevox_native.dart` | 声を作る側への窓口（Android は Kotlin、Windows は FFI） |
+| `voicevox/voicevox_desktop.dart` | Windows 版の VOICEVOX（C API を FFI で呼ぶ） |
+| `voicevox/voicevox_models.dart` / `voicevox/voicevox_catalog.dart` | 声のダウンロード / 声の一覧（`tool/gen_voicevox_catalog.py` で作る） |
+| `ui/read_aloud_bar.dart` / `ui/reading_dictionary_sheet.dart` / `ui/read_aloud_playlist_sheet.dart` | 読み上げバー / 辞書の画面 / 連続再生リストの画面 |
+
+### 読書画面の部品（`lib/reader/`）・文字（`lib/text/`）・そのほか
+
+| ファイル | 役目 |
+|---|---|
+| `reader/reader_navigation.dart` / `reader/reader_position_bar.dart` | ページ・位置の計算と移動 / 下の位置表示とシークバー |
+| `reader/reader_appearance.dart` / `reader/line_length.dart` / `reader/tap_zone_guide.dart` | 色調とタップ位置 / 1行の文字数 / タップ位置の見本 |
+| `reader/web_reading_positions.dart` | Web 小説の話の中の位置 |
+| `text/plain_text_novel_parser.dart` | 文字コードの判別・本文の掃除・ルビの解析 |
+| `text/japanese_legacy_codecs.dart` | Shift_JIS・EUC-JP・JIS を読む（対応表は `tool/gen_japanese_tables.py`） |
+| `text/text_width.dart` | 表記ゆれ（全角・半角）をそろえる |
+| `backup/novelty_local_backup.dart` / `backup/local_backup_section.dart` | 読書のデータのバックアップ（zip）と、その画面 |
+| `theme/novelty_design.dart` | 余白・角の丸み・カードの色・テーマの決まり |
+| `widgets/novel_card.dart` / `widgets/indexed_list.dart` | 作品のカード / 見出しつきの一覧（共通部品） |
+| `screens/novel_page.dart`・`library_page.dart`・`settings/reader_settings_page.dart` など | 元の画面に手を入れたところ（読み上げ・タブ・設定の追加） |
+| `native/kanalizer_jni/` | 英単語の読みの推測（Rust。Android は JNI、Windows は DLL） |
+| `windows/installer/novelty-local.iss` | Windows のインストーラー |
 
 ### 縦書きの部品（`packages/tategaki/`）
 

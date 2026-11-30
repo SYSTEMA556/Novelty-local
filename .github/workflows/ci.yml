@@ -146,7 +146,7 @@ jobs:
           # 声のモデル（同梱は2つだけ。ほかはアプリの設定から追加する）
           #   0.vvm: 四国めたん・ずんだもん・春日部つむぎ
           #   11.vvm: ナースロボ＿タイプＴ
-          #   追加できるもの: lib/read_aloud/voicevox_models.dart
+          #   追加できるもの: lib/read_aloud/voicevox/voicevox_models.dart
           for m in 0.vvm 11.vvm TERMS.txt; do
             gh release download "$VVM_VERSION" -R VOICEVOX/voicevox_vvm \
               -p "$m" -D android/app/src/main/assets/voicevox

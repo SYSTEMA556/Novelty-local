@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:novelty/screens/local_library_view.dart';
+import 'package:novelty/local_library/ui/local_library_view.dart';
 
 class _Probe extends HookWidget {
   const _Probe({required this.value, required this.immediate});

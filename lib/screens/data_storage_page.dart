@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:novelty/backup/local_backup_section.dart';
 import 'package:novelty/database/database.dart';
 import 'package:novelty/database/database_maintenance.dart';
 import 'package:novelty/services/backup_service.dart';
@@ -36,6 +37,9 @@ class _DataStoragePageState extends ConsumerState<DataStoragePage> {
       body: ListView(
         children: [
           _buildDatabaseBackupSection(),
+          const Divider(),
+          // フォークで足したデータ（記録・しおり・辞書など）のバックアップ
+          const LocalDataBackupSection(),
           const Divider(),
           _buildStorageSection(),
         ],

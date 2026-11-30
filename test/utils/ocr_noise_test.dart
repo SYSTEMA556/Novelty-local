@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:narou_parser/narou_parser.dart';
-import 'package:novelty/utils/plain_text_novel_parser.dart';
+import 'package:novelty/text/plain_text_novel_parser.dart';
 
 void main() {
   bool noise(String line) => PlainTextNovelParser.isOcrRubyNoise(line);

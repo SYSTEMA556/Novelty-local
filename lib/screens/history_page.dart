@@ -3,9 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:novelty/database/database.dart';
+import 'package:novelty/local_library/ui/local_bookmarks_page.dart';
 import 'package:novelty/repositories/novel_repository.dart';
 import 'package:novelty/router/router.dart';
-import 'package:novelty/screens/local_bookmarks_page.dart';
 import 'package:novelty/utils/time_format.dart';
 
 /// "履歴"ページのウィジェット。

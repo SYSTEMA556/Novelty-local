@@ -51,7 +51,7 @@ APK に同梱します。同梱しているものは次のとおりです。
 届いたファイルは SHA-256 で公式のものと照合してから使います。
 
 選べる声・番号・クレジット・利用規約の場所は、公式の README（利用規約と対応表）から
-`tool/gen_voicevox_catalog.py` で写した `lib/read_aloud/voicevox_catalog.dart` にあり、
+`tool/gen_voicevox_catalog.py` で写した `lib/read_aloud/voicevox/voicevox_catalog.dart` にあり、
 アプリの「ライセンス」画面にも全員分を載せています。README に利用規約の載っていない声
 （雨晴はう）は選べません。声を使うときは、その声のクレジット（例: 「VOICEVOX:中部つるぎ」）を
 表記してください。Voidoll は法人利用、ぞん子は商用利用に個別の問い合わせが必要です。

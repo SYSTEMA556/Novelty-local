@@ -4,25 +4,25 @@ import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:narou_parser/narou_parser.dart';
-import 'package:novelty/local_library/read_aloud_playlist.dart';
+import 'package:novelty/bookmarks/ui/pinned_bookmarks_sheet.dart';
 import 'package:novelty/models/episode.dart';
 import 'package:novelty/models/novel_info.dart';
-import 'package:novelty/read_aloud/playlist_player.dart';
+import 'package:novelty/read_aloud/playlist/playlist_player.dart';
+import 'package:novelty/read_aloud/playlist/read_aloud_playlist.dart';
+import 'package:novelty/read_aloud/pronunciation/reading_dictionary.dart';
 import 'package:novelty/read_aloud/read_aloud_controller.dart';
-import 'package:novelty/read_aloud/reading_dictionary.dart';
 import 'package:novelty/read_aloud/speech_document.dart';
+import 'package:novelty/read_aloud/ui/read_aloud_bar.dart';
+import 'package:novelty/reader/reader_navigation.dart';
+import 'package:novelty/reader/reader_position_bar.dart';
+import 'package:novelty/reader/web_reading_positions.dart';
 import 'package:novelty/repositories/novel_repository.dart';
 import 'package:novelty/screens/settings/reader_settings_page.dart';
 import 'package:novelty/sites/novel_source.dart';
 import 'package:novelty/utils/settings_provider.dart';
-import 'package:novelty/utils/web_reading_positions.dart';
 import 'package:novelty/widgets/gesture_shield.dart';
 import 'package:novelty/widgets/novel_content.dart';
 import 'package:novelty/widgets/persistent_page_storage.dart';
-import 'package:novelty/widgets/pinned_bookmarks_sheet.dart';
-import 'package:novelty/widgets/read_aloud_bar.dart';
-import 'package:novelty/widgets/reader_navigation.dart';
-import 'package:novelty/widgets/reader_position_bar.dart';
 
 /// 小説のページを表示するウィジェット。
 class NovelPage extends HookConsumerWidget {

@@ -2,14 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:novelty/bookmarks/ui/pins_tab.dart';
 import 'package:novelty/database/database.dart';
 import 'package:novelty/domain/library_filter_state.dart';
+import 'package:novelty/local_library/ui/local_library_view.dart';
 import 'package:novelty/models/novel_info_extension.dart';
 import 'package:novelty/models/novel_search_query.dart';
+import 'package:novelty/reading_records/ui/reading_record_tab.dart';
 import 'package:novelty/repositories/novel_repository.dart';
-import 'package:novelty/screens/local_library_view.dart';
-import 'package:novelty/screens/pins_tab.dart';
-import 'package:novelty/screens/reading_record_tab.dart';
 import 'package:novelty/screens/search_page.dart';
 import 'package:novelty/sites/novel_site_registry.dart';
 import 'package:novelty/sites/novel_source.dart';

@@ -2,11 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:novelty/local_library/read_aloud_playlist.dart';
-import 'package:novelty/local_library/reading_journal.dart';
 import 'package:novelty/models/download_result.dart';
 import 'package:novelty/models/episode.dart';
 import 'package:novelty/models/novel_info.dart';
+import 'package:novelty/read_aloud/playlist/read_aloud_playlist.dart';
+import 'package:novelty/reading_records/reading_journal.dart';
+import 'package:novelty/reading_records/ui/book_record_sheet.dart';
 import 'package:novelty/repositories/novel_repository.dart';
 import 'package:novelty/router/router.dart';
 import 'package:novelty/sites/novel_site_registry.dart';
@@ -14,7 +15,6 @@ import 'package:novelty/sites/novel_source.dart';
 import 'package:novelty/utils/clipboard_helper.dart';
 import 'package:novelty/utils/settings_provider.dart';
 import 'package:novelty/utils/work_url.dart';
-import 'package:novelty/widgets/book_record_sheet.dart';
 
 /// 小説の詳細ページ
 class NovelDetailPage extends ConsumerStatefulWidget {

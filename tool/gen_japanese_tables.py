@@ -1,7 +1,7 @@
 """Shift_JIS（CP932）と EUC-JP の対応表を Dart のソースに書き出す（フォークで追加）。
 
 Python に入っている文字コードの変換表を使う。
-出力: lib/utils/japanese_legacy_tables.dart（手で編集しない）
+出力: lib/text/japanese_legacy_tables.dart（手で編集しない）
 
 使い方: python3 tool/gen_japanese_tables.py
 """
@@ -35,7 +35,7 @@ sjis = table([], list(range(0x81, 0xA0)) + list(range(0xE0, 0xFD)),
 euc = table([], range(0xA1, 0xFF), range(0xA1, 0xFF), 'euc_jp')
 euc212 = table([0x8F], range(0xA1, 0xFF), range(0xA1, 0xFF), 'euc_jp')
 
-with open('lib/utils/japanese_legacy_tables.dart', 'w') as f:
+with open('lib/text/japanese_legacy_tables.dart', 'w') as f:
     f.write('// tool/gen_japanese_tables.py で作ったファイル。手で編集しないこと。\n')
     f.write('//\n')
     f.write('// 2バイト文字の対応表（UTF-16 の文字番号を2バイトずつ、リトルエンディアン）を\n')

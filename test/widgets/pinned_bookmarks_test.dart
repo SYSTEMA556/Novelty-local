@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:narou_parser/narou_parser.dart';
-import 'package:novelty/local_library/local_library_models.dart';
+import 'package:novelty/bookmarks/ui/pinned_bookmarks_sheet.dart';
+import 'package:novelty/local_library/data/local_library_models.dart';
 import 'package:novelty/read_aloud/speech_document.dart';
-import 'package:novelty/widgets/pinned_bookmarks_sheet.dart';
 
 void main() {
   final document = SpeechDocument.fromElements([

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""VOICEVOX の声の一覧（lib/read_aloud/voicevox_catalog.dart）を作る（フォークで追加）。
+"""VOICEVOX の声の一覧（lib/read_aloud/voicevox/voicevox_catalog.dart）を作る（フォークで追加）。
 
 公式の VOICEVOX/voicevox_vvm を手元に置き、その README の
 「音声ライブラリ利用規約」と「対応表（トーク）」から、声・番号・クレジット・規約を写す。
@@ -7,7 +7,7 @@
 
 使い方:
     git clone https://github.com/VOICEVOX/voicevox_vvm   # 0.17.1 のタグ
-    python3 tool/gen_voicevox_catalog.py ../voicevox_vvm > lib/read_aloud/voicevox_catalog.dart
+    python3 tool/gen_voicevox_catalog.py ../voicevox_vvm > lib/read_aloud/voicevox/voicevox_catalog.dart
 """
 
 import hashlib
@@ -91,7 +91,7 @@ def main():
     w("// 一覧のため、行の長さの決まりを外す")
     w("// ignore_for_file: lines_longer_than_80_chars")
     w("")
-    w("import 'package:novelty/read_aloud/voicevox_character.dart';")
+    w("import 'package:novelty/read_aloud/voicevox/voicevox_character.dart';")
     w("")
     w("/// 使える VOICEVOX の声（同梱の声が先）。")
     w("const voicevoxCharacters = [")

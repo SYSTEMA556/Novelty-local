@@ -1,0 +1,87 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:archive/archive.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:novelty/backup/novelty_local_backup.dart';
+import 'package:path/path.dart' as p;
+
+void main() {
+  late Directory from;
+  late Directory to;
+
+  void write(Directory root, String name, Object json) {
+    File(p.join(root.path, name))
+      ..parent.createSync(recursive: true)
+      ..writeAsStringSync(jsonEncode(json));
+  }
+
+  Object? read(Directory root, String name) {
+    final file = File(p.join(root.path, name));
+    return file.existsSync() ? jsonDecode(file.readAsStringSync()) : null;
+  }
+
+  setUp(() {
+    from = Directory.systemTemp.createTempSync('backup_from');
+    to = Directory.systemTemp.createTempSync('backup_to');
+  });
+
+  tearDown(() {
+    from.deleteSync(recursive: true);
+    to.deleteSync(recursive: true);
+  });
+
+  test('記録・しおり・設定を保存して戻せる。本文と端末の許可は入れない', () {
+    write(from, 'reader/reading_journal.json', {
+      'w1': {'rating': 5, 'updatedAt': 0},
+    });
+    write(from, 'local_library/positions.json', {'w1': <String, Object>{}});
+    write(from, 'local_library/sources.json', ['content://tree']);
+    File(p.join(from.path, 'local_library', 'texts', 'w1.txt'))
+      ..parent.createSync(recursive: true)
+      ..writeAsStringSync('本文');
+
+    final bytes = buildLocalBackup(from);
+    final names = ZipDecoder().decodeBytes(bytes).map((f) => f.name).toSet();
+    expect(names, contains('reader/reading_journal.json'));
+    expect(names, isNot(contains('local_library/sources.json')));
+    expect(names.any((n) => n.contains('texts')), isFalse);
+
+    final summary = restoreLocalBackup(to, bytes);
+    expect(summary.files, 2);
+    expect(read(to, 'reader/reading_journal.json'), {
+      'w1': {'rating': 5, 'updatedAt': 0},
+    });
+    expect(read(to, 'local_library/sources.json'), isNull);
+  });
+
+  test('本棚の一覧は置き換えず、手で直した作品名・作者・読み仮名だけ写す', () {
+    write(from, 'local_library/index.json', [
+      {'id': 'a', 'title': '直した題', 'author': '直した人', 'manualMeta': true},
+      {'id': 'b', 'title': 'b', 'titleReading': 'びー'},
+      {'id': 'gone', 'title': '今は無い', 'manualMeta': true},
+    ]);
+    write(to, 'local_library/index.json', [
+      {'id': 'a', 'title': '元の題', 'author': null, 'manualMeta': false},
+      {'id': 'b', 'title': 'b'},
+      {'id': 'c', 'title': 'c'},
+    ]);
+    final summary = restoreLocalBackup(to, buildLocalBackup(from));
+    expect(summary.mergedWorks, 2);
+    final index = (read(to, 'local_library/index.json')! as List)
+        .cast<Map<String, dynamic>>();
+    expect(index.map((w) => w['id']), ['a', 'b', 'c']);
+    expect(index[0]['title'], '直した題');
+    expect(index[0]['author'], '直した人');
+    expect(index[1]['titleReading'], 'びー');
+  });
+
+  test('ほかの zip は受け付けない', () {
+    final archive = Archive()
+      ..addFile(ArchiveFile('reader/x.json', 2, utf8.encode('{}')));
+    expect(
+      () => restoreLocalBackup(to, ZipEncoder().encode(archive)),
+      throwsFormatException,
+    );
+  });
+}

@@ -15,10 +15,10 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_tts/flutter_tts.dart';
-import 'package:novelty/read_aloud/reading_dictionary.dart';
+import 'package:novelty/read_aloud/pronunciation/reading_dictionary.dart';
 import 'package:novelty/read_aloud/speech_direction.dart';
 import 'package:novelty/read_aloud/speech_document.dart';
-import 'package:novelty/read_aloud/voicevox_engine.dart';
+import 'package:novelty/read_aloud/voicevox/voicevox_engine.dart';
 
 /// 読み上げエンジン（端末の音声合成）の抽象。
 ///

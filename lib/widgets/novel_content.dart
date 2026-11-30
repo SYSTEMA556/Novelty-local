@@ -6,16 +6,16 @@ import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:narou_parser/narou_parser.dart';
+import 'package:novelty/reader/line_length.dart';
+import 'package:novelty/reader/reader_appearance.dart';
+import 'package:novelty/reader/reader_navigation.dart';
+import 'package:novelty/reader/tap_zone_guide.dart';
 import 'package:novelty/repositories/novel_repository.dart';
 import 'package:novelty/sites/novel_source.dart';
 import 'package:novelty/utils/font_family.dart';
-import 'package:novelty/utils/line_length.dart';
-import 'package:novelty/utils/reader_appearance.dart';
 import 'package:novelty/utils/settings_provider.dart';
 import 'package:novelty/utils/tategaki_converter.dart';
 import 'package:novelty/widgets/novel_content_view.dart';
-import 'package:novelty/widgets/reader_navigation.dart';
-import 'package:novelty/widgets/tap_zone_guide.dart';
 import 'package:tategaki/tategaki.dart';
 
 /// 小説のコンテンツを表示するウィジェット。

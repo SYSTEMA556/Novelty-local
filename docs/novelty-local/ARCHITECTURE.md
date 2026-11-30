@@ -44,23 +44,53 @@ Web 小説（なろう・カクヨム）の読書画面 `novel_page.dart` も、
 `ReadAloudMedia` を使います。本文の描画は元の Novelty の `NovelContentView`（`narou_parser` の要素型）を
 そのまま使い、ローカルのテキストもその要素型に変換してから渡します。
 
-## 2. モジュールの責務
+## 2. フォルダ構成と責務
 
-| 層 | ファイル | 責務 | 端末の機能 |
+フォークで足したコードは、元の Novelty の `screens/`・`widgets/`・`utils/` に混ぜず、
+**機能ごとのフォルダ**にまとめています（元の Novelty のファイルは元の場所のまま）。
+各フォルダの中は「ロジック（端末の機能に触らない・テストで固定）」と `ui/`（画面）に分けます。
+
+```text
+lib/
+├── local_library/          端末内の本棚（.txt・.epub）
+│   ├── data/               作品の型・保存（JSON と本文ファイル）・Riverpod の状態
+│   ├── import/             取り込み・再スキャン（folder_scan）、EPUB の読み取り
+│   ├── meta/               作者・作品名の読み取り（ルール・推定・表示用の題名・あいうえお順）
+│   └── ui/                 本棚・読書画面・取り込み・取り込みと整理・ルール編集
+├── reading_records/        読書の記録（読了・評価・メモ・タグ、自動タグ）
+│   └── ui/                 記録シート・「記録」タブ（スタンプ・月ごと・タグ一覧）
+├── bookmarks/              長押しのしおり（Web 小説の分。ローカルは positions.json）
+│   └── ui/                 しおりシート・「しおり」タブ
+├── read_aloud/             読み上げ（文への分割・演技・再生の状態機械・メディア操作）
+│   ├── playlist/           連続再生リスト（作品をまたいで読み続ける）
+│   ├── pronunciation/      読み方の辞書・英単語の読み（辞書 → kanalizer）
+│   ├── voicevox/           VOICEVOX（Android は Kotlin、Windows は FFI。窓口は voicevox_native）
+│   └── ui/                 読み上げバー・辞書シート・連続再生リストのシート
+├── reader/                 読書画面の共通部品（ページ送り・位置バー・タップ位置・行の長さ・
+│                           色調・Web 小説の話の中の位置）
+├── text/                   文字コード（Shift_JIS・EUC-JP・JIS・UTF-16）・本文の解析・全角半角
+├── backup/                 フォークで足したデータのバックアップ（zip）
+└── theme/                  見た目の決まり（余白・角の丸み・カードの色・テーマ）
+```
+
+| 層 | 例 | 責務 | 端末の機能 |
 |---|---|---|---|
-| 永続化 | `local_library/local_library_store.dart` | JSON・本文ファイルの読み書き、取り込み・再スキャンの段取り | ファイルのみ |
-| 純粋ロジック | `local_library/folder_scan.dart` | 差分の判定（`planScan`）、元ファイルの読み込みと UTF-8 化 | ファイルのみ |
-| 純粋ロジック | `local_library/work_meta_detector.dart`・`meta_rules.dart` | 作者・作品名の推定ルール | なし |
-| 状態 | `local_library/local_library_providers.dart` | Riverpod の `AsyncNotifier` 群（手書き、コード生成なし） | なし |
-| 純粋ロジック | `utils/plain_text_novel_parser.dart` | 文字コード判別・本文の掃除・ルビ解析 | なし |
+| 永続化 | `local_library/data/local_library_store.dart` | JSON・本文ファイルの読み書き、取り込み・再スキャンの段取り | ファイルのみ |
+| 純粋ロジック | `local_library/import/folder_scan.dart` | 差分の判定（`planScan`）、元ファイルの読み込みと UTF-8 化 | ファイルのみ |
+| 純粋ロジック | `local_library/meta/work_meta_detector.dart`・`meta_rules.dart` | 作者・作品名の推定ルール | なし |
+| 状態 | `local_library/data/local_library_providers.dart` | Riverpod の `AsyncNotifier` 群（手書き、コード生成なし） | なし |
+| 純粋ロジック | `text/plain_text_novel_parser.dart` | 文字コード判別・本文の掃除・ルビ解析 | なし |
+| 純粋ロジック | `reading_records/book_tags.dart` | 自動のタグ（文字数・作者名・ファイル名・本文の言葉） | なし |
 | 純粋ロジック | `read_aloud/speech_document.dart`・`speech_direction.dart` | 文への分割、演技（役割・感情・間）の推定 | なし |
 | 状態機械 | `read_aloud/read_aloud_controller.dart` | 再生・一時停止・移動、先読み、世代管理 | 静的フック経由のみ |
 | 純粋ロジック | `read_aloud/read_aloud_remote.dart` | ボタン・割り込みを操作に置き換える規則 | なし |
 | 端末連携 | `read_aloud/read_aloud_media.dart` | メディアセッション・音のフォーカス | audio_service / audio_session |
-| 端末連携 | `read_aloud/voicevox_engine.dart` ↔ `VoicevoxBridge.kt` | VOICEVOX の合成と再生 | MethodChannel |
+| 端末連携 | `read_aloud/voicevox/voicevox_engine.dart` ↔ `VoicevoxBridge.kt` / `voicevox_desktop.dart` | VOICEVOX の合成と再生 | MethodChannel / FFI |
+| 永続化 | `backup/novelty_local_backup.dart` | `reader/`・`local_library/` の JSON を zip に | ファイルのみ |
 
 「純粋ロジック」の層は端末の機能に触らず、`flutter test` だけで振る舞いを固定しています。
 端末連携の層は薄く保ち、判断はすべて純粋ロジックの層に寄せています。
+テスト（`test/`）も同じフォルダ構成です。
 
 ## 3. 保存先
 
@@ -75,7 +105,16 @@ Web 小説（なろう・カクヨム）の読書画面 `novel_page.dart` も、
 | `sources.json` | 再スキャン用に覚えたフォルダと、ファイルごとの署名 | |
 | `playlist.json` / `text_options.json` | 連続再生リスト / 読み込み設定 | |
 
-Web 小説の話ごとの位置は `reader/web_positions.json`（`utils/web_reading_positions.dart`）。
+`getApplicationDocumentsDirectory()/reader/`：
+
+| ファイル | 中身 |
+|---|---|
+| `reading_journal.json` | 読書の記録（読了・評価・メモ・タグ）。鍵はローカルが作品 ID、Web が `web:<サイト>:<id>` |
+| `web_pins.json` / `web_positions.json` | Web 小説のしおり / 話の中の位置 |
+| `reading_dictionary.json` | 読み方の辞書 |
+
+`sources.json` と `texts/` 以外は、データとストレージの「読書のデータを保存」で zip にできます
+（`backup/novelty_local_backup.dart`）。
 
 約束ごと:
 
@@ -107,7 +146,7 @@ Web 小説の話ごとの位置は `reader/web_positions.json`（`utils/web_read
 ### 5-2. VOICEVOX
 
 - コアは `voicevox_core` 0.17.1 の Java API、ONNX Runtime 1.23.2、Open JTalk の辞書を CI で取得して APK に同梱します。
-  声のモデルは 0・2・5・15・21 の `.vvm` です。
+  同梱する声のモデルは 0・11 の `.vvm` です。ほかは設定から公式の配布元より落とし、SHA-256 で照合します。
 - メモリの扱いは `VoicevoxBridge.kt` の先頭のコメントにまとめています。要点は次の4つです。
   1. 声のモデルは使うときに読み込みます。
   2. 同時に持つモデルは2〜3個までです。
@@ -155,7 +194,7 @@ Web 小説の話ごとの位置は `reader/web_positions.json`（`utils/web_read
    - 読めないバイトが 16 個を超え、しかも全体の 2% を超えたら、テキストではないとみなします。
 
 対応表は `tool/gen_japanese_tables.py` が Python の `cp932` / `euc_jp` のコーデックから作り、zlib と base64 で
-`lib/utils/japanese_legacy_tables.dart` に埋め込みます（約 57KB）。依存パッケージは増やしていません。
+`lib/text/japanese_legacy_tables.dart` に埋め込みます（約 57KB）。依存パッケージは増やしていません。
 
 元ファイルの UTF-8 化（任意）は、読めないバイトが1つでもあれば行いません。書き直したファイルは署名を測り直すので、
 次の再スキャンで「書き換わった」とは扱いません。
