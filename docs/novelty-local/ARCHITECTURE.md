@@ -221,12 +221,16 @@ lib/
 
 | 対象 | テスト |
 |---|---|
-| 文字コード・本文の掃除・ルビ | `test/utils/plain_text_novel_parser_test.dart` |
-| 表記ゆれ | `test/utils/text_width_test.dart` |
-| 取り込み・再スキャン・UTF-8 化 | `test/local_library/local_library_store_test.dart`・`folder_scan_test.dart` |
-| 連続再生リスト | `test/local_library/read_aloud_playlist_test.dart` |
+| 文字コード・本文の掃除・ルビ | `test/text/plain_text_novel_parser_test.dart` |
+| 表記ゆれ | `test/text/text_width_test.dart` |
+| 取り込み・再スキャン・UTF-8 化 | `test/local_library/data/local_library_store_test.dart`・`import/folder_scan_test.dart` |
+| 作者の読み取り・表示用の題名・版違い | `test/local_library/meta/` |
+| 連続再生リスト | `test/read_aloud/playlist/read_aloud_playlist_test.dart` |
 | 読み上げの状態機械 | `test/read_aloud/read_aloud_controller_test.dart` |
 | ボタン・割り込みの規則・30秒移動 | `test/read_aloud/read_aloud_remote_test.dart` |
+| 英単語の読み・読み方の辞書 | `test/read_aloud/pronunciation/` |
+| 自動のタグ・記録・スタンプ | `test/reading_records/book_tags_test.dart` |
+| 読書のデータのバックアップ | `test/backup/novelty_local_backup_test.dart` |
 
 音声エンジンは、手で1文ずつ進められる偽物（`speak` が `Completer` を返す）に差し替えて試します。
 端末連携の層（`read_aloud_media.dart`・`VoicevoxBridge.kt`）は自動テストが無く、実機で確かめています。
