@@ -129,7 +129,6 @@ class NovelCard extends StatelessWidget {
               children: [
                 // 順位と見出し
                 Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     if (rankValue != null) ...[
                       Text(
