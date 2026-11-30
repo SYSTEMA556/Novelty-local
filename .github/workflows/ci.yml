@@ -39,7 +39,7 @@ jobs:
         run: flutter analyze
 
       - name: Test (local text parser)
-        run: flutter test test/utils/plain_text_novel_parser_test.dart
+        run: flutter test test/text/plain_text_novel_parser_test.dart
 
       # フォーク用: 履歴画面にタブを足して見た目が意図的に変わったため、
       # その画面の基準画像（ゴールデン）を撮り直してから検査する
