@@ -14,6 +14,8 @@ import 'package:flutter/services.dart';
 import 'package:novelty/read_aloud/voicevox_desktop.dart';
 
 /// 頼みごとを受ける側。
+// Android と Windows で差し替えるため、メソッド1つでもクラスにしておく
+// ignore: one_member_abstracts
 abstract interface class VoicevoxNative {
   /// [method] を [arguments] で頼み、結果を返す。
   ///

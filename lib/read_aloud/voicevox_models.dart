@@ -60,7 +60,7 @@ class VoicevoxModelPack {
 const voicevoxModelVersion = '0.17.1';
 
 /// 設定画面から追加できる声のモデル（公式の README から作った一覧）。
-final voicevoxModelPacks = [
+final List<VoicevoxModelPack> voicevoxModelPacks = [
   for (final f in voicevoxModelFiles)
     VoicevoxModelPack(
       file: f.file,

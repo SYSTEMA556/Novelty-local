@@ -494,7 +494,8 @@ const voicevoxModelOfStyle = <int, String>{
 const voicevoxBundledModels = ['0.vvm', '11.vvm'];
 
 /// あとから追加できるモデル（ファイル名・入っている声・大きさ・SHA-256）。
-const voicevoxModelFiles = [
+const List<({String file, String voices, String styles, int bytes, String sha256})>
+voicevoxModelFiles = [
   (
     file: '1.vvm',
     voices: '冥鳴ひまり',

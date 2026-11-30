@@ -135,7 +135,8 @@ def main():
     w("const voicevoxBundledModels = [" + ", ".join(dart_str(b) for b in BUNDLED) + "];")
     w("")
     w("/// あとから追加できるモデル（ファイル名・入っている声・大きさ・SHA-256）。")
-    w("const voicevoxModelFiles = [")
+    w("const List<({String file, String voices, String styles, int bytes, String sha256})>")
+    w("voicevoxModelFiles = [")
     files = sorted({r[0] for r in rows}, key=lambda f: int(f.split(".")[0]))
     for file in files:
         if file in BUNDLED:

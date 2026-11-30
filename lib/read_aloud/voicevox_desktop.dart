@@ -17,12 +17,10 @@
 library;
 
 import 'dart:async';
-import 'dart:collection';
 import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
 import 'dart:isolate';
-import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:ffi/ffi.dart';
@@ -282,8 +280,6 @@ Future<List<String>> _kanalizeInIsolate(String dll, List<String> words) =>
 
 // ---- Windows の音（winmm.dll の PlaySoundW）----
 
-typedef _PlaySoundNative =
-    Int32 Function(Pointer<Utf16>, Pointer<Void>, Uint32);
 typedef _PlaySoundDart = int Function(Pointer<Utf16>, Pointer<Void>, int);
 
 const _sndSync = 0x0000;
@@ -292,7 +288,10 @@ const _sndFilename = 0x00020000;
 
 _PlaySoundDart _playSound() => DynamicLibrary.open(
   'winmm.dll',
-).lookupFunction<_PlaySoundNative, _PlaySoundDart>('PlaySoundW');
+).lookupFunction<
+  Int32 Function(Pointer<Utf16>, Pointer<Void>, Uint32),
+  _PlaySoundDart
+>('PlaySoundW');
 
 // 鳴り終わるまで戻らない（別の isolate で呼ぶ）。止められたら false
 bool _playWavSync(String path) {
@@ -329,15 +328,17 @@ int _wavMilliseconds(String path) {
 // ---- kanalizer（kanalizer_jni.dll の C の入口）----
 
 typedef _ConvertNative = Pointer<Utf8> Function(Pointer<Utf8>);
-typedef _FreeNative = Void Function(Pointer<Utf8>);
-typedef _FreeDart = void Function(Pointer<Utf8>);
 
 List<String> _kanalizeSync(String dll, List<String> words) {
   final lib = DynamicLibrary.open(dll);
   final convert = lib.lookupFunction<_ConvertNative, _ConvertNative>(
     'kanalizer_convert',
   );
-  final free = lib.lookupFunction<_FreeNative, _FreeDart>('kanalizer_free');
+  final free = lib
+      .lookupFunction<
+        Void Function(Pointer<Utf8>),
+        void Function(Pointer<Utf8>)
+      >('kanalizer_free');
   return [
     for (final word in words)
       () {
@@ -381,16 +382,15 @@ class _Worker {
     final replies = ReceivePort();
     final first = Completer<SendPort>();
     late final _Worker worker;
-    replies.listen((Object? message) {
+    replies.listen((message) {
       if (message is SendPort) {
         first.complete(message);
         return;
       }
-      worker._onReply(message! as Map<Object?, Object?>);
+      worker._onReply(message as Map<Object?, Object?>);
     });
     await Isolate.spawn(_workerMain, replies.sendPort, debugName: 'voicevox');
-    worker = _Worker._(await first.future, replies);
-    return worker;
+    return worker = _Worker._(await first.future, replies);
   }
 
   Future<Object?> request(
@@ -454,8 +454,8 @@ void _workerMain(SendPort replies) {
   final inbox = ReceivePort();
   replies.send(inbox.sendPort);
   final kitchen = _Kitchen(replies);
-  inbox.listen((Object? message) {
-    kitchen.receive(message! as Map<Object?, Object?>);
+  inbox.listen((message) {
+    kitchen.receive(message as Map<Object?, Object?>);
   });
 }
 
@@ -479,8 +479,8 @@ class _Kitchen {
   String _cacheDir = Directory.systemTemp.path;
   final _modelOfStyle = <int, String>{};
   // 読み込み中のモデル（使った順。先頭がいちばん古い）
-  final _loaded = LinkedHashMap<String, Pointer<Uint8>>();
-  final _cache = LinkedHashMap<String, String>();
+  final _loaded = <String, Pointer<Uint8>>{};
+  final _cache = <String, String>{};
 
   void receive(Map<Object?, Object?> message) {
     if (message['cancel'] == true) {
@@ -724,7 +724,7 @@ class _Core {
       );
   _Ptr _synth = nullptr;
 
-  static _Core open({
+  factory _Core.open({
     required String core,
     required String ort,
     required String dict,
@@ -768,11 +768,9 @@ class _Core {
             Int32 Function(_Ptr, _Ptr, _InitOptions, Pointer<_Ptr>),
             int Function(_Ptr, _Ptr, _InitOptions, Pointer<_Ptr>)
           >('voicevox_synthesizer_new');
-      c._check(
-        '合成器の準備',
-        newSynth(onnxruntime, ojt, initOptions.ref, out),
-      );
-      c._synth = out.value;
+      c
+        .._check('合成器の準備', newSynth(onnxruntime, ojt, initOptions.ref, out))
+        .._synth = out.value;
     });
     return c;
   }
