@@ -174,9 +174,9 @@ const leadingGroupsPattern = r'^(?:\s*[(（][^)）]*[)）])+\s*';
 /// ファイルの説明らしいかっこ・《》・末尾のコピー番号。
 const fileNotesPattern =
     r'\s*[(（][^)）]*'
-    r'(?:青空文庫|txt|TXT|Txt|テキスト|ルビ|校正|表紙|挿絵|文庫|ノベルス|新書'
-    r'|縦書|横書|epub|EPUB|zip|ZIP)'
-    r'[^)）]*[)）]'
+    '(?:青空文庫|txt|TXT|Txt|テキスト|ルビ|校正|表紙|挿絵|文庫|ノベルス|新書'
+    '|縦書|横書|epub|EPUB|zip|ZIP)'
+    '[^)）]*[)）]'
     r'|\s*《[^》]*》'
     r'|\s+[(（]\d{1,2}[)）]\s*$';
 
@@ -227,7 +227,11 @@ class StripPattern {
   );
 
   /// 最初から入っている除去パターン（上から順に当てる）。
-  static const builtins = [yotogiPrefix, leadingGroups, fileNotes];
+  static const List<StripPattern> builtins = [
+    yotogiPrefix,
+    leadingGroups,
+    fileNotes,
+  ];
 
   /// 識別子。
   final String id;
