@@ -17,6 +17,7 @@
 /// - UI の状態は持たない。Riverpod 側（local_library_providers.dart）が包む。
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
@@ -36,7 +37,8 @@ import 'package:path/path.dart' as p;
 /// - `positions.json`: 読書位置（しおり）
 /// - `rules.json`: 作者の読み取りルール
 /// - `authors.json`: 作者名の変更・読み仮名
-/// - `texts/<id>.txt`: 本文（UTF-8・BOMなしに正規化）
+/// - `texts/<id>.txt`: 本文の写し（ファイルを選んで取り込んだ作品と、以前の版で
+///   取り込んだ作品だけ。フォルダから取り込んだ作品は写さず、元の場所を読む）
 class LocalLibraryStore {
   /// コンストラクタ。
   LocalLibraryStore(this.rootDir);
@@ -96,6 +98,7 @@ class LocalLibraryStore {
     final raw = await _indexFile.readAsString();
     // 5000件規模でもUIが固まらないよう別Isolateで解析する
     final works = await _decodeWorksInBackground(raw);
+    _rememberSources(works);
     if (works.every((w) => w.metaVersion >= LocalWork.currentMetaVersion)) {
       return works;
     }
@@ -190,8 +193,24 @@ class LocalLibraryStore {
     await saveWorks(works);
   }
 
+  // 作品 ID → 元のファイルの場所（本文を読むときに引く）
+  Map<String, String>? _sourceOf;
+
+  void _rememberSources(List<LocalWork> works) {
+    _sourceOf = {
+      for (final w in works)
+        if (w.sourcePath case final path?) w.id: path,
+    };
+  }
+
+  Future<String?> _sourcePathOf(String id) async {
+    if (_sourceOf == null) await loadWorks();
+    return _sourceOf?[id];
+  }
+
   /// 作品一覧を保存する。
   Future<void> saveWorks(List<LocalWork> works) async {
+    _rememberSources(works);
     final data = [for (final w in works) w.toJson()];
     final raw = await _encodeInBackground(data);
     await _writeAtomically(_indexFile, raw);
@@ -199,7 +218,12 @@ class LocalLibraryStore {
 
   /// 本文の冒頭だけを読み込む（タグの推測用。全体を読むより軽い）。
   Future<String> readHead(String id, {int bytes = 96 * 1024}) async {
-    final file = await File(p.join(textsDir.path, '$id.txt')).open();
+    final copy = File(p.join(textsDir.path, '$id.txt'));
+    if (!copy.existsSync()) {
+      final path = await _existingSource(id);
+      return _readSourceHeadInBackground(path, bytes);
+    }
+    final file = await copy.open();
     try {
       final data = await file.read(bytes);
       // 途中で切れた文字は捨てる
@@ -210,8 +234,64 @@ class LocalLibraryStore {
   }
 
   /// 本文を読み込む。
-  Future<String> readText(String id) {
-    return File(p.join(textsDir.path, '$id.txt')).readAsString();
+  ///
+  /// アプリ内の写しがあればそれを、無ければ元のファイルを読んで文字にする
+  /// （文字コードの判別もここで行う）。元のファイルが見つからなければ
+  /// [LocalSourceMissingException]。
+  Future<String> readText(String id) async {
+    final copy = File(p.join(textsDir.path, '$id.txt'));
+    if (copy.existsSync()) return copy.readAsString();
+    final path = await _existingSource(id);
+    final text = await _readSourceTextInBackground(path);
+    // 見積もりだった文字数を、読んだついでに正しい値へ直す
+    unawaited(_fixCharCounts({id: text.length}));
+    return text;
+  }
+
+  Future<String> _existingSource(String id) async {
+    final path = await _sourcePathOf(id);
+    if (path == null || !File(path).existsSync()) {
+      throw LocalSourceMissingException(path);
+    }
+    return path;
+  }
+
+  Future<void> _fixCharCounts(Map<String, int> counts) async {
+    if (counts.isEmpty) return;
+    final works = await loadWorks();
+    var changed = false;
+    for (var i = 0; i < works.length; i++) {
+      final count = counts[works[i].id];
+      if (count == null || !works[i].charCountEstimated) continue;
+      works[i] = works[i].withSource(
+        charCount: count,
+        charCountEstimated: false,
+      );
+      changed = true;
+    }
+    if (changed) await saveWorks(works);
+  }
+
+  /// 見積もりのままの文字数を、元のファイルを読んで数え直す（裏で少しずつ）。
+  ///
+  /// 取り込みの直後に呼ぶ。[onProgress] は（済んだ数, 全体）。
+  Future<void> countEstimatedChars({
+    void Function(int done, int total)? onProgress,
+    int batchSize = 200,
+  }) async {
+    final targets = {
+      for (final w in await loadWorks())
+        if (w.charCountEstimated && w.sourcePath != null) w.id: w.sourcePath!,
+    };
+    final entries = targets.entries.toList();
+    for (var start = 0; start < entries.length; start += batchSize) {
+      final end = (start + batchSize).clamp(0, entries.length);
+      final counts = await _countCharsInBackground(
+        Map.fromEntries(entries.sublist(start, end)),
+      );
+      await _fixCharCounts(counts);
+      onProgress?.call(end, entries.length);
+    }
   }
 
   /// 作品を削除する（本文・一覧・読書位置）。
@@ -380,10 +460,15 @@ class LocalLibraryStore {
 
   /// フォルダを取り込む・再スキャンする。
   ///
+  /// 本文はアプリ内に写さず、元のファイルの場所を覚えて、開くたびにそこから読む。
+  /// ここでは冒頭だけを読んで、作者・作品名の判定と文字数の見積もりをする
+  /// （正しい文字数は [countEstimatedChars] が裏で数える）。
+  ///
   /// - 本棚に無いファイルは追加する
-  /// - 前回から中身が変わったファイルは取り込み直す（しおりはそのまま。
+  /// - 前回から中身が変わったファイルは索引を作り直す（しおりはそのまま。
   ///   手で直した作者・作品名もそのまま）
-  /// - 前回あったのに消えたファイルは数えるだけで、本棚からは消さない
+  /// - 以前の版で写した作品は、元の場所を参照する形にそろえて写しを消す
+  /// - 前回あったのに消えたファイルは本棚から外す（読書位置・記録は残す）
   /// フォルダは再スキャンの対象として覚えておく。
   Future<LocalImportResult> scanFolder(
     String dirPath, {
@@ -406,72 +491,106 @@ class LocalLibraryStore {
 
     final files = await _listFolderInBackground(dirPath);
     final works = await loadWorks();
-    final plan = planScan(files, previous, {for (final w in works) w.id});
+    final byId = {for (var i = 0; i < works.length; i++) works[i].id: i};
+    final plan = planScan(files, previous, byId.keys.toSet());
     final total = plan.toAdd.length + plan.toUpdate.length;
     onProgress?.call(0, total);
 
-    // 新しいファイルは、これまでの取り込みと同じ方法で追加する
-    final added = plan.toAdd.isEmpty
-        ? LocalImportResult.empty
-        : await importFiles(
-            [for (final f in plan.toAdd) f.path],
-            onProgress: (done, _) => onProgress?.call(done, total),
-            batchSize: batchSize,
-          );
-
-    // 中身が変わったファイルは本文を書き換え、文字数と作者・作品名を更新する
-    final failed = <String>[...added.failedFiles];
+    // 本文は写さず、冒頭だけを読んで索引を作る（新しいもの・書き換わったもの）
+    final rules = await loadRules();
+    final convert = (await loadTextOptions()).convertSourceToUtf8;
+    final targets = [...plan.toAdd, ...plan.toUpdate];
+    final updating = {for (final f in plan.toUpdate) f.id};
+    final failed = <String>[];
+    final now = DateTime.now();
+    var added = 0;
     var updated = 0;
-    var nonUtf8 = added.nonUtf8;
-    var converted = added.converted;
-    if (plan.toUpdate.isNotEmpty) {
-      final current = await loadWorks();
-      final byId = {for (var i = 0; i < current.length; i++) current[i].id: i};
-      final rules = await loadRules();
-      final textsPath = textsDir.path;
-      await textsDir.create(recursive: true);
-      final convert = (await loadTextOptions()).convertSourceToUtf8;
-      for (var start = 0; start < plan.toUpdate.length; start += batchSize) {
-        final end = (start + batchSize).clamp(0, plan.toUpdate.length);
-        final batch = plan.toUpdate.sublist(start, end);
-        final result = await _updateTextsInBackground(
-          batch,
-          textsPath,
-          rules,
-          convertSource: convert,
-        );
-        failed.addAll(result.failed);
-        nonUtf8 += result.nonUtf8;
-        converted += result.converted;
-        for (final u in result.updated) {
-          final i = byId[u.id];
-          if (i == null) continue;
-          final old = current[i];
-          current[i] = LocalWork(
-            id: old.id,
-            title: old.manualMeta ? old.title : u.meta.title,
-            fileName: old.fileName,
-            charCount: u.charCount,
-            addedAt: old.addedAt,
-            author: old.manualMeta ? old.author : u.meta.author,
-            manualMeta: old.manualMeta,
-            titleReading: old.titleReading,
-          );
-          updated++;
+    var nonUtf8 = 0;
+    var converted = 0;
+    final convertedPaths = <String>{};
+    for (var start = 0; start < targets.length; start += batchSize) {
+      final end = (start + batchSize).clamp(0, targets.length);
+      final results = await _indexBatchInBackground(
+        targets.sublist(start, end),
+        rules,
+        convertSource: convert,
+      );
+      for (final r in results) {
+        final meta = r.meta;
+        if (meta == null) {
+          failed.add(p.basename(r.file.path));
+          continue;
         }
-        onProgress?.call(plan.toAdd.length + end, total);
+        if (r.nonUtf8) nonUtf8++;
+        if (r.converted) {
+          converted++;
+          convertedPaths.add(r.file.path);
+        }
+        final i = byId[r.file.id];
+        if (i == null) {
+          byId[r.file.id] = works.length;
+          works.add(
+            LocalWork(
+              id: r.file.id,
+              title: meta.title,
+              author: meta.author,
+              fileName: p.basename(r.file.path),
+              charCount: r.charCount,
+              addedAt: now,
+              sourcePath: r.file.path,
+              charCountEstimated: r.estimated,
+            ),
+          );
+          added++;
+        } else {
+          final old = works[i];
+          works[i] =
+              (old.manualMeta
+                      ? old
+                      : old.withMeta(title: meta.title, author: meta.author))
+                  .withSource(
+                    sourcePath: r.file.path,
+                    charCount: r.charCount,
+                    charCountEstimated: r.estimated,
+                  );
+          if (updating.contains(r.file.id)) updated++;
+          _deleteCopy(r.file.id);
+        }
       }
-      if (updated > 0) await saveWorks(current);
+      onProgress?.call(end, total);
+    }
+
+    // 変わりないファイル：以前の版で写した作品は、元の場所を参照する形にそろえて写しを消す。
+    // 別の場所へ動いていたら、場所を覚え直す
+    var relinked = 0;
+    for (final f in files) {
+      final i = byId[f.id];
+      if (i == null || works[i].sourcePath == f.path) continue;
+      works[i] = works[i].withSource(sourcePath: f.path);
+      _deleteCopy(f.id);
+      relinked++;
+    }
+
+    // 前回あったのに無くなったファイルは、本棚から外す（読めないため）。
+    // 読書位置・しおり・記録は残し、同じ名前で戻ってきたらそのままつながるようにする
+    final present = {for (final f in files) f.id};
+    final removedIds = <String>{
+      for (final id in plan.missingIds)
+        if (!present.contains(id)) id,
+    };
+    if (removedIds.isNotEmpty) {
+      works.removeWhere((w) => removedIds.contains(w.id));
+      removedIds.forEach(_deleteCopy);
+    }
+    if (added + updated + relinked + removedIds.length > 0) {
+      await saveWorks(works);
     }
 
     // 読めなかったファイルは目印を記録しない（次のスキャンで試し直す）
     final failedNames = failed.toSet();
     // UTF-8 に書き直したファイルは大きさ・日時が変わるので、目印を測り直す
-    final touched = converted == 0
-        ? const <String>{}
-        : {for (final f in [...plan.toAdd, ...plan.toUpdate]) f.path};
     String signatureOf(ScannedFile f) {
-      if (!touched.contains(f.path)) return f.signature;
+      if (!convertedPaths.contains(f.path)) return f.signature;
       try {
         return fileSignature(File(f.path).statSync());
       } on Object {
@@ -495,11 +614,11 @@ class LocalLibraryStore {
     await _saveSources(sources);
 
     return LocalImportResult(
-      added: added.added,
-      skipped: plan.unchanged + added.skipped,
+      added: added,
+      skipped: plan.unchanged,
       failedFiles: failed,
       updated: updated,
-      missingIds: plan.missingIds,
+      missingIds: removedIds.toList(),
       nonUtf8: nonUtf8,
       converted: converted,
     );
@@ -552,6 +671,16 @@ class LocalLibraryStore {
     return result;
   }
 
+  // アプリ内の写しを消す（元のファイルを参照するようにしたとき）
+  void _deleteCopy(String id) {
+    final copy = File(p.join(textsDir.path, '$id.txt'));
+    try {
+      if (copy.existsSync()) copy.deleteSync();
+    } on Object {
+      // 消せなくても読むのには困らない
+    }
+  }
+
   /// 一時ファイルに書いてから置き換え、書き込み途中で壊れないようにする。
   static Future<void> _writeAtomically(File file, String contents) async {
     await file.parent.create(recursive: true);
@@ -566,19 +695,22 @@ class LocalLibraryStore {
 Future<List<ScannedFile>> _listFolderInBackground(String dirPath) =>
     Isolate.run(() => listFolder(dirPath));
 
-Future<UpdateTextsResult> _updateTextsInBackground(
+Future<List<IndexedFile>> _indexBatchInBackground(
   List<ScannedFile> files,
-  String textsDirPath,
   MetaRuleSet rules, {
   required bool convertSource,
 }) => Isolate.run(
-  () => updateTexts(
-    files,
-    textsDirPath,
-    rules,
-    convertSource: convertSource,
-  ),
+  () => indexBatch(files, rules, convertSource: convertSource),
 );
+
+Future<String> _readSourceTextInBackground(String path) =>
+    Isolate.run(() => readSourceText(path).text);
+
+Future<String> _readSourceHeadInBackground(String path, int bytes) =>
+    Isolate.run(() => readSourceHead(path, maxBytes: bytes).text);
+
+Future<Map<String, int>> _countCharsInBackground(Map<String, String> paths) =>
+    Isolate.run(() => countSourceChars(paths));
 
 Future<ConvertFolderResult> _convertFolderInBackground(String dirPath) =>
     Isolate.run(() => convertFolderToUtf8(dirPath));
@@ -736,7 +868,15 @@ LocalWork _refreshOne(LocalWork work, String textsDirPath, MetaRuleSet rules) {
   const headBytes = WorkMetaDetector.headLength * 4;
   final file = File(p.join(textsDirPath, '${work.id}.txt'));
   var head = '';
-  if (file.existsSync()) {
+  final source = work.sourcePath;
+  if (!file.existsSync() && source != null && File(source).existsSync()) {
+    // 写しの無い作品（元の場所を参照）は、元のファイルの冒頭を読む
+    try {
+      head = readSourceHead(source, maxBytes: headBytes).text;
+    } on Object {
+      head = '';
+    }
+  } else if (file.existsSync()) {
     final raf = file.openSync();
     try {
       head = utf8.decode(raf.readSync(headBytes), allowMalformed: true);
@@ -750,4 +890,20 @@ LocalWork _refreshOne(LocalWork work, String textsDirPath, MetaRuleSet rules) {
     rules: rules,
   );
   return work.withMeta(title: meta.title, author: meta.author);
+}
+
+/// 元のファイルが見つからない（移動・削除・名前の変更・SD カードが外れている）。
+class LocalSourceMissingException implements Exception {
+  /// コンストラクタ。
+  const LocalSourceMissingException(this.path);
+
+  /// 覚えていた場所（覚えていなければ null）。
+  final String? path;
+
+  @override
+  String toString() => [
+    '元のファイルが見つかりません',
+    if (path != null) '（$path）',
+    '。移動・削除した場合は、取り込みと整理から再スキャンしてください',
+  ].join();
 }

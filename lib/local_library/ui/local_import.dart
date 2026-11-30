@@ -28,7 +28,10 @@ Future<void> showLocalImportSheet(BuildContext context, WidgetRef ref) {
           ListTile(
             leading: const Icon(Icons.folder_open),
             title: const Text('フォルダを選んで取り込む'),
-            subtitle: const Text('フォルダ内（サブフォルダ含む）の .txt・.epub をすべて取り込みます'),
+            subtitle: const Text(
+              'フォルダ内（サブフォルダ含む）の .txt・.epub を本棚に並べます。'
+              '本文は写さず元の場所を読むので速く終わります',
+            ),
             onTap: () async {
               Navigator.pop(sheetContext);
               await importFromFolder(context, ref);
@@ -37,7 +40,10 @@ Future<void> showLocalImportSheet(BuildContext context, WidgetRef ref) {
           ListTile(
             leading: const Icon(Icons.sync),
             title: const Text('取り込んだフォルダを再スキャン'),
-            subtitle: const Text('増えたファイルを追加し、書き換わったファイルを取り込み直します'),
+            subtitle: const Text(
+              '増えたファイルを足し、書き換わったものを読み直し、'
+              '無くなったものを本棚から外します',
+            ),
             onTap: () async {
               Navigator.pop(sheetContext);
               await showRescanSheet(context, ref);
@@ -46,7 +52,7 @@ Future<void> showLocalImportSheet(BuildContext context, WidgetRef ref) {
           ListTile(
             leading: const Icon(Icons.file_copy_outlined),
             title: const Text('ファイルを選んで取り込む'),
-            subtitle: const Text('複数選択できます。権限の許可は不要です'),
+            subtitle: const Text('複数選択できます。権限の許可は不要です（アプリ内に写します）'),
             onTap: () async {
               Navigator.pop(sheetContext);
               await importFromFiles(context, ref);
@@ -398,7 +404,11 @@ Future<void> _showResultDialog(
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             if (missing.isNotEmpty)
-              Text('元のフォルダから消えていた：${missing.length} 件（本棚には残しています）'),
+              Text(
+                '元のフォルダから無くなっていたので本棚から外した：'
+                '${missing.length} 件（読書位置・記録は残しています。'
+                '同じ名前で戻せば、またつながります）',
+              ),
             for (final folder in result.missingFolders)
               Text('見つからないフォルダ：$folder'),
             if (failed.isNotEmpty) ...[
@@ -413,34 +423,6 @@ Future<void> _showResultDialog(
         ),
       ),
       actions: [
-        if (missing.isNotEmpty)
-          TextButton(
-            onPressed: () async {
-              final ok = await showDialog<bool>(
-                context: context,
-                builder: (c) => AlertDialog(
-                  title: Text('消えていた ${missing.length} 件を本棚から削除しますか？'),
-                  content: const Text('しおり・読書位置も一緒に消えます。'),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(c, false),
-                      child: const Text('キャンセル'),
-                    ),
-                    FilledButton(
-                      onPressed: () => Navigator.pop(c, true),
-                      child: const Text('削除'),
-                    ),
-                  ],
-                ),
-              );
-              if (ok != true) return;
-              await ref
-                  .read(localWorksProvider.notifier)
-                  .delete(missing.toSet());
-              if (context.mounted) Navigator.pop(context);
-            },
-            child: Text('消えた ${missing.length} 件を削除'),
-          ),
         TextButton(
           onPressed: () => Navigator.pop(context),
           child: const Text('OK'),

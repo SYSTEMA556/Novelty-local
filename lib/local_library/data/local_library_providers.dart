@@ -9,6 +9,7 @@ library;
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:novelty/local_library/data/local_library_models.dart';
 import 'package:novelty/local_library/data/local_library_store.dart';
@@ -60,7 +61,25 @@ class LocalWorksNotifier extends AsyncNotifier<List<LocalWork>> {
     final store = await ref.read(localLibraryStoreProvider.future);
     final result = await store.scanFolder(path, onProgress: onProgress);
     state = AsyncData(await store.loadWorks());
+    _countCharsLater(store);
     return result;
+  }
+
+  // 見積もりの文字数を、裏で元のファイルを読んで数え直す（終わったら一覧を更新）
+  bool _counting = false;
+  void _countCharsLater(LocalLibraryStore store) {
+    if (_counting) return;
+    _counting = true;
+    unawaited(() async {
+      try {
+        await store.countEstimatedChars();
+        state = AsyncData(await store.loadWorks());
+      } on Object catch (e) {
+        debugPrint('文字数を数え直せませんでした: $e');
+      } finally {
+        _counting = false;
+      }
+    }());
   }
 
   /// 覚えているフォルダをすべて再スキャンする。
@@ -70,6 +89,7 @@ class LocalWorksNotifier extends AsyncNotifier<List<LocalWork>> {
     final store = await ref.read(localLibraryStoreProvider.future);
     final result = await store.rescanAll(onProgress: onProgress);
     state = AsyncData(await store.loadWorks());
+    _countCharsLater(store);
     return result;
   }
 

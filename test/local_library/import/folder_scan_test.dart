@@ -87,13 +87,78 @@ void main() {
       expect(await store.readText(id), 'もっと長い本文になった');
     });
 
-    test('消えたファイルは数えるだけで、本棚からは消さない', () async {
+    test('消えたファイルは本棚から外し、読書位置は残す', () async {
       final file = write('消える.txt', '本文');
       await store.scanFolder(sourceDir.path);
+      final id = (await store.loadWorks()).single.id;
+      await store.savePositions({
+        id: ReadingPosition(
+          offsets: const {},
+          progress: 0.5,
+          updatedAt: DateTime(2026),
+        ),
+      });
       file.deleteSync();
       final result = await store.scanFolder(sourceDir.path);
-      expect(result.missingIds, hasLength(1));
-      expect(await store.loadWorks(), hasLength(1));
+      expect(result.missingIds, [id]);
+      expect(await store.loadWorks(), isEmpty);
+      expect((await store.loadPositions()).keys, [id]);
+    });
+
+    test('本文はアプリ内に写さず、元のファイルを読む', () async {
+      write('参照.txt', '元の場所の本文');
+      await store.scanFolder(sourceDir.path);
+      final work = (await store.loadWorks()).single;
+      expect(work.sourcePath, p.join(sourceDir.path, '参照.txt'));
+      expect(
+        File(p.join(store.textsDir.path, '${work.id}.txt')).existsSync(),
+        isFalse,
+      );
+      expect(await store.readText(work.id), '元の場所の本文');
+    });
+
+    test('元のファイルが消えていれば、開くときに知らせる', () async {
+      final file = write('消す.txt', '本文');
+      await store.scanFolder(sourceDir.path);
+      final id = (await store.loadWorks()).single.id;
+      file.deleteSync();
+      expect(
+        () => store.readText(id),
+        throwsA(isA<LocalSourceMissingException>()),
+      );
+    });
+
+    test('以前の版で写した作品は、再スキャンで元の場所の参照にそろえる', () async {
+      write('昔の.txt', '本文');
+      // 以前の版の取り込み（アプリ内に写す）
+      await store.importFiles([p.join(sourceDir.path, '昔の.txt')]);
+      final id = (await store.loadWorks()).single.id;
+      final copy = File(p.join(store.textsDir.path, '$id.txt'));
+      expect(copy.existsSync(), isTrue);
+
+      await store.scanFolder(sourceDir.path);
+      final work = (await store.loadWorks()).single;
+      expect(work.id, id);
+      expect(work.sourcePath, isNotNull);
+      expect(copy.existsSync(), isFalse);
+      expect(await store.readText(id), '本文');
+    });
+
+    test('大きなファイルは文字数を見積もり、あとで数え直す', () async {
+      final text = '吾輩は猫である。' * 5000;
+      write('長い.txt', text);
+      await store.scanFolder(sourceDir.path);
+      final estimated = (await store.loadWorks()).single;
+      expect(estimated.charCountEstimated, isTrue);
+      // 見積もりは実際の1割以内
+      expect(
+        (estimated.charCount - text.length).abs(),
+        lessThan(text.length ~/ 10),
+      );
+      await store.countEstimatedChars();
+      final counted = (await store.loadWorks()).single;
+      expect(counted.charCountEstimated, isFalse);
+      expect(counted.charCount, text.length);
     });
 
     test('見つからないフォルダは知らせる', () async {

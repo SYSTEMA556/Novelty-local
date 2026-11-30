@@ -20,6 +20,8 @@ class LocalWork {
     this.metaVersion = currentMetaVersion,
     this.manualMeta = false,
     this.titleReading,
+    this.sourcePath,
+    this.charCountEstimated = false,
   });
 
   /// JSONから生成する。
@@ -35,6 +37,8 @@ class LocalWork {
       metaVersion: json['metaVersion'] as int? ?? 0,
       manualMeta: json['manualMeta'] as bool? ?? false,
       titleReading: json['titleReading'] as String?,
+      sourcePath: json['sourcePath'] as String?,
+      charCountEstimated: json['charCountEstimated'] as bool? ?? false,
     );
   }
 
@@ -71,6 +75,35 @@ class LocalWork {
   /// 作品名の読み仮名（手で入れたもの。未設定なら辞書から推測する）。
   final String? titleReading;
 
+  /// 元のファイルの場所（フォルダから取り込んだ作品。フォークで追加）。
+  ///
+  /// あるときは本文をアプリ内に写さず、開くたびにここから読む。
+  /// null のもの（ファイルを選んで取り込んだ作品・以前の版で取り込んだ作品）は
+  /// アプリ内の写し（`texts/<id>.txt`）を読む。
+  final String? sourcePath;
+
+  /// [charCount] がファイルの大きさからの見積もりか（裏で数え直す）。
+  final bool charCountEstimated;
+
+  /// 元の場所・文字数を差し替えたコピーを返す。
+  LocalWork withSource({
+    String? sourcePath,
+    int? charCount,
+    bool? charCountEstimated,
+  }) => LocalWork(
+    id: id,
+    title: title,
+    fileName: fileName,
+    charCount: charCount ?? this.charCount,
+    addedAt: addedAt,
+    author: author,
+    metaVersion: metaVersion,
+    manualMeta: manualMeta,
+    titleReading: titleReading,
+    sourcePath: sourcePath ?? this.sourcePath,
+    charCountEstimated: charCountEstimated ?? this.charCountEstimated,
+  );
+
   /// 作品名・作者を差し替えたコピーを返す。
   ///
   /// [manual] が true なら手修正として記録する。
@@ -88,6 +121,8 @@ class LocalWork {
       author: author,
       manualMeta: manual,
       titleReading: titleReading,
+      sourcePath: sourcePath,
+      charCountEstimated: charCountEstimated,
     );
   }
 
@@ -103,6 +138,8 @@ class LocalWork {
       metaVersion: metaVersion,
       manualMeta: manualMeta,
       titleReading: reading,
+      sourcePath: sourcePath,
+      charCountEstimated: charCountEstimated,
     );
   }
 
@@ -117,6 +154,8 @@ class LocalWork {
     'metaVersion': metaVersion,
     'manualMeta': manualMeta,
     if (titleReading != null) 'titleReading': titleReading,
+    'sourcePath': ?sourcePath,
+    if (charCountEstimated) 'charCountEstimated': true,
   };
 
   @override
@@ -131,7 +170,9 @@ class LocalWork {
           author == other.author &&
           metaVersion == other.metaVersion &&
           manualMeta == other.manualMeta &&
-          titleReading == other.titleReading;
+          titleReading == other.titleReading &&
+          sourcePath == other.sourcePath &&
+          charCountEstimated == other.charCountEstimated;
 
   @override
   int get hashCode => Object.hash(
@@ -144,6 +185,8 @@ class LocalWork {
     metaVersion,
     manualMeta,
     titleReading,
+    sourcePath,
+    charCountEstimated,
   );
 }
 
@@ -287,7 +330,7 @@ class LocalImportResult {
   /// 元のファイルが書き換わっていたため、取り込み直した件数（再スキャン）。
   final int updated;
 
-  /// 元のフォルダから消えていた作品のID（再スキャン。本棚からは消していない）。
+  /// 元のフォルダから消えていて、本棚から外した作品のID（再スキャン）。
   final List<String> missingIds;
 
   /// 見つからなかった（消された・名前が変わった）フォルダ（再スキャン）。

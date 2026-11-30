@@ -342,3 +342,136 @@ WorkMeta metaOfSource(
   if (title == null) return detected;
   return WorkMeta(title: title, author: source.author ?? detected.author);
 }
+
+/// 索引を作るときに読む冒頭の大きさ（作者・作品名の判定と文字コードの見分けに足りる量）。
+const indexHeadBytes = 24 * 1024;
+
+/// 元のファイルの冒頭を読む（文字コードを見分けて文字にする）。
+///
+/// 返す `bytes` は読んだバイト数、`total` はファイル全体のバイト数、
+/// `encoding` は見分けた文字コード。
+SourceHead readSourceHead(
+  String path, {
+  int maxBytes = indexHeadBytes,
+}) {
+  final file = File(path).openSync();
+  try {
+    final total = file.lengthSync();
+    var data = file.readSync(maxBytes);
+    // 途中で切れた多バイト文字で判別が乱れないよう、文字の切れ目まで戻す
+    if (data.length < total) data = data.sublist(0, _cutPoint(data));
+    final decoded = PlainTextNovelParser.decodeDetailed(data);
+    return (
+      text: decoded.text,
+      bytes: data.length,
+      total: total,
+      encoding: decoded.encoding,
+    );
+  } finally {
+    file.closeSync();
+  }
+}
+
+// 末尾の、途中で切れているかもしれない1文字を落とす位置。
+// UTF-8 の続きのバイト（10xxxxxx）をさかのぼり、その先頭のバイトごと落とす。
+// UTF-16 は2バイトずつなので偶数にそろえる。
+int _cutPoint(List<int> data) {
+  var i = data.length - 1;
+  var back = 0;
+  while (i > 0 && back < 3 && (data[i] & 0xC0) == 0x80) {
+    i--;
+    back++;
+  }
+  var end = data[i] >= 0x80 ? i : data.length;
+  if (end.isOdd) end--;
+  return end;
+}
+
+/// [readSourceHead] の結果。
+typedef SourceHead = ({String text, int bytes, int total, String encoding});
+
+/// 冒頭の文字数とバイト数の割合から、全体の文字数を見積もる。
+int estimateCharCount(SourceHead head) {
+  if (head.bytes <= 0 || head.bytes >= head.total) return head.text.length;
+  return (head.text.length * head.total / head.bytes).round();
+}
+
+/// [indexBatch] の1ファイルの結果。
+typedef IndexedFile = ({
+  ScannedFile file,
+  WorkMeta? meta,
+  int charCount,
+  bool estimated,
+  bool nonUtf8,
+  bool converted,
+});
+
+/// フォルダのファイルを、本文を写さずに索引だけ作る（Isolate から呼ぶ）。
+///
+/// .txt は冒頭だけを読み、作者・作品名を判定して文字数を見積もる。
+/// EPUB（目録が要る）と、元のファイルを UTF-8 に書き直す設定のときは全体を読む。
+/// 読めなかったファイルは meta が null。
+List<IndexedFile> indexBatch(
+  List<ScannedFile> files,
+  MetaRuleSet rules, {
+  bool convertSource = false,
+}) {
+  return [
+    for (final file in files) _indexOne(file, rules, convertSource),
+  ];
+}
+
+IndexedFile _indexOne(ScannedFile file, MetaRuleSet rules, bool convert) {
+  final fileName = p.basename(file.path);
+  try {
+    if (convert || file.path.toLowerCase().endsWith('.epub')) {
+      final source = readSourceText(file.path, convertSource: convert);
+      return (
+        file: file,
+        meta: metaOfSource(source, fileName, source.text, rules),
+        charCount: source.text.length,
+        estimated: false,
+        nonUtf8: source.nonUtf8,
+        converted: source.converted,
+      );
+    }
+    final head = readSourceHead(file.path);
+    final meta = WorkMetaDetector.detect(
+      fileName: fileName,
+      head: head.text,
+      rules: rules,
+    );
+    return (
+      file: file,
+      meta: meta,
+      charCount: estimateCharCount(head),
+      estimated: head.bytes < head.total,
+      nonUtf8: head.encoding != 'UTF-8',
+      converted: false,
+    );
+  } on Object {
+    return (
+      file: file,
+      meta: null,
+      charCount: 0,
+      estimated: false,
+      nonUtf8: false,
+      converted: false,
+    );
+  }
+}
+
+/// 元のファイルを全部読んで、正しい文字数を数える（Isolate から呼ぶ）。
+///
+/// 読めなかったものは結果に入れない。
+Map<String, int> countSourceChars(Map<String, String> pathsById) {
+  final counts = <String, int>{};
+  for (final MapEntry(key: id, value: path) in pathsById.entries) {
+    try {
+      counts[id] = readSourceText(path).text.length;
+    } on Object {
+      // 開けないファイルは次の機会に
+    }
+  }
+  return counts;
+}
