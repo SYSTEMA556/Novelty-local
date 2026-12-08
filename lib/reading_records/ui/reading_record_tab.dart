@@ -298,7 +298,6 @@ class _StampCard extends StatelessWidget {
               // もらったスタンプと、次の3つだけを並べる（13個並ぶと次の目標が埋もれる）
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
-                reverse: true,
                 child: Row(
                   children: [
                     for (final (i, stamp) in readingStamps.indexed)
@@ -361,8 +360,8 @@ class _Stamp extends StatelessWidget {
       message: earned ? '$count冊を読み終えた' : '$count冊で もらえます',
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 300),
-        width: 46,
-        height: 46,
+        width: 42,
+        height: 42,
         alignment: Alignment.center,
         decoration: BoxDecoration(
           shape: BoxShape.circle,

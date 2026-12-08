@@ -375,6 +375,27 @@ void main() {
     );
   });
 
+  screen('読書画面（操作を出す）', (tester) async {
+    const author = '夏目漱石';
+    const title = '吾輩は猫である';
+    const fileName = '[$author] $title.txt';
+    await shoot(
+      tester,
+      '11_reader_controls',
+      LocalWorkReaderPage(
+        work: LocalWork(
+          id: LocalLibraryStore.idForFileName(fileName),
+          title: title,
+          author: author,
+          fileName: fileName,
+          charCount: 330000,
+          addedAt: DateTime(2026),
+        ),
+      ),
+      then: (t) => t.tapAt(const Offset(196, 426)),
+    );
+  });
+
   screen('Web小説タブ（空）', (tester) async {
     await shoot(tester, '09_library_web_empty', const LibraryPage());
   });
