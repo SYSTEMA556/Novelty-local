@@ -118,7 +118,7 @@ class _IndexBar extends StatelessWidget {
       builder: (context, constraints) {
         // 見出しが多くて入りきらない場合は文字を小さくする。
         // 少ないときは間延びしないよう1つ 22 までにして、縦の真ん中に寄せる
-        final slot = math.min(constraints.maxHeight / labels.length, 22);
+        final slot = math.min(constraints.maxHeight / labels.length, 22.0);
         final fontSize = slot.clamp(6, 12).toDouble();
 
         void select(double dy) {
