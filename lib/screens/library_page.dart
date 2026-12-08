@@ -10,9 +10,11 @@ import 'package:novelty/models/novel_info_extension.dart';
 import 'package:novelty/models/novel_search_query.dart';
 import 'package:novelty/reading_records/ui/reading_record_tab.dart';
 import 'package:novelty/repositories/novel_repository.dart';
+import 'package:novelty/router/router.dart';
 import 'package:novelty/screens/search_page.dart';
 import 'package:novelty/sites/novel_site_registry.dart';
 import 'package:novelty/sites/novel_source.dart';
+import 'package:novelty/theme/novelty_design.dart';
 import 'package:novelty/widgets/app_bar_source_dropdown.dart';
 import 'package:novelty/widgets/novel_list_tile.dart';
 import 'package:novelty/widgets/ranking_filter_sheet.dart';
@@ -166,9 +168,23 @@ class LibraryPage extends ConsumerWidget {
                   // シンプルに「見つかりません」でも良い。
                   // ここでは元のメッセージを維持しつつ、フィルタ時は「条件に一致する小説がありません」とするのが親切。
                   if (libraryNovelsAsync.asData?.value.isNotEmpty ?? false) {
-                    return const Center(child: Text('条件に一致する小説がありません'));
+                    return const NoveltyEmptyState(
+                      icon: Icons.filter_alt_off_outlined,
+                      title: '条件に一致する小説がありません',
+                      message: '右上の絞り込みを外すと、すべて表示されます',
+                    );
                   }
-                  return const Center(child: Text('ライブラリに小説がありません'));
+                  return NoveltyEmptyState(
+                    icon: Icons.travel_explore,
+                    title: 'ライブラリに小説がありません',
+                    message: '「見つける」のランキングや検索から、\n'
+                        '気になる作品をライブラリに追加できます',
+                    action: FilledButton.icon(
+                      icon: const Icon(Icons.explore_outlined),
+                      label: const Text('見つけるで探す'),
+                      onPressed: () => const ExploreRoute().go(context),
+                    ),
+                  );
                 }
                 return ListView.builder(
                   itemCount: novels.length,

@@ -154,14 +154,11 @@ class AllPinsView extends ConsumerWidget {
     ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
     if (rows.isEmpty) {
-      return const Center(
-        child: Padding(
-          padding: EdgeInsets.all(24),
-          child: Text(
-            'まだしおりはありません。\n読書画面で本文を長押しすると挟めます。',
-            textAlign: TextAlign.center,
-          ),
-        ),
+      return const NoveltyEmptyState(
+        icon: Icons.bookmark_add_outlined,
+        title: 'まだしおりはありません',
+        message: '読書画面で本文を長押しすると挟めます。\n'
+            '挟んだ場所から、すぐに続きを読んだり聴いたりできます',
       );
     }
     // 本ごとにまとめる（最近挟んだ本から。本の中は場所の順）

@@ -11,6 +11,7 @@ import 'package:novelty/read_aloud/voicevox/voicevox_engine.dart';
 import 'package:novelty/read_aloud/voicevox/voicevox_models.dart';
 import 'package:novelty/reader/reader_appearance.dart';
 import 'package:novelty/reader/tap_zone_guide.dart';
+import 'package:novelty/utils/font_family.dart';
 import 'package:novelty/utils/settings_provider.dart';
 
 /// 閲覧設定ページ
@@ -27,17 +28,25 @@ class ReaderSettingsPage extends ConsumerWidget {
         title: const Text('閲覧設定'),
       ),
       body: settings.when(
-        data: (data) => ListView(
+        data: (data) => Column(
           children: [
-            _buildFontSection(context, ref, data),
-            const Divider(),
-            _buildLayoutSection(context, ref, data),
-            const Divider(),
-            _buildColorSection(context, ref, data),
-            const Divider(),
-            _buildTapZoneSection(context, ref, data),
-            const Divider(),
-            _buildReadAloudSection(context, ref, data),
+            // 見本（設定を動かすと、その場で本文の見え方が変わる）
+            _ReaderPreview(settings: data),
+            Expanded(
+              child: ListView(
+                children: [
+                  _buildFontSection(context, ref, data),
+                  const Divider(),
+                  _buildLayoutSection(context, ref, data),
+                  const Divider(),
+                  _buildColorSection(context, ref, data),
+                  const Divider(),
+                  _buildTapZoneSection(context, ref, data),
+                  const Divider(),
+                  _buildReadAloudSection(context, ref, data),
+                ],
+              ),
+            ),
           ],
         ),
         loading: () => const Center(child: CircularProgressIndicator()),
@@ -492,47 +501,67 @@ class ReaderSettingsPage extends ConsumerWidget {
         _sectionTitle(context, '色調'),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Wrap(
-            spacing: 12,
-            runSpacing: 12,
+          // 1列に並べる（以前は折り返して「黒」だけが2段目に落ちていた）
+          child: Row(
             children: [
-              for (final theme in ReaderColorTheme.values)
-                InkWell(
-                  borderRadius: BorderRadius.circular(8),
-                  onTap: () => select(theme),
-                  child: Column(
-                    children: [
-                      // 見本：その色調で「あ」を表示する
-                      Container(
-                        width: 56,
-                        height: 56,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: theme.background ?? scheme.surface,
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(
-                            color: settings.colorTheme == theme
-                                ? scheme.primary
-                                : scheme.outlineVariant,
-                            width: settings.colorTheme == theme ? 3 : 1,
+              for (final (i, theme) in ReaderColorTheme.values.indexed) ...[
+                if (i > 0) const SizedBox(width: 8),
+                Expanded(
+                  child: Semantics(
+                    selected: settings.colorTheme == theme,
+                    button: true,
+                    label: '色調 ${theme.label}',
+                    excludeSemantics: true,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: () => select(theme),
+                      child: Column(
+                        children: [
+                          // 見本：その色調で「あ」を表示する
+                          AspectRatio(
+                            aspectRatio: 1,
+                            child: Container(
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: theme.background ?? scheme.surface,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: settings.colorTheme == theme
+                                      ? scheme.primary
+                                      : scheme.outlineVariant,
+                                  width: settings.colorTheme == theme ? 3 : 1,
+                                ),
+                              ),
+                              child: Text(
+                                'あ',
+                                style: TextStyle(
+                                  fontFamily: novelBodyFontFamily,
+                                  fontSize: 20,
+                                  color: theme.text ?? scheme.onSurface,
+                                ),
+                              ),
+                            ),
                           ),
-                        ),
-                        child: Text(
-                          'あ',
-                          style: TextStyle(
-                            fontSize: 22,
-                            color: theme.text ?? scheme.onSurface,
+                          const SizedBox(height: 4),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              theme.label,
+                              maxLines: 1,
+                              style: Theme.of(context).textTheme.labelSmall
+                                  ?.copyWith(
+                                    fontWeight: settings.colorTheme == theme
+                                        ? FontWeight.w700
+                                        : null,
+                                  ),
+                            ),
                           ),
-                        ),
+                        ],
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        theme.label,
-                        style: Theme.of(context).textTheme.labelSmall,
-                      ),
-                    ],
+                    ),
                   ),
                 ),
+              ],
             ],
           ),
         ),
@@ -1104,6 +1133,49 @@ class _VoicevoxModelListState extends State<_VoicevoxModelList> {
       ),
       isThreeLine: true,
       trailing: trailing,
+    );
+  }
+}
+
+/// 閲覧設定の上に出す見本（フォークで追加）。
+///
+/// 文字の大きさ・行間・色調を変えると、その場で見え方が変わる。
+class _ReaderPreview extends StatelessWidget {
+  const _ReaderPreview({required this.settings});
+
+  final AppSettings settings;
+
+  // 見本の文（書き下ろし）
+  static const _sample =
+      '　雨あがりの坂道を、ゆっくりと上っていく。'
+      'ふと見上げた空には、まだ名前のない雲がひとつ浮かんでいた。';
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final colors = settings.colorTheme;
+    final background = colors.background ?? scheme.surfaceContainerLow;
+    final text = colors.text ?? scheme.onSurface;
+    return Container(
+      height: 132,
+      margin: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: ClipRect(
+        child: Text(
+          _sample,
+          style: TextStyle(
+            fontFamily: novelBodyFontFamily,
+            fontSize: settings.fontSize,
+            height: settings.lineHeight,
+            color: text,
+          ),
+        ),
+      ),
     );
   }
 }

@@ -208,6 +208,83 @@ class NoveltySectionTitle extends StatelessWidget {
   }
 }
 
+/// 何も無いときの案内（絵・ひとこと・説明・次にすること）。
+///
+/// 「ありません」の一行だけだと、次に何をすればよいか分からないので、
+/// できることをボタンで示す。
+class NoveltyEmptyState extends StatelessWidget {
+  /// コンストラクタ。
+  const NoveltyEmptyState({
+    required this.icon,
+    required this.title,
+    this.message,
+    this.action,
+    super.key,
+  });
+
+  /// 絵の代わりのアイコン。
+  final IconData icon;
+
+  /// ひとこと。
+  final String title;
+
+  /// 説明。
+  final String? message;
+
+  /// 次にすること（ボタン）。
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final messageText = message;
+    final actionWidget = action;
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(NoveltySpace.xl),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 88,
+              height: 88,
+              decoration: BoxDecoration(
+                color: scheme.primaryContainer.withValues(alpha: 0.6),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, size: 40, color: scheme.primary),
+            ),
+            const SizedBox(height: NoveltySpace.l),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            if (messageText != null) ...[
+              const SizedBox(height: NoveltySpace.s),
+              Text(
+                messageText,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                  height: 1.6,
+                ),
+              ),
+            ],
+            if (actionWidget != null) ...[
+              const SizedBox(height: NoveltySpace.xl),
+              actionWidget,
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// アプリのテーマ（明るい・暗いの両方で使う）。
 ThemeData noveltyTheme(ColorScheme scheme, {String? fontFamily}) {
   const medium = BorderRadius.all(Radius.circular(NoveltyRadius.m));

@@ -540,19 +540,16 @@ class LocalLibraryView extends HookConsumerWidget {
             error: (e, _) => Center(child: Text('読み込めませんでした: $e')),
             data: (all) {
               if (all.isEmpty) {
-                return Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Text('ローカルの作品はまだありません'),
-                      const SizedBox(height: 12),
-                      FilledButton.icon(
-                        icon: const Icon(Icons.add),
-                        label: const Text('テキストファイルを取り込む'),
-                        onPressed: () =>
-                            unawaited(showLocalImportSheet(context, ref)),
-                      ),
-                    ],
+                return NoveltyEmptyState(
+                  icon: Icons.auto_stories_outlined,
+                  title: 'ローカルの作品はまだありません',
+                  message: '端末の .txt を本棚に並べます。\n'
+                      'フォルダごと選ぶと、まとめて取り込めます',
+                  action: FilledButton.icon(
+                    icon: const Icon(Icons.add),
+                    label: const Text('テキストファイルを取り込む'),
+                    onPressed: () =>
+                        unawaited(showLocalImportSheet(context, ref)),
                   ),
                 );
               }
