@@ -207,10 +207,10 @@ class BookCover extends StatelessWidget {
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withValues(
-                  alpha: brightness == Brightness.light ? 0.10 : 0.35,
+                  alpha: brightness == Brightness.light ? 0.16 : 0.4,
                 ),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
+                blurRadius: 12,
+                offset: const Offset(0, 5),
               ),
             ],
           ),

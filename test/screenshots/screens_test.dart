@@ -16,7 +16,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novelty/bookmarks/ui/pins_tab.dart';
 import 'package:novelty/database/database.dart';
-import 'package:novelty/database/database_providers.dart';
 import 'package:novelty/local_library/data/local_library_models.dart';
 import 'package:novelty/local_library/data/local_library_store.dart';
 import 'package:novelty/local_library/meta/kanji_reader.dart';
@@ -263,7 +262,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 400));
       }
     }
-    addTearDown(() => db.close());
+    addTearDown(db.close);
     debugPrint('[$name] 画像にする');
     await expectLater(
       find.byType(MaterialApp),

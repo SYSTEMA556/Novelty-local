@@ -28,8 +28,8 @@ import 'package:novelty/reading_records/reading_journal.dart';
 import 'package:novelty/reading_records/ui/book_record_sheet.dart';
 import 'package:novelty/theme/novelty_design.dart';
 import 'package:novelty/utils/settings_provider.dart';
-import 'package:novelty/widgets/indexed_list.dart';
 import 'package:novelty/widgets/book_cover.dart';
+import 'package:novelty/widgets/indexed_list.dart';
 
 /// ローカル作品の並び順。
 enum LocalSort {
@@ -584,14 +584,18 @@ class LocalLibraryView extends HookConsumerWidget {
                         ),
                         const SizedBox(width: NoveltySpace.s),
                         // 並び替え（今の並びを文字で見せる）
-                        if (!isAuthorMode)
-                          Flexible(
-                            child: _SortChip(
-                              sort: sort.value,
-                              onSelected: (value) => sort.value = value,
-                            ),
+                        Expanded(
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: isAuthorMode
+                                ? null
+                                : _SortChip(
+                                    sort: sort.value,
+                                    onSelected: (value) => sort.value = value,
+                                  ),
                           ),
-                        const Spacer(),
+                        ),
+                        const SizedBox(width: NoveltySpace.s),
                         Text(
                           countText,
                           style: Theme.of(context).textTheme.labelMedium
@@ -705,8 +709,11 @@ class _SortChip extends StatelessWidget {
               child: Text(
                 sort.label,
                 maxLines: 1,
+                softWrap: false,
                 overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelLarge,
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: scheme.onSurface,
+                ),
               ),
             ),
             Icon(

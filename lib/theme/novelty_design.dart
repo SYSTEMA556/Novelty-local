@@ -120,7 +120,7 @@ abstract final class NoveltyBookPalette {
   /// 表紙の紙の色（明るい画面では色をうすく混ぜた紙、暗い画面では濃い紙）。
   static Color paper(Color accent, Brightness brightness) =>
       brightness == Brightness.light
-      ? Color.lerp(const Color(0xFFFBF8F2), accent, 0.10)!
+      ? Color.lerp(const Color(0xFFFBF8F2), accent, 0.15)!
       : Color.lerp(const Color(0xFF17181B), accent, 0.30)!;
 
   /// 表紙の題名の色（紙の上で読める濃さ）。
