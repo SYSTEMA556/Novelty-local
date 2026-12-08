@@ -352,7 +352,9 @@ void main() {
   });
 
   screen('読書画面', (tester) async {
-    const (author, title, chars) = ('夏目漱石', '吾輩は猫である', 330000);
+    const author = '夏目漱石';
+    const title = '吾輩は猫である';
+    const chars = 330000;
     const fileName = '[$author] $title.txt';
     await shoot(
       tester,
