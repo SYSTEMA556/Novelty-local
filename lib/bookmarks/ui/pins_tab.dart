@@ -408,48 +408,13 @@ class _PinTimeline extends StatelessWidget {
 
 /// 出どころの小さな色付きの札。
 class _OriginChip extends StatelessWidget {
-  const _OriginChip({required this.origin, this.onDark = false});
+  const _OriginChip({required this.origin});
 
   final PinOrigin origin;
-
-  // 暗いカードの上に置くときは、白地に色文字にする
-  final bool onDark;
 
   @override
   Widget build(BuildContext context) {
     final style = Theme.of(context).textTheme.labelSmall;
-    // 暗いカードの上：半透明の札に、出どころの色の点
-    if (onDark) {
-      return Container(
-        padding: const EdgeInsets.fromLTRB(6, 2, 8, 2),
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.16),
-          borderRadius: BorderRadius.circular(999),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 8,
-              height: 8,
-              decoration: BoxDecoration(
-                color: origin.color,
-                shape: BoxShape.circle,
-                border: Border.all(color: Colors.white, width: 1.2),
-              ),
-            ),
-            const SizedBox(width: 5),
-            Text(
-              origin.label,
-              style: style?.copyWith(
-                color: Colors.white,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ),
-      );
-    }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
