@@ -57,19 +57,22 @@ abstract final class NoveltyCardPalette {
   }
 
   /// カードの地の色（白い文字が読める暗さ）。
+  ///
+  /// 色の系統は本の表紙と同じ和の12色から選び（[NoveltyBookPalette]）、
+  /// 色相を少しだけずらす。ランダムな色相だと黄緑や赤紫が混ざって落ち着かない。
   static Color base(String seed, {String? variant}) {
-    final hue = (_hash(seed) % 360).toDouble();
-    if (variant == null || variant.isEmpty) {
-      return HSLColor.fromAHSL(1, hue, 0.42, 0.32).toColor();
-    }
-    final v = _hash(variant);
-    // 色相を ±24°、明るさを少しずらす
-    final shift = (v % 49) - 24;
-    final light = 0.28 + (v ~/ 49 % 7) * 0.01;
+    final h = _hash(seed);
+    final accent = NoveltyBookPalette
+        .accents[h % NoveltyBookPalette.accents.length];
+    final hsl = HSLColor.fromColor(accent);
+    final v = variant == null || variant.isEmpty ? h >> 8 : _hash(variant);
+    // 色相を ±8°、明るさを少しずらす
+    final shift = (v % 17) - 8;
+    final light = 0.27 + (v ~/ 17 % 7) * 0.012;
     return HSLColor.fromAHSL(
       1,
-      (hue + shift) % 360,
-      0.44,
+      (hsl.hue + shift) % 360,
+      hsl.saturation.clamp(0.25, 0.5),
       light,
     ).toColor();
   }
