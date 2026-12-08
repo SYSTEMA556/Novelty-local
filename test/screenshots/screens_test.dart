@@ -1,0 +1,342 @@
+// 主な画面を画像に書き出す（デザインの確認用。フォークで追加）。
+//
+// ふだんのテストでは飛ばす。NOVELTY_SCREENSHOTS=1 のときだけ動き、
+// `flutter test --update-goldens test/screenshots` で
+// test/screenshots/goldens/*.png を書き出す（.github/workflows/screenshots.yml）。
+//
+// 本物のフォント（Noto Sans JP・Material Icons）を読み込み、
+// 架空の本棚（青空文庫の作品名）を一時フォルダに作って描く。
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:novelty/bookmarks/ui/pins_tab.dart';
+import 'package:novelty/database/database.dart';
+import 'package:novelty/database/database_providers.dart';
+import 'package:novelty/local_library/data/local_library_models.dart';
+import 'package:novelty/local_library/data/local_library_store.dart';
+import 'package:novelty/local_library/meta/kanji_reader.dart';
+import 'package:novelty/reading_records/reading_journal.dart';
+import 'package:novelty/reading_records/ui/reading_record_tab.dart';
+import 'package:novelty/screens/library_page.dart';
+import 'package:novelty/screens/more_page.dart';
+import 'package:novelty/screens/settings/reader_settings_page.dart';
+import 'package:novelty/theme/novelty_design.dart';
+import 'package:novelty/utils/font_family.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:plugin_platform_interface/plugin_platform_interface.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+final _enabled = Platform.environment['NOVELTY_SCREENSHOTS'] == '1';
+
+class _FakePaths extends Fake
+    with MockPlatformInterfaceMixin
+    implements PathProviderPlatform {
+  _FakePaths(this.root);
+
+  final String root;
+
+  @override
+  Future<String?> getApplicationDocumentsPath() async => root;
+
+  @override
+  Future<String?> getApplicationSupportPath() async => root;
+
+  @override
+  Future<String?> getTemporaryPath() async => root;
+}
+
+// 架空の本棚（青空文庫の作品）
+const _books = [
+  ('夏目漱石', '吾輩は猫である', 330000),
+  ('夏目漱石', 'こころ', 175000),
+  ('芥川龍之介', '羅生門', 6300),
+  ('芥川龍之介', '蜘蛛の糸', 3100),
+  ('宮沢賢治', '銀河鉄道の夜', 38000),
+  ('太宰治', '走れメロス', 10000),
+  ('太宰治', '人間失格', 78000),
+  ('江戸川乱歩', 'D坂の殺人事件', 22000),
+  ('中島敦', '山月記', 7300),
+  ('梶井基次郎', '檸檬', 5000),
+  ('森鴎外', '舞姫', 17000),
+  ('樋口一葉', 'たけくらべ', 33000),
+  ('泉鏡花', '高野聖', 52000),
+  ('夢野久作', 'ドグラ・マグラ', 520000),
+];
+
+Future<void> _loadFonts() async {
+  Future<void> load(String family, String path) async {
+    final bytes = await File(path).readAsBytes();
+    final loader = FontLoader(family)
+      ..addFont(Future.value(ByteData.view(bytes.buffer)));
+    await loader.load();
+  }
+
+  const jp = 'assets/fonts/NotoSansJP.ttf';
+  // 指定の無い文字（Roboto）も日本語のフォントで描く
+  for (final family in [appUiFontFamily, 'Roboto', '.SF UI Text']) {
+    await load(family, jp);
+  }
+  await load('GenEiKoburiMincho', 'assets/fonts/GenEiKoburiMin6-R.ttf');
+  final root =
+      Platform.environment['FLUTTER_ROOT'] ??
+      p.normalize(
+        p.join(p.dirname(Platform.resolvedExecutable), '../../../../..'),
+      );
+  final icons = p.join(
+    root,
+    'bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+  );
+  if (File(icons).existsSync()) await load('MaterialIcons', icons);
+}
+
+Future<void> _writeLibrary(Directory docs) async {
+  final store = LocalLibraryStore(
+    Directory(p.join(docs.path, 'local_library')),
+  );
+  final now = DateTime(2026, 12, 9, 7, 40);
+  final works = <LocalWork>[];
+  for (final (i, (author, title, chars)) in _books.indexed) {
+    final fileName = '[$author] $title.txt';
+    final id = LocalLibraryStore.idForFileName(fileName);
+    works.add(
+      LocalWork(
+        id: id,
+        title: title,
+        author: author,
+        fileName: fileName,
+        charCount: chars,
+        addedAt: now.subtract(Duration(days: i * 3)),
+      ),
+    );
+    final body = '$title\n$author\n\n　吾輩は猫である。名前はまだ無い。\n' * 40;
+    File(p.join(store.textsDir.path, '$id.txt'))
+      ..createSync(recursive: true)
+      ..writeAsStringSync(body);
+  }
+  await store.saveWorks(works);
+  final positions = <String, ReadingPosition>{
+    works[0].id: ReadingPosition(
+      offsets: const {},
+      progress: 0.42,
+      updatedAt: now.subtract(const Duration(hours: 2)),
+      pins: [
+        PinnedBookmark(
+          offset: 1200,
+          fraction: 0.12,
+          snippet: '吾輩はここで始めて人間というものを見た。',
+          createdAt: now.subtract(const Duration(days: 5)),
+        ),
+        PinnedBookmark(
+          offset: 52000,
+          fraction: 0.31,
+          snippet: '主人は毎日学校へ行く。帰ると書斎に這入ったぎり',
+          createdAt: now.subtract(const Duration(days: 2)),
+        ),
+      ],
+    ),
+    works[4].id: ReadingPosition(
+      offsets: const {},
+      progress: 0.78,
+      updatedAt: now.subtract(const Duration(days: 1)),
+      pins: [
+        PinnedBookmark(
+          offset: 9000,
+          fraction: 0.24,
+          snippet: 'ではみなさんは、そういうふうに川だと云われたり',
+          createdAt: now.subtract(const Duration(days: 1)),
+        ),
+      ],
+    ),
+    works[6].id: ReadingPosition(
+      offsets: const {},
+      progress: 1,
+      updatedAt: now.subtract(const Duration(days: 4)),
+    ),
+  };
+  await store.savePositions(positions);
+
+  // 読書の記録
+  final journal = {
+    works[6].id: JournalEntry(
+      updatedAt: now,
+      rating: 5,
+      memo: '最後の手記の書き出しが忘れられない。',
+      finishedAt: now.subtract(const Duration(days: 4)),
+      tags: const ['再読したい'],
+    ),
+    works[2].id: JournalEntry(
+      updatedAt: now,
+      rating: 4,
+      finishedAt: now.subtract(const Duration(days: 20)),
+    ),
+    works[8].id: JournalEntry(
+      updatedAt: now,
+      rating: 5,
+      finishedAt: now.subtract(const Duration(days: 40)),
+      autoTags: const ['時代・歴史'],
+    ),
+    works[5].id: JournalEntry(
+      updatedAt: now,
+      rating: 3,
+      finishedAt: now.subtract(const Duration(days: 70)),
+    ),
+  };
+  final file = File(p.join(docs.path, 'reader', 'reading_journal.json'));
+  await file.create(recursive: true);
+  await file.writeAsString(
+    jsonEncode({for (final e in journal.entries) e.key: e.value.toJson()}),
+  );
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late Directory docs;
+
+  setUpAll(() async {
+    if (!_enabled) return;
+    await _loadFonts();
+  });
+
+  setUp(() async {
+    docs = Directory.systemTemp.createTempSync('screens');
+    PathProviderPlatform.instance = _FakePaths(docs.path);
+  });
+
+  tearDown(() => docs.deleteSync(recursive: true));
+
+  Future<void> shoot(
+    WidgetTester tester,
+    String name,
+    Widget page, {
+    Brightness brightness = Brightness.light,
+    Map<String, Object> prefs = const {},
+    Future<void> Function(WidgetTester tester)? then,
+  }) async {
+    SharedPreferences.setMockInitialValues(prefs);
+    await tester.runAsync(() => _writeLibrary(docs));
+    // スマホ（393×852・3倍）の大きさで描く
+    tester.view
+      ..physicalSize = const Size(1179, 2556)
+      ..devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+
+    final db = AppDatabase.memory();
+    final scheme = ColorScheme.fromSeed(
+      seedColor: const Color.fromARGB(255, 179, 220, 226),
+      brightness: brightness,
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          kanjiReaderProvider.overrideWith((ref) async => null),
+        ],
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: noveltyTheme(scheme, fontFamily: appUiFontFamily),
+          home: page,
+        ),
+      ),
+    );
+    // ファイルの読み込み（本物の非同期）を待つ
+    for (var i = 0; i < 6; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 300)),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    if (then != null) {
+      await then(tester);
+      for (var i = 0; i < 4; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 300)),
+        );
+        await tester.pump(const Duration(milliseconds: 400));
+      }
+    }
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/$name.png'),
+    );
+    await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(db.close);
+  }
+
+  Future<void> tab(WidgetTester tester, String label) =>
+      tester.tap(find.text(label).first);
+
+  const grid = {'local_grid_enabled': true, 'local_grid_columns': 2};
+
+  testWidgets('本棚（グリッド）', skip: !_enabled, (tester) async {
+    await shoot(
+      tester,
+      '01_library_grid',
+      const LibraryPage(),
+      prefs: grid,
+      then: (t) => tab(t, 'ローカル'),
+    );
+  });
+
+  testWidgets('本棚（グリッド・暗い）', skip: !_enabled, (tester) async {
+    await shoot(
+      tester,
+      '02_library_grid_dark',
+      const LibraryPage(),
+      prefs: grid,
+      brightness: Brightness.dark,
+      then: (t) => tab(t, 'ローカル'),
+    );
+  });
+
+  testWidgets('本棚（リスト）', skip: !_enabled, (tester) async {
+    await shoot(
+      tester,
+      '03_library_list',
+      const LibraryPage(),
+      then: (t) => tab(t, 'ローカル'),
+    );
+  });
+
+  testWidgets('しおり', skip: !_enabled, (tester) async {
+    await shoot(
+      tester,
+      '04_pins',
+      const Scaffold(body: SafeArea(child: AllPinsView())),
+    );
+  });
+
+  testWidgets('記録', skip: !_enabled, (tester) async {
+    await shoot(
+      tester,
+      '05_records',
+      const Scaffold(body: SafeArea(child: ReadingRecordView())),
+    );
+  });
+
+  testWidgets('記録（暗い）', skip: !_enabled, (tester) async {
+    await shoot(
+      tester,
+      '06_records_dark',
+      const Scaffold(body: SafeArea(child: ReadingRecordView())),
+      brightness: Brightness.dark,
+    );
+  });
+
+  testWidgets('もっと', skip: !_enabled, (tester) async {
+    await shoot(tester, '07_more', const MorePage());
+  });
+
+  testWidgets('閲覧設定', skip: !_enabled, (tester) async {
+    await shoot(tester, '08_reader_settings', const ReaderSettingsPage());
+  });
+
+  testWidgets('Web小説タブ（空）', skip: !_enabled, (tester) async {
+    await shoot(tester, '09_library_web_empty', const LibraryPage());
+  });
+}

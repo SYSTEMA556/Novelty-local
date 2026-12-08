@@ -1,0 +1,53 @@
+name: Screenshots
+
+# デザインの確認用に、主な画面を画像に書き出す（フォークで追加）。
+# test/screenshots/screens_test.dart を NOVELTY_SCREENSHOTS=1 で動かし、
+# 書き出した PNG をアーティファクト「screenshots」に置く。
+on:
+  push:
+    branches: [feat/local-text-file]
+    paths:
+      - 'lib/**'
+      - 'test/screenshots/**'
+      - 'assets/**'
+      - '.github/workflows/screenshots.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: screenshots-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  shoot:
+    name: Render screens
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.44.8
+          channel: stable
+          cache: true
+
+      - name: Get Flutter packages
+        run: flutter pub get
+
+      - name: Render
+        env:
+          NOVELTY_SCREENSHOTS: '1'
+        run: flutter test --update-goldens test/screenshots
+
+      - name: Upload
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: test/screenshots/goldens/*.png
+          retention-days: 14
