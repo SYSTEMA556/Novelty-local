@@ -369,6 +369,8 @@ void main() {
           addedAt: DateTime(2026),
         ),
       ),
+      // 本文の組版に時間がかかるので長めに待つ
+      then: (_) async {},
     );
   });
 

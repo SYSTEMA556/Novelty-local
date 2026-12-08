@@ -26,9 +26,10 @@ import 'package:novelty/read_aloud/ui/read_aloud_playlist_sheet.dart';
 import 'package:novelty/reading_records/book_tags.dart';
 import 'package:novelty/reading_records/reading_journal.dart';
 import 'package:novelty/reading_records/ui/book_record_sheet.dart';
+import 'package:novelty/theme/novelty_design.dart';
 import 'package:novelty/utils/settings_provider.dart';
 import 'package:novelty/widgets/indexed_list.dart';
-import 'package:novelty/widgets/novel_card.dart';
+import 'package:novelty/widgets/book_cover.dart';
 
 /// ローカル作品の並び順。
 enum LocalSort {
@@ -442,39 +443,29 @@ class LocalLibraryView extends HookConsumerWidget {
         : null;
 
     final toolbar = Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 4, 0),
+      padding: const EdgeInsets.fromLTRB(
+        NoveltySpace.m,
+        NoveltySpace.s,
+        NoveltySpace.xs,
+        0,
+      ),
       child: Row(
         children: [
           Expanded(
             child: TextField(
               decoration: const InputDecoration(
-                hintText: '作品名・作者名で検索',
+                hintText: '題名・作者・#タグ',
                 prefixIcon: Icon(Icons.search),
                 isDense: true,
-                border: OutlineInputBorder(),
               ),
+              textInputAction: TextInputAction.search,
               onChanged: (value) => query.value = value,
             ),
           ),
-          if (!isAuthorMode)
-            PopupMenuButton<LocalSort>(
-              icon: const Icon(Icons.sort),
-              tooltip: '並び替え',
-              initialValue: sort.value,
-              onSelected: (value) => sort.value = value,
-              itemBuilder: (_) => [
-                for (final s in LocalSort.values)
-                  PopupMenuItem(value: s, child: Text(s.label)),
-              ],
-            ),
-          IconButton(
-            icon: const Icon(Icons.queue_music),
-            tooltip: '連続再生リスト',
-            onPressed: () => unawaited(showReadAloudPlaylistSheet(context)),
-          ),
-          IconButton(
+          const SizedBox(width: NoveltySpace.xs),
+          IconButton.filledTonal(
             icon: const Icon(Icons.add),
-            tooltip: '取り込み',
+            tooltip: 'テキストファイルを取り込む',
             onPressed: () => unawaited(showLocalImportSheet(context, ref)),
           ),
           // よく使うものだけを残し、取り込みや作者の判定は別の画面にまとめた
@@ -482,6 +473,8 @@ class LocalLibraryView extends HookConsumerWidget {
             tooltip: 'その他',
             onSelected: (value) {
               switch (value) {
+                case 'playlist':
+                  unawaited(showReadAloudPlaylistSheet(context));
                 case 'reading':
                   unawaited(
                     Navigator.of(context).push(
@@ -503,6 +496,13 @@ class LocalLibraryView extends HookConsumerWidget {
               }
             },
             itemBuilder: (_) => const [
+              PopupMenuItem(
+                value: 'playlist',
+                child: ListTile(
+                  leading: Icon(Icons.queue_music),
+                  title: Text('連続再生リスト'),
+                ),
+              ),
               PopupMenuItem(
                 value: 'reading',
                 child: ListTile(
@@ -571,12 +571,10 @@ class LocalLibraryView extends HookConsumerWidget {
                             ButtonSegment(
                               value: LocalViewMode.works,
                               label: Text('作品'),
-                              icon: Icon(Icons.description_outlined),
                             ),
                             ButtonSegment(
                               value: LocalViewMode.authors,
                               label: Text('作者'),
-                              icon: Icon(Icons.person_outline),
                             ),
                           ],
                           selected: {viewMode.value},
@@ -584,10 +582,27 @@ class LocalLibraryView extends HookConsumerWidget {
                           onSelectionChanged: (selection) =>
                               viewMode.value = selection.first,
                         ),
+                        const SizedBox(width: NoveltySpace.s),
+                        // 並び替え（今の並びを文字で見せる）
+                        if (!isAuthorMode)
+                          Flexible(
+                            child: _SortChip(
+                              sort: sort.value,
+                              onSelected: (value) => sort.value = value,
+                            ),
+                          ),
                         const Spacer(),
                         Text(
                           countText,
-                          style: Theme.of(context).textTheme.labelMedium,
+                          style: Theme.of(context).textTheme.labelMedium
+                              ?.copyWith(
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurfaceVariant,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
                         ),
                       ],
                     ),
@@ -653,6 +668,57 @@ class LocalLibraryView extends HookConsumerWidget {
     );
   }
 
+}
+
+/// 並び替えの札（押すと並びの一覧が出る）。
+class _SortChip extends StatelessWidget {
+  const _SortChip({required this.sort, required this.onSelected});
+
+  final LocalSort sort;
+  final ValueChanged<LocalSort> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return PopupMenuButton<LocalSort>(
+      tooltip: '並び替え',
+      initialValue: sort,
+      onSelected: onSelected,
+      itemBuilder: (_) => [
+        for (final s in LocalSort.values)
+          PopupMenuItem(value: s, child: Text(s.label)),
+      ],
+      child: Container(
+        height: 36,
+        padding: const EdgeInsets.symmetric(horizontal: NoveltySpace.m),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: scheme.outlineVariant),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.swap_vert, size: 18, color: scheme.primary),
+            const SizedBox(width: NoveltySpace.xs),
+            Flexible(
+              child: Text(
+                sort.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelLarge,
+              ),
+            ),
+            Icon(
+              Icons.arrow_drop_down,
+              size: 20,
+              color: scheme.onSurfaceVariant,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// 作者ごとの一覧。
@@ -799,7 +865,12 @@ class GridIndexedList<T> extends StatelessWidget {
       itemBuilder: (context, row) {
         final start = row * columns;
         return Padding(
-          padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+          padding: const EdgeInsets.fromLTRB(
+            NoveltySpace.m,
+            NoveltySpace.s,
+            NoveltySpace.m,
+            NoveltySpace.s,
+          ),
           child: IntrinsicHeight(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -807,7 +878,9 @@ class GridIndexedList<T> extends StatelessWidget {
                 for (var c = 0; c < columns; c++)
                   Expanded(
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: NoveltySpace.s - 2,
+                      ),
                       child: start + c < items.length
                           ? (options.square
                                 ? AspectRatio(
@@ -934,33 +1007,41 @@ class _WorkGridTile extends ConsumerWidget {
         onLongPress: onLongPress,
       );
     }
-    // 名前を出すときはカードにする（背景の色は作者ごと。フォークで変更）
+    // 名前を出すときは文庫本の表紙にする（色は作者ごと。フォークで変更）
     final author = profiles.effectiveName(work.author);
     final progress = pos?.progress;
     // 読了は自分で印を付けたものだけ（最後まで読んだだけなら「最後まで」）
     final entry = ref.watch(
       readingJournalProvider.select((v) => v.value?[work.id]),
     );
-    final rating = entry?.rating;
-    return NovelCard(
+    final finished = entry?.finished ?? false;
+    final percent = '${((progress ?? 0) * 100).round()}%';
+    return BookCover(
       title: displayTitleOf(work.title),
       colorSeed: 'local:${author ?? ''}',
-      colorVariant: work.title,
+      author: author,
       rank: rank,
-      label: author,
-      badge: entry?.finished ?? false
+      rating: entry?.rating,
+      // 未読の本に「未読」と書くと全部の表紙に並んでうるさいので、何も出さない
+      status: finished
           ? '読了'
           : pos == null
-          ? '未読'
+          ? null
           : (progress ?? 0) >= 0.97
           ? '最後まで'
-          : '読みかけ',
-      meta: [
-        if (rating != null) '★$rating',
+          : '読みかけ $percent',
+      details: [
+        formatCharCount(work.charCount),
+        // 読み終えるまでの目安（読みかけなら残りの分）
+        readingTimeLabel(
+          finished || pos == null
+              ? work.charCount
+              : (work.charCount * (1 - (progress ?? 0))).round(),
+          compact: true,
+        ),
         if (versionCount > 1) '$versionCount版',
-        '${(work.charCount / 10000).toStringAsFixed(1)}万字',
       ].join('・'),
-      progress: pos == null ? null : progress,
+      progress: finished || pos == null ? null : progress,
       onTap: onTap,
       onLongPress: onLongPress,
     );
@@ -1416,9 +1497,10 @@ class LocalWorkTile extends ConsumerWidget {
     ].join('・');
 
     return ListTile(
-      leading: Icon(
-        pos == null ? Icons.description_outlined : Icons.bookmark,
-        color: pos == null ? null : Theme.of(context).colorScheme.primary,
+      leading: BookSpine(
+        title: displayTitleOf(work.title),
+        colorSeed: 'local:${author ?? ''}',
+        progress: pos?.progress,
       ),
       title: Text(
         displayTitleOf(work.title),
@@ -1429,10 +1511,6 @@ class LocalWorkTile extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(details),
-          if (pos != null) ...[
-            const SizedBox(height: 4),
-            LinearProgressIndicator(value: pos.progress),
-          ],
         ],
       ),
       trailing: trailing,

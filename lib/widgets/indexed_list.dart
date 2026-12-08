@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
@@ -114,52 +116,60 @@ class _IndexBar extends StatelessWidget {
     final theme = Theme.of(context);
     return LayoutBuilder(
       builder: (context, constraints) {
-        // 見出しが多くて入りきらない場合は文字を小さくする
-        final slot = constraints.maxHeight / labels.length;
-        final fontSize = slot.clamp(6, 13).toDouble();
+        // 見出しが多くて入りきらない場合は文字を小さくする。
+        // 少ないときは間延びしないよう1つ 22 までにして、縦の真ん中に寄せる
+        final slot = math.min(constraints.maxHeight / labels.length, 22);
+        final fontSize = slot.clamp(6, 12).toDouble();
 
         void select(double dy) {
           final i = (dy / slot).floor().clamp(0, labels.length - 1);
           onSelect(labels[i]);
         }
 
-        return GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTapDown: (d) => select(d.localPosition.dy),
-          onTapUp: (_) => onEnd(),
-          onTapCancel: onEnd,
-          onVerticalDragStart: (d) => select(d.localPosition.dy),
-          onVerticalDragUpdate: (d) => select(d.localPosition.dy),
-          onVerticalDragEnd: (_) => onEnd(),
-          onVerticalDragCancel: onEnd,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: active == null
-                  ? Colors.transparent
-                  : theme.colorScheme.surfaceContainerHighest.withValues(
-                      alpha: 0.8,
-                    ),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Column(
-              children: [
-                for (final label in labels)
-                  SizedBox(
-                    height: slot,
-                    child: Center(
-                      child: Text(
-                        label,
-                        style: TextStyle(
-                          fontSize: fontSize,
-                          fontWeight: label == active
-                              ? FontWeight.bold
-                              : FontWeight.normal,
-                          color: theme.colorScheme.primary,
+        return Center(
+          child: SizedBox(
+            height: slot * labels.length,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTapDown: (d) => select(d.localPosition.dy),
+              onTapUp: (_) => onEnd(),
+              onTapCancel: onEnd,
+              onVerticalDragStart: (d) => select(d.localPosition.dy),
+              onVerticalDragUpdate: (d) => select(d.localPosition.dy),
+              onVerticalDragEnd: (_) => onEnd(),
+              onVerticalDragCancel: onEnd,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: active == null
+                      ? theme.colorScheme.surfaceContainerHigh.withValues(
+                          alpha: 0.7,
+                        )
+                      : theme.colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Column(
+                  children: [
+                    for (final label in labels)
+                      SizedBox(
+                        height: slot,
+                        child: Center(
+                          child: Text(
+                            label,
+                            style: TextStyle(
+                              fontSize: fontSize,
+                              fontWeight: label == active
+                                  ? FontWeight.bold
+                                  : FontWeight.w500,
+                              color: label == active
+                                  ? theme.colorScheme.primary
+                                  : theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                  ),
-              ],
+                  ],
+                ),
+              ),
             ),
           ),
         );

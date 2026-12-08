@@ -5,6 +5,7 @@
 /// - 余白: [NoveltySpace]（4・8・12・16・24）
 /// - 角の丸み: [NoveltyRadius]（小 10・中 14・大 20）
 /// - 作品カードの色: [NoveltyCardPalette]（ジャンルや作者で色の系統、作品で少しずらす）
+/// - 本の表紙の色: [NoveltyBookPalette]（文庫本のように、作者ごとの和の色）
 /// - テーマ: [noveltyTheme]（カード・メニュー・通知・入力欄などをまとめて整える）
 library;
 
@@ -88,6 +89,51 @@ abstract final class NoveltyCardPalette {
       stops: const [0, 0.45, 1],
     );
   }
+}
+
+/// 本の表紙の色（ローカル本棚の表紙・一覧の背表紙で使う）。
+///
+/// 新潮文庫が作家ごとに背の色を決めているのにならい、作者ごとに
+/// 和の色を1つ割り当てる。ランダムな色相だと黄緑や赤紫のような
+/// 落ち着かない色が出るので、あらかじめ選んだ12色から選ぶ。
+abstract final class NoveltyBookPalette {
+  /// 選んだ12色（藍・臙脂・深緑・黄土・鼠・紫紺・焦茶・浅葱・柿・鶯・葡萄・青磁）。
+  static const accents = [
+    Color(0xFF2E4B71),
+    Color(0xFF8E2E3B),
+    Color(0xFF2F5D50),
+    Color(0xFFA0722A),
+    Color(0xFF5F6270),
+    Color(0xFF4A3A6B),
+    Color(0xFF6B4A32),
+    Color(0xFF2B7180),
+    Color(0xFFB4583A),
+    Color(0xFF6E7034),
+    Color(0xFF5E3448),
+    Color(0xFF4F8277),
+  ];
+
+  /// 作者（[seed]）ごとの色。同じ作者なら毎回同じ色。
+  static Color accent(String seed) =>
+      accents[NoveltyCardPalette._hash(seed) % accents.length];
+
+  /// 表紙の紙の色（明るい画面では色をうすく混ぜた紙、暗い画面では濃い紙）。
+  static Color paper(Color accent, Brightness brightness) =>
+      brightness == Brightness.light
+      ? Color.lerp(const Color(0xFFFBF8F2), accent, 0.10)!
+      : Color.lerp(const Color(0xFF17181B), accent, 0.30)!;
+
+  /// 表紙の題名の色（紙の上で読める濃さ）。
+  static Color ink(Color accent, Brightness brightness) =>
+      brightness == Brightness.light
+      ? Color.lerp(accent, Colors.black, 0.35)!
+      : const Color(0xFFEDE6D9);
+
+  /// 帯の色（暗い画面では少し明るくして、紙から浮かせる）。
+  static Color band(Color accent, Brightness brightness) =>
+      brightness == Brightness.light
+      ? accent
+      : Color.lerp(accent, Colors.white, 0.12)!;
 }
 
 /// カードの上に置く、半透明の小さな札（「短編」「ローカル」など）。
