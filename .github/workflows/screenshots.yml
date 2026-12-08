@@ -18,7 +18,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   shoot:
@@ -51,3 +51,22 @@ jobs:
           name: screenshots
           path: test/screenshots/goldens/*.png
           retention-days: 14
+
+      # 画像を見に行きやすいよう、別の枝（design-screenshots）にも置く（毎回上書き）
+      - name: Push to design-screenshots branch
+        if: always() && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          out=$(mktemp -d)
+          cp test/screenshots/goldens/*.png "$out/" || true
+          cd "$out"
+          git init -q -b design-screenshots
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          echo "画面の書き出し（${GITHUB_SHA}）" > README.md
+          git add -A
+          git commit -qm "画面の書き出し ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+            design-screenshots
