@@ -42,7 +42,7 @@ jobs:
       - name: Render
         env:
           NOVELTY_SCREENSHOTS: '1'
-        run: flutter test --update-goldens test/screenshots
+        run: flutter test --update-goldens --reporter expanded test/screenshots
 
       - name: Upload
         if: always()

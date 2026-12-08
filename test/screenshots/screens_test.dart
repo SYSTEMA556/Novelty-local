@@ -219,7 +219,9 @@ void main() {
     Future<void> Function(WidgetTester tester)? then,
   }) async {
     SharedPreferences.setMockInitialValues(prefs);
+    debugPrint('[$name] 本棚を用意');
     await tester.runAsync(() => _writeLibrary(docs));
+    debugPrint('[$name] 描く');
     // スマホ（393×852・3倍）の大きさで描く
     tester.view
       ..physicalSize = const Size(1179, 2556)
@@ -260,12 +262,16 @@ void main() {
         await tester.pump(const Duration(milliseconds: 400));
       }
     }
+    addTearDown(() => db.close());
+    debugPrint('[$name] 画像にする');
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/$name.png'),
     );
+    debugPrint('[$name] 後片付け');
     await tester.pumpWidget(const SizedBox());
-    await tester.runAsync(db.close);
+    await tester.pump(const Duration(seconds: 1));
+    debugPrint('[$name] 済み');
   }
 
   Future<void> tab(WidgetTester tester, String label) =>
@@ -273,7 +279,15 @@ void main() {
 
   const grid = {'local_grid_enabled': true, 'local_grid_columns': 2};
 
-  testWidgets('本棚（グリッド）', skip: !_enabled, (tester) async {
+  // 1画面ぶんのテスト（ふだんは飛ばす。固まっても2分で打ち切る）
+  void screen(String description, WidgetTesterCallback body) => testWidgets(
+    description,
+    body,
+    skip: !_enabled,
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+
+  screen('本棚（グリッド）', (tester) async {
     await shoot(
       tester,
       '01_library_grid',
@@ -283,7 +297,7 @@ void main() {
     );
   });
 
-  testWidgets('本棚（グリッド・暗い）', skip: !_enabled, (tester) async {
+  screen('本棚（グリッド・暗い）', (tester) async {
     await shoot(
       tester,
       '02_library_grid_dark',
@@ -294,7 +308,7 @@ void main() {
     );
   });
 
-  testWidgets('本棚（リスト）', skip: !_enabled, (tester) async {
+  screen('本棚（リスト）', (tester) async {
     await shoot(
       tester,
       '03_library_list',
@@ -303,7 +317,7 @@ void main() {
     );
   });
 
-  testWidgets('しおり', skip: !_enabled, (tester) async {
+  screen('しおり', (tester) async {
     await shoot(
       tester,
       '04_pins',
@@ -311,7 +325,7 @@ void main() {
     );
   });
 
-  testWidgets('記録', skip: !_enabled, (tester) async {
+  screen('記録', (tester) async {
     await shoot(
       tester,
       '05_records',
@@ -319,7 +333,7 @@ void main() {
     );
   });
 
-  testWidgets('記録（暗い）', skip: !_enabled, (tester) async {
+  screen('記録（暗い）', (tester) async {
     await shoot(
       tester,
       '06_records_dark',
@@ -328,15 +342,15 @@ void main() {
     );
   });
 
-  testWidgets('もっと', skip: !_enabled, (tester) async {
+  screen('もっと', (tester) async {
     await shoot(tester, '07_more', const MorePage());
   });
 
-  testWidgets('閲覧設定', skip: !_enabled, (tester) async {
+  screen('閲覧設定', (tester) async {
     await shoot(tester, '08_reader_settings', const ReaderSettingsPage());
   });
 
-  testWidgets('Web小説タブ（空）', skip: !_enabled, (tester) async {
+  screen('Web小説タブ（空）', (tester) async {
     await shoot(tester, '09_library_web_empty', const LibraryPage());
   });
 }
