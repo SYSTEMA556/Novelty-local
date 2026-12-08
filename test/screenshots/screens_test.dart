@@ -20,6 +20,7 @@ import 'package:novelty/database/database_providers.dart';
 import 'package:novelty/local_library/data/local_library_models.dart';
 import 'package:novelty/local_library/data/local_library_store.dart';
 import 'package:novelty/local_library/meta/kanji_reader.dart';
+import 'package:novelty/local_library/ui/local_work_reader_page.dart';
 import 'package:novelty/reading_records/reading_journal.dart';
 import 'package:novelty/reading_records/ui/reading_record_tab.dart';
 import 'package:novelty/screens/library_page.dart';
@@ -255,7 +256,7 @@ void main() {
     }
     if (then != null) {
       await then(tester);
-      for (var i = 0; i < 4; i++) {
+      for (var i = 0; i < 12; i++) {
         await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 300)),
         );
@@ -348,6 +349,25 @@ void main() {
 
   screen('閲覧設定', (tester) async {
     await shoot(tester, '08_reader_settings', const ReaderSettingsPage());
+  });
+
+  screen('読書画面', (tester) async {
+    const (author, title, chars) = ('夏目漱石', '吾輩は猫である', 330000);
+    const fileName = '[$author] $title.txt';
+    await shoot(
+      tester,
+      '10_reader',
+      LocalWorkReaderPage(
+        work: LocalWork(
+          id: LocalLibraryStore.idForFileName(fileName),
+          title: title,
+          author: author,
+          fileName: fileName,
+          charCount: chars,
+          addedAt: DateTime(2026),
+        ),
+      ),
+    );
   });
 
   screen('Web小説タブ（空）', (tester) async {
