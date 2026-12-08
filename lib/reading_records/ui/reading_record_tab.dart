@@ -19,6 +19,7 @@ import 'package:novelty/reading_records/ui/book_record_sheet.dart';
 import 'package:novelty/router/router.dart';
 import 'package:novelty/sites/novel_source.dart';
 import 'package:novelty/theme/novelty_design.dart';
+import 'package:novelty/widgets/book_cover.dart';
 
 /// 記録に出す1冊（ローカルか Web か）。
 @immutable
@@ -158,8 +159,7 @@ class ReadingRecordView extends HookConsumerWidget {
         const SizedBox(height: NoveltySpace.l),
         _MonthlyCard(finished: finished),
         const SizedBox(height: NoveltySpace.l),
-        Text('タグ', style: theme.textTheme.titleMedium),
-        const SizedBox(height: NoveltySpace.s),
+        const NoveltySectionTitle('タグ'),
         if (tagCounts.isEmpty)
           const Text('本の長押し（Web 小説は詳細画面）の「記録」から付けられます')
         else
@@ -169,7 +169,22 @@ class ReadingRecordView extends HookConsumerWidget {
             children: [
               for (final e in tagCounts.take(40))
                 ActionChip(
-                  label: Text('${e.key}  ${e.value}'),
+                  label: Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(text: '#${e.key}'),
+                        TextSpan(
+                          text: '  ${e.value}',
+                          style: TextStyle(
+                            color: theme.colorScheme.onSurfaceVariant,
+                            fontFeatures: const [
+                              FontFeature.tabularFigures(),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                   onPressed: () => unawaited(
                     Navigator.of(context).push(
                       MaterialPageRoute<void>(
@@ -181,8 +196,7 @@ class ReadingRecordView extends HookConsumerWidget {
             ],
           ),
         const SizedBox(height: NoveltySpace.xl),
-        Text('最近読み終えた本', style: theme.textTheme.titleMedium),
-        const SizedBox(height: NoveltySpace.s),
+        const NoveltySectionTitle('最近読み終えた本'),
         if (finished.isEmpty)
           const Text('読み終えたら、記録の「読み終えた」を押してください')
         else
@@ -281,13 +295,35 @@ class _StampCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: NoveltySpace.m),
-              Wrap(
-                spacing: NoveltySpace.s,
-                runSpacing: NoveltySpace.s,
-                children: [
-                  for (final (i, stamp) in readingStamps.indexed)
-                    _Stamp(count: stamp, earned: i < progress.earned),
-                ],
+              // もらったスタンプと、次の3つだけを並べる（13個並ぶと次の目標が埋もれる）
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                reverse: true,
+                child: Row(
+                  children: [
+                    for (final (i, stamp) in readingStamps.indexed)
+                      if (i < progress.earned + 3)
+                        Padding(
+                          padding: const EdgeInsets.only(
+                            right: NoveltySpace.s,
+                          ),
+                          child: _Stamp(
+                            count: stamp,
+                            earned: i < progress.earned,
+                            isNext: i == progress.earned,
+                          ),
+                        ),
+                    if (progress.earned + 3 < readingStamps.length)
+                      Text(
+                        '…${readingStamps.last}冊まで',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: scheme.onPrimaryContainer.withValues(
+                            alpha: 0.7,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -298,10 +334,17 @@ class _StampCard extends StatelessWidget {
 }
 
 class _Stamp extends StatelessWidget {
-  const _Stamp({required this.count, required this.earned});
+  const _Stamp({
+    required this.count,
+    required this.earned,
+    this.isNext = false,
+  });
 
   final int count;
   final bool earned;
+
+  // 次にもらえるスタンプ（目標として目立たせる）
+  final bool isNext;
 
   // 冊数が増えるほど色を変える（銅 → 銀 → 金 → 虹色っぽく）
   Color get _color {
@@ -325,8 +368,12 @@ class _Stamp extends StatelessWidget {
           shape: BoxShape.circle,
           color: earned ? _color : scheme.surface.withValues(alpha: 0.5),
           border: Border.all(
-            color: earned ? Colors.white : scheme.outlineVariant,
-            width: 2,
+            color: earned
+                ? Colors.white
+                : isNext
+                ? scheme.primary
+                : scheme.outlineVariant,
+            width: isNext ? 2.5 : 2,
           ),
           boxShadow: earned
               ? [
@@ -341,7 +388,11 @@ class _Stamp extends StatelessWidget {
           '$count',
           style: TextStyle(
             fontWeight: FontWeight.w900,
-            color: earned ? Colors.white : scheme.outline,
+            color: earned
+                ? Colors.white
+                : isNext
+                ? scheme.primary
+                : scheme.outline,
           ),
         ),
       ),
@@ -377,7 +428,24 @@ class _MonthlyCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('月ごとの冊数', style: theme.textTheme.titleSmall),
+            Row(
+              children: [
+                Text(
+                  '月ごとの冊数',
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const Spacer(),
+                Text(
+                  '今月 ${counts.last}冊',
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: scheme.primary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
             const SizedBox(height: NoveltySpace.m),
             SizedBox(
               height: 110,
@@ -434,8 +502,14 @@ class _BookTile extends ConsumerWidget {
     final rating = entry?.rating;
     final memo = entry?.memo.trim() ?? '';
     final date = entry?.finishedAt;
+    final local = book.work;
     return ListTile(
       contentPadding: EdgeInsets.zero,
+      leading: BookSpine(
+        title: book.title,
+        colorSeed: local != null ? 'local:${local.author ?? ''}' : book.key,
+        size: 0.85,
+      ),
       title: Text(book.title, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text(
         [

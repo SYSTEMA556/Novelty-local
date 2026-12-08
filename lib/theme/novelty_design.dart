@@ -171,6 +171,43 @@ class NoveltyPill extends StatelessWidget {
   }
 }
 
+/// 画面の中の見出し（「タグ」「最近読み終えた本」など）。
+///
+/// どの画面でも同じ大きさ・太さ・余白にそろえる。
+class NoveltySectionTitle extends StatelessWidget {
+  /// コンストラクタ。
+  const NoveltySectionTitle(this.text, {this.trailing, super.key});
+
+  /// 見出しの文字。
+  final String text;
+
+  /// 右端に置くもの（「すべて見る」など）。
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final trailingWidget = trailing;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: NoveltySpace.s),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              text,
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.4,
+              ),
+            ),
+          ),
+          ?trailingWidget,
+        ],
+      ),
+    );
+  }
+}
+
 /// アプリのテーマ（明るい・暗いの両方で使う）。
 ThemeData noveltyTheme(ColorScheme scheme, {String? fontFamily}) {
   const medium = BorderRadius.all(Radius.circular(NoveltyRadius.m));

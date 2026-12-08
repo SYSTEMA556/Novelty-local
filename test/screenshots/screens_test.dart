@@ -262,6 +262,8 @@ void main() {
         await tester.pump(const Duration(milliseconds: 400));
       }
     }
+    // アニメーション（グラフの伸びなど）を終わらせる
+    await tester.pump(const Duration(seconds: 1));
     addTearDown(db.close);
     debugPrint('[$name] 画像にする');
     await expectLater(

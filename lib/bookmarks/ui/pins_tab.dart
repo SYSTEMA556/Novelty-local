@@ -21,6 +21,8 @@ import 'package:novelty/local_library/ui/local_work_reader_page.dart';
 import 'package:novelty/screens/novel_page.dart';
 import 'package:novelty/sites/novel_source.dart';
 import 'package:novelty/theme/novelty_design.dart';
+import 'package:novelty/utils/font_family.dart';
+import 'package:novelty/widgets/book_cover.dart';
 
 /// しおりの出どころ。
 enum PinOrigin {
@@ -190,126 +192,163 @@ class _BookPinsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final first = pins.first;
     final theme = Theme.of(context);
-    const onCard = Colors.white;
-    final dim = onCard.withValues(alpha: 0.75);
+    final scheme = theme.colorScheme;
+    // 本棚の表紙と同じ色（作者ごとの和の色）
+    final accent = NoveltyBookPalette.band(
+      NoveltyBookPalette.accent(first.colorSeed),
+      theme.brightness,
+    );
+    final dim = scheme.onSurfaceVariant;
     final timeline = [for (final p in pins) ?p.timeline];
 
     return Card(
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
-      elevation: 1,
-      shadowColor: Colors.black54,
-      child: Ink(
-        decoration: BoxDecoration(
-          gradient: NoveltyCardPalette.gradient(
-            first.colorSeed,
-            variant: first.title,
-          ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          NoveltySpace.l,
+          NoveltySpace.l,
+          NoveltySpace.xs,
+          NoveltySpace.s,
         ),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            NoveltySpace.l,
-            NoveltySpace.m + 2,
-            NoveltySpace.s,
-            NoveltySpace.s,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // 札と題名
-              Row(
-                children: [
-                  _OriginChip(origin: first.origin, onDark: true),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      first.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        color: onCard,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: Text(
-                      '🔖${pins.length}',
-                      style: theme.textTheme.labelMedium?.copyWith(color: dim),
-                    ),
-                  ),
-                ],
-              ),
-              // 本のどの辺りにしおりがあるか（ローカルの本だけ）
-              if (timeline.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(0, 10, 8, 4),
-                  child: _PinTimeline(points: timeline, color: onCard),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // 背表紙・題名・しおりの数
+            Row(
+              children: [
+                BookSpine(
+                  title: first.title,
+                  colorSeed: first.colorSeed,
+                  size: 0.8,
                 ),
-              const SizedBox(height: 4),
-              // 外すときは横にすべらせる（× ボタンは押し間違えやすいのでやめた）
-              for (final pin in pins)
-                Dismissible(
-                  key: ValueKey('${pin.bookKey}:${pin.order}:${pin.createdAt}'),
-                  direction: DismissDirection.endToStart,
-                  onDismissed: (_) => pin.remove(),
-                  background: Container(
-                    alignment: Alignment.centerRight,
-                    padding: const EdgeInsets.only(right: NoveltySpace.l),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.28),
-                      borderRadius: BorderRadius.circular(NoveltyRadius.s),
-                    ),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.bookmark_remove_outlined, color: onCard),
-                        SizedBox(width: NoveltySpace.xs),
-                        Text('外す', style: TextStyle(color: onCard)),
-                      ],
-                    ),
+                const SizedBox(width: NoveltySpace.m),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        first.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          height: 1.3,
+                        ),
+                      ),
+                      const SizedBox(height: NoveltySpace.xs),
+                      Row(
+                        children: [
+                          _OriginChip(origin: first.origin),
+                          const SizedBox(width: NoveltySpace.s),
+                          Icon(Icons.bookmark, size: 14, color: accent),
+                          Text(
+                            '${pins.length}',
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: dim,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
-                  child: InkWell(
+                ),
+              ],
+            ),
+            // 本のどの辺りにしおりがあるか（ローカルの本だけ）
+            if (timeline.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  0,
+                  NoveltySpace.m,
+                  NoveltySpace.m,
+                  0,
+                ),
+                child: _PinTimeline(points: timeline, color: accent),
+              ),
+            const SizedBox(height: NoveltySpace.s),
+            // 外すときは横にすべらせる（× ボタンは押し間違えやすいのでやめた）
+            for (final pin in pins)
+              Dismissible(
+                key: ValueKey('${pin.bookKey}:${pin.order}:${pin.createdAt}'),
+                direction: DismissDirection.endToStart,
+                onDismissed: (_) => pin.remove(),
+                background: Container(
+                  alignment: Alignment.centerRight,
+                  padding: const EdgeInsets.only(right: NoveltySpace.l),
+                  decoration: BoxDecoration(
+                    color: scheme.errorContainer,
+                    borderRadius: BorderRadius.circular(NoveltyRadius.s),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.bookmark_remove_outlined,
+                        color: scheme.onErrorContainer,
+                      ),
+                      const SizedBox(width: NoveltySpace.xs),
+                      Text(
+                        '外す',
+                        style: TextStyle(color: scheme.onErrorContainer),
+                      ),
+                    ],
+                  ),
+                ),
+                child: InkWell(
                   borderRadius: BorderRadius.circular(NoveltyRadius.s),
                   onTap: () => pin.open(readAloud: false),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: NoveltySpace.s,
+                    ),
                     child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Padding(
-                          padding: const EdgeInsets.only(top: 2, right: 8),
-                          child: Icon(Icons.bookmark, size: 18, color: dim),
-                        ),
+                        // 本文の引用（左に本の色の線）
                         Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                pin.snippet,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: onCard,
-                                  height: 1.4,
-                                ),
+                          child: Container(
+                            padding: const EdgeInsets.only(
+                              left: NoveltySpace.m,
+                            ),
+                            decoration: BoxDecoration(
+                              border: Border(
+                                left: BorderSide(color: accent, width: 3),
                               ),
-                              Text(
-                                pin.place,
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  color: dim,
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  pin.snippet,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    fontFamily: novelBodyFontFamily,
+                                    height: 1.55,
+                                  ),
                                 ),
-                              ),
-                            ],
+                                const SizedBox(height: 2),
+                                Text(
+                                  pin.place,
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: dim,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                         IconButton(
-                          visualDensity: VisualDensity.compact,
                           icon: Icon(
                             Icons.record_voice_over_outlined,
-                            color: dim,
-                            size: 20,
+                            color: accent,
+                            size: 22,
                           ),
                           tooltip: 'ここから読み上げ',
                           onPressed: () => pin.open(readAloud: true),
@@ -317,10 +356,9 @@ class _BookPinsCard extends StatelessWidget {
                       ],
                     ),
                   ),
-                  ),
                 ),
-            ],
-          ),
+              ),
+          ],
         ),
       ),
     );

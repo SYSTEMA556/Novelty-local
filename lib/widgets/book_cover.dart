@@ -415,6 +415,7 @@ class BookSpine extends StatelessWidget {
     required this.title,
     required this.colorSeed,
     this.progress,
+    this.size = 1,
     super.key,
   });
 
@@ -427,6 +428,9 @@ class BookSpine extends StatelessWidget {
   /// 読んだ割合（未読なら null）。
   final double? progress;
 
+  /// 大きさの倍率（1 で幅 38・高さ 52）。
+  final double size;
+
   @override
   Widget build(BuildContext context) {
     final brightness = Theme.of(context).brightness;
@@ -437,8 +441,8 @@ class BookSpine extends StatelessWidget {
     final first = title.characters.isEmpty ? '' : title.characters.first;
     final progressValue = progress;
     return SizedBox(
-      width: 38,
-      height: 52,
+      width: 38 * size,
+      height: 52 * size,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(4),
         child: ColoredBox(
@@ -451,7 +455,7 @@ class BookSpine extends StatelessWidget {
                     first,
                     style: TextStyle(
                       fontFamily: novelBodyFontFamily,
-                      fontSize: 18,
+                      fontSize: 18 * size,
                       color: ink,
                       height: 1,
                     ),
@@ -459,7 +463,7 @@ class BookSpine extends StatelessWidget {
                 ),
               ),
               Container(
-                height: 9,
+                height: 9 * size,
                 color: band,
                 alignment: Alignment.centerLeft,
                 child: progressValue == null
