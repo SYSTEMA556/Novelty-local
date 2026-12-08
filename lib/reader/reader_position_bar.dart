@@ -54,6 +54,9 @@ class ReaderPositionBar extends HookWidget {
     }
     final enabled = !paged || pageCount > 1;
 
+    final scheme = Theme.of(context).colorScheme;
+    // 本文の色に合わせた、細くて目立たないシークバー（読書の邪魔をしない）
+    final ink = textColor ?? scheme.primary;
     return SizedBox(
       height: height,
       child: Row(
@@ -63,33 +66,53 @@ class ReaderPositionBar extends HookWidget {
             // 縦書きは右から左へ読み進めるため、シークバーも右から左にする
             child: Directionality(
               textDirection: isVertical ? TextDirection.rtl : TextDirection.ltr,
-              child: Slider(
-                value: value,
-                max: max,
-                divisions: paged && pageCount > 1 ? pageCount - 1 : null,
-                label: label,
-                onChanged: enabled ? (v) => dragging.value = v : null,
-                onChangeEnd: enabled
-                    ? (v) {
-                        dragging.value = null;
-                        if (paged) {
-                          navigation.jumpToPage(v.round());
-                        } else {
-                          navigation.seek(v, isVertical: isVertical);
+              child: SliderTheme(
+                data: SliderTheme.of(context).copyWith(
+                  trackHeight: 3,
+                  activeTrackColor: ink.withValues(alpha: 0.7),
+                  inactiveTrackColor: ink.withValues(alpha: 0.14),
+                  thumbColor: ink,
+                  overlayColor: ink.withValues(alpha: 0.12),
+                  thumbShape: const RoundSliderThumbShape(
+                    enabledThumbRadius: 7,
+                  ),
+                  overlayShape: const RoundSliderOverlayShape(
+                    overlayRadius: 18,
+                  ),
+                  inactiveTickMarkColor: Colors.transparent,
+                  activeTickMarkColor: Colors.transparent,
+                ),
+                child: Slider(
+                  value: value,
+                  max: max,
+                  divisions: paged && pageCount > 1 ? pageCount - 1 : null,
+                  label: label,
+                  onChanged: enabled ? (v) => dragging.value = v : null,
+                  onChangeEnd: enabled
+                      ? (v) {
+                          dragging.value = null;
+                          if (paged) {
+                            navigation.jumpToPage(v.round());
+                          } else {
+                            navigation.seek(v, isVertical: isVertical);
+                          }
                         }
-                      }
-                    : null,
+                      : null,
+                ),
               ),
             ),
           ),
           SizedBox(
-            width: 88,
+            width: 72,
             child: Text(
               label,
               textAlign: TextAlign.center,
-              style: Theme.of(
-                context,
-              ).textTheme.labelMedium?.copyWith(color: textColor),
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                color: (textColor ?? scheme.onSurfaceVariant).withValues(
+                  alpha: 0.75,
+                ),
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
             ),
           ),
         ],

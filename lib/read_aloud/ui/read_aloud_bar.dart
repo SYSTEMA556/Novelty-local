@@ -49,82 +49,136 @@ class ReadAloudBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final total = controller.document.segments.length;
+    final position = total == 0 ? 0.0 : (controller.index + 1) / total;
+    final direction = controller.acting > 0
+        ? controller.currentDirection
+        : null;
     return Material(
-      elevation: 4,
-      borderRadius: BorderRadius.circular(28),
-      color: Theme.of(context).colorScheme.surfaceContainerHigh,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        child: Row(
-          children: [
-            const SizedBox(width: 8),
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
+      elevation: 6,
+      shadowColor: Colors.black38,
+      borderRadius: BorderRadius.circular(24),
+      color: scheme.surfaceContainerHigh,
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // 本全体のうち、どこまで読み上げたか
+          LinearProgressIndicator(
+            value: position,
+            minHeight: 3,
+            backgroundColor: scheme.primary.withValues(alpha: 0.12),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
+            child: Row(
               children: [
-                Text(
-                  '${controller.index + 1} / $total',
-                  style: Theme.of(context).textTheme.labelMedium,
-                ),
-                // VOICEVOX が使えず端末の声で読んでいるときは知らせる
-                ValueListenableBuilder<String?>(
-                  valueListenable: VoicevoxEngine.lastError,
-                  builder: (context, error, _) => error == null
-                      ? const SizedBox.shrink()
-                      : Text(
-                          'VOICEVOX 失敗→端末の声',
-                          style: Theme.of(context).textTheme.labelSmall
-                              ?.copyWith(
-                                color: Theme.of(context).colorScheme.error,
-                              ),
-                        ),
-                ),
                 // 今の文をどう演じているか（演技を切っているときは出さない）
-                if (controller.acting > 0)
-                  if (controller.currentDirection case final direction?)
-                    Text(
+                if (direction != null) ...[
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: scheme.secondaryContainer,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
                       direction.emotion == SpeechEmotion.neutral
                           ? direction.role.label
                           : '${direction.role.label}・'
                                 '${direction.emotion.label}',
-                      style: Theme.of(context).textTheme.labelSmall,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: scheme.onSecondaryContainer,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
+                  ),
+                  const SizedBox(width: 8),
+                ],
+                // VOICEVOX が使えず端末の声で読んでいるときは知らせる
+                Expanded(
+                  child: ValueListenableBuilder<String?>(
+                    valueListenable: VoicevoxEngine.lastError,
+                    builder: (context, error, _) => error == null
+                        ? const SizedBox.shrink()
+                        : Text(
+                            'VOICEVOX 失敗→端末の声',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: scheme.error,
+                            ),
+                          ),
+                  ),
+                ),
+                Text(
+                  '${controller.index + 1} / $total 文',
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+                const SizedBox(width: 8),
               ],
             ),
-            const Spacer(),
-            // 読み間違いを直す辞書（今の文を見ながら登録できる）
-            IconButton(
-              icon: const Icon(Icons.record_voice_over_outlined),
-              tooltip: '読み方の辞書',
-              onPressed: () => unawaited(
-                showReadingDictionarySheet(context, controller: controller),
-              ),
+          ),
+          // 操作は親指の届く真ん中に、再生を大きく
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: [
+                // 読み間違いを直す辞書（今の文を見ながら登録できる）
+                IconButton(
+                  icon: const Icon(Icons.spellcheck),
+                  tooltip: '読み方の辞書',
+                  onPressed: () => unawaited(
+                    showReadingDictionarySheet(context, controller: controller),
+                  ),
+                ),
+                IconButton(
+                  iconSize: 30,
+                  icon: const Icon(Icons.skip_previous_rounded),
+                  tooltip: '前の文',
+                  onPressed: () => unawaited(controller.previous()),
+                ),
+                SizedBox(
+                  width: 56,
+                  height: 56,
+                  child: IconButton.filled(
+                    iconSize: 32,
+                    icon: Icon(
+                      controller.isPlaying
+                          ? Icons.pause_rounded
+                          : Icons.play_arrow_rounded,
+                    ),
+                    tooltip: controller.isPlaying ? '一時停止' : '再開',
+                    onPressed: () => unawaited(
+                      controller.isPlaying
+                          ? controller.pause()
+                          : controller.resume(),
+                    ),
+                  ),
+                ),
+                IconButton(
+                  iconSize: 30,
+                  icon: const Icon(Icons.skip_next_rounded),
+                  tooltip: '次の文',
+                  onPressed: () => unawaited(controller.next()),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.stop_rounded),
+                  tooltip: '停止',
+                  onPressed: () => unawaited(controller.stop()),
+                ),
+              ],
             ),
-            IconButton(
-              icon: const Icon(Icons.skip_previous),
-              tooltip: '前の文',
-              onPressed: () => unawaited(controller.previous()),
-            ),
-            IconButton.filled(
-              icon: Icon(controller.isPlaying ? Icons.pause : Icons.play_arrow),
-              tooltip: controller.isPlaying ? '一時停止' : '再開',
-              onPressed: () => unawaited(
-                controller.isPlaying ? controller.pause() : controller.resume(),
-              ),
-            ),
-            IconButton(
-              icon: const Icon(Icons.skip_next),
-              tooltip: '次の文',
-              onPressed: () => unawaited(controller.next()),
-            ),
-            IconButton(
-              icon: const Icon(Icons.stop),
-              tooltip: '停止',
-              onPressed: () => unawaited(controller.stop()),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -167,11 +221,30 @@ Future<int?> showReadAloudStartSheet(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const ListTile(title: Text('どこから読み上げますか？')),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'どこから読み上げますか？',
+                style: Theme.of(sheetContext).textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
           for (final option in options)
             ListTile(
-              leading: Icon(option.icon),
-              title: Text(option.title),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+              leading: Icon(
+                option.icon,
+                color: Theme.of(sheetContext).colorScheme.primary,
+              ),
+              title: Text(
+                option.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
               subtitle: option.subtitle == null ? null : Text(option.subtitle!),
               onTap: () => Navigator.pop(sheetContext, option.segmentIndex),
             ),

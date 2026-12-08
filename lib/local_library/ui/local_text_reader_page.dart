@@ -308,6 +308,13 @@ class LocalTextReaderPage extends HookConsumerWidget {
       backgroundColor: settingsValue?.colorTheme.background,
       appBar: isAppBarVisible.value
           ? AppBar(
+              // 本文の色調（生成り・ダークなど）と同じ色にして、境目を作らない
+              backgroundColor: settingsValue?.colorTheme.background,
+              foregroundColor: settingsValue?.colorTheme.text,
+              titleTextStyle: Theme.of(context).textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: settingsValue?.colorTheme.text,
+              ),
               title: Text(title, overflow: TextOverflow.ellipsis),
               actions: [
                 // 長押しで挟んだしおりの一覧（フォークで追加）

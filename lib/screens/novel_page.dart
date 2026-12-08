@@ -415,6 +415,9 @@ class NovelPage extends HookConsumerWidget {
               backgroundColor: settings.colorTheme.background,
               appBar: isAppBarVisible.value
                   ? AppBar(
+                      // 本文の色調と同じ色にして、境目を作らない
+                      backgroundColor: settings.colorTheme.background,
+                      foregroundColor: settings.colorTheme.text,
                       leading: IconButton(
                         icon: const Icon(Icons.arrow_back),
                         onPressed: () => Navigator.of(context).pop(),
