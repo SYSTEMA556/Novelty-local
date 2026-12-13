@@ -79,7 +79,7 @@ void main() {
         175, 161, 163, 10,
       ];
       const repeat = 5000;
-      final line = '車で物語を聴く。\n';
+      const line = '車で物語を聴く。\n';
       final sjisResult = PlainTextNovelParser.decodeDetailed(
         Uint8List.fromList([for (var i = 0; i < repeat; i++) ...sjis]),
       );
