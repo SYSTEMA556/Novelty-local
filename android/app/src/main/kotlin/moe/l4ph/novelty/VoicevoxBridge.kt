@@ -207,6 +207,9 @@ class VoicevoxBridge(private val context: Context, messenger: BinaryMessenger) :
             "lastTiming" -> result.success(
                 mapOf(
                     "synthesisMs" to lastSynthesisMs,
+                    "threads" to builtThreads,
+                    "fastCores" to performanceCores,
+                    "cores" to Runtime.getRuntime().availableProcessors(),
                     "waitMs" to lastWaitMs,
                     "audioMs" to lastAudioMs,
                     "nativeMb" to nativeMb(),
@@ -516,10 +519,35 @@ class VoicevoxBridge(private val context: Context, messenger: BinaryMessenger) :
 
     private fun prefetchDepth(): Int = if (isFullPower()) PREFETCH_FULL else PREFETCH_STANDARD
 
-    // 標準は4コアまで（熱と電池を抑える）、全力は全コア
+    // 標準は4コアまで（熱と電池を抑える）、全力は速いコアの数だけ。
+    //
+    // スマホの CPU は速いコアと遅いコア（省電力用）の組み合わせ（big.LITTLE）。
+    // ONNX Runtime は仕事を同じ量ずつ分けるので、遅いコアにも配ると
+    // 速いコアが遅いコアの終わりを待つことになり、かえって遅くなる。
+    // 例：Snapdragon 8s Gen 3（速い1＋中4＋省電力3）なら、8ではなく5にする。
     private fun desiredThreads(): Int {
-        val cores = Runtime.getRuntime().availableProcessors().coerceIn(1, 16)
-        return if (isFullPower()) cores else cores.coerceAtMost(4)
+        val fast = performanceCores
+        return if (isFullPower()) fast else fast.coerceAtMost(4)
+    }
+
+    // 速いコアの数（一番速いコアの 3/4 以上の周波数まで上がるコア）。
+    // 調べられなければ全コアとみなす
+    private val performanceCores: Int by lazy {
+        val all = Runtime.getRuntime().availableProcessors().coerceIn(1, 16)
+        val freqs = (0 until all).mapNotNull { cpu ->
+            runCatching {
+                File("/sys/devices/system/cpu/cpu$cpu/cpufreq/cpuinfo_max_freq")
+                    .readText().trim().toLong()
+            }.getOrNull()
+        }
+        val top = freqs.maxOrNull()
+        val count = if (top == null || freqs.size < all) {
+            all
+        } else {
+            freqs.count { it * 4 >= top * 3 }
+        }
+        Log.i(TAG, "CPU: $all cores, fast=$count, max freqs=$freqs")
+        count.coerceIn(1, all)
     }
 
     // 合成スレッドで呼ぶ：スレッド数が変わっていれば作り直す

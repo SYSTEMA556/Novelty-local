@@ -1,0 +1,7 @@
+# スマホ（arm64）向けのビルドで、ARMv8.2 の命令を使ってよいことにする。
+# - dotprod: 8bit の積和をまとめて計算する命令（推論の行列計算が速くなる）
+# - fp16: 半精度の浮動小数点
+# 2018 年ごろ以降の Snapdragon / Dimensity なら対応している
+# （Cortex-A53 だけの古い端末では動かないので注意）。
+[target.aarch64-linux-android]
+rustflags = ["-C", "target-feature=+v8.2a,+dotprod,+fp16,+rcpc"]

@@ -56,6 +56,12 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // 64bit の ARM（arm64-v8a）だけにする。VOICEVOX・kanalizer も arm64 版しか
+        // 入れていないうえ、今のスマホはどれも arm64 のため。ほかの CPU 向けの
+        // 部品（32bit ARM・x86_64）が入らない分、APK が小さくなる
+        ndk {
+            abiFilters += listOf("arm64-v8a")
+        }
     }
 
     // 声のモデル（.vvm）と辞書（.zip）は圧縮せずに入れる

@@ -297,12 +297,18 @@ class LocalLibraryStore {
         if (w.charCountEstimated && w.sourcePath != null) w.id: w.sourcePath!,
     };
     final entries = targets.entries.toList();
-    for (var start = 0; start < entries.length; start += batchSize) {
-      final end = (start + batchSize).clamp(0, entries.length);
-      final counts = await _countCharsInBackground(
-        Map.fromEntries(entries.sublist(start, end)),
+    // 裏の作業なので、同時に動かすのは2つまで（熱と電池を抑える）
+    final step = batchSize * 2;
+    for (var start = 0; start < entries.length; start += step) {
+      final end = (start + step).clamp(0, entries.length);
+      final counts = await _inParallel(
+        entries.sublist(start, end),
+        batchSize,
+        (batch) async => (await _countCharsInBackground(
+          Map.fromEntries(batch),
+        )).entries.toList(),
       );
-      await _fixCharCounts(counts);
+      await _fixCharCounts(Map.fromEntries(counts));
       onProgress?.call(end, entries.length);
     }
   }
@@ -367,23 +373,31 @@ class LocalLibraryStore {
     var converted = 0;
     final failed = <String>[];
 
-    for (var start = 0; start < paths.length; start += batchSize) {
-      final end = (start + batchSize).clamp(0, paths.length);
-      final batch = paths.sublist(start, end);
+    // 何組かを別々の Isolate で同時に読み込む（スマホの複数のコアを使う）
+    final step = batchSize * backgroundParallelism;
+    for (var start = 0; start < paths.length; start += step) {
+      final end = (start + step).clamp(0, paths.length);
       final known = Set<String>.of(knownIds);
-      final results = await _importBatchInBackground(
-        batch,
-        textsPath,
-        known,
-        rules,
-        convertSource: convert,
+      final results = await _inParallel(
+        paths.sublist(start, end),
+        batchSize,
+        (batch) => _importBatchInBackground(
+          batch,
+          textsPath,
+          known,
+          rules,
+          convertSource: convert,
+        ),
       );
 
       for (final result in results) {
         final work = result.work;
         if (result.nonUtf8) nonUtf8++;
         if (result.converted) converted++;
-        if (work != null) {
+        // 同時に読んだ別の組に、同じ名前のファイルがあったとき
+        if (work != null && knownIds.contains(work.id)) {
+          skipped++;
+        } else if (work != null) {
           works.add(work);
           knownIds.add(work.id);
           added++;
@@ -521,12 +535,18 @@ class LocalLibraryStore {
     var nonUtf8 = 0;
     var converted = 0;
     final convertedPaths = <String>{};
-    for (var start = 0; start < targets.length; start += batchSize) {
-      final end = (start + batchSize).clamp(0, targets.length);
-      final results = await _indexBatchInBackground(
+    // 何組かを別々の Isolate で同時に読む（スマホの複数のコアを使う）
+    final step = batchSize * backgroundParallelism;
+    for (var start = 0; start < targets.length; start += step) {
+      final end = (start + step).clamp(0, targets.length);
+      final results = await _inParallel(
         targets.sublist(start, end),
-        rules,
-        convertSource: convert,
+        batchSize,
+        (batch) => _indexBatchInBackground(
+          batch,
+          rules,
+          convertSource: convert,
+        ),
       );
       for (final r in results) {
         final meta = r.meta;
@@ -701,6 +721,27 @@ class LocalLibraryStore {
     await tmp.writeAsString(contents, flush: true);
     await tmp.rename(file.path);
   }
+}
+
+/// 取り込みなどで同時に動かす Isolate の数。
+///
+/// コアの半分（最大4）。8コアのスマホなら4つ。全部のコアを使うと
+/// 画面の動きが引っかかるので、半分は画面のために残す。
+int get backgroundParallelism =>
+    (Platform.numberOfProcessors ~/ 2).clamp(1, 4);
+
+/// [items] を [batchSize] 件ずつに分けて [run] を同時に動かし、
+/// 結果を元の順に並べて返す。
+Future<List<R>> _inParallel<T, R>(
+  List<T> items,
+  int batchSize,
+  Future<List<R>> Function(List<T> batch) run,
+) async {
+  final parts = await Future.wait([
+    for (var s = 0; s < items.length; s += batchSize)
+      run(items.sublist(s, (s + batchSize).clamp(0, items.length))),
+  ]);
+  return [for (final part in parts) ...part];
 }
 
 // Isolateへ渡すクロージャが呼び出し元の状態を巻き込まないよう、

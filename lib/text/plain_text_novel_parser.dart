@@ -40,6 +40,9 @@ class PlainTextNovelParser {
   /// ルビとして認める最大文字数（誤検出防止）。
   static const int maxRubyLength = 20;
 
+  /// 文字コードを見分けるときに見る冒頭の長さ（64KB。全角なら3万字ほど）。
+  static const int _encodingSampleBytes = 64 * 1024;
+
   /// 縦棒指定時に親文字として認める最大文字数（誤検出防止）。
   static const int maxBaseLength = 20;
 
@@ -80,16 +83,27 @@ class PlainTextNovelParser {
     } on UnsupportedTextEncodingException {
       // 下で UTF-8 以外を試す
     }
-    final sjis = decodeShiftJis(bytes);
-    final euc = decodeEucJp(bytes);
-    final best = euc.penalty < sjis.penalty ? euc : sjis;
+    // どちらの文字コードかは冒頭だけで見分け、全体は選んだほうで1回だけ読む
+    // （以前は全体を Shift_JIS と EUC-JP の両方で読んでいて、時間が2倍かかった）
+    final bool isEuc;
+    final LegacyDecodeResult best;
+    if (bytes.length <= _encodingSampleBytes) {
+      final sjis = decodeShiftJis(bytes);
+      final euc = decodeEucJp(bytes);
+      isEuc = euc.penalty < sjis.penalty;
+      best = isEuc ? euc : sjis;
+    } else {
+      final sample = Uint8List.sublistView(bytes, 0, _encodingSampleBytes);
+      isEuc = decodeEucJp(sample).penalty < decodeShiftJis(sample).penalty;
+      best = isEuc ? decodeEucJp(bytes) : decodeShiftJis(bytes);
+    }
     // 読めない所が多すぎるなら、どちらでもない（画像などの別物）
     if (best.errors > 16 && best.errors * 50 > bytes.length) {
       throw const UnsupportedTextEncodingException();
     }
     return (
       text: best.text,
-      encoding: identical(best, euc) ? 'EUC-JP' : 'Shift_JIS',
+      encoding: isEuc ? 'EUC-JP' : 'Shift_JIS',
       errors: best.errors,
     );
   }

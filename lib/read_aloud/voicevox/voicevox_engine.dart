@@ -207,6 +207,9 @@ class VoicevoxBridge {
       int javaMb,
       int limitMb,
       int refreshes,
+      int threads,
+      int fastCores,
+      int cores,
     })
   >
   lastTiming() async {
@@ -221,6 +224,9 @@ class VoicevoxBridge {
       javaMb: read('javaMb'),
       limitMb: read('limitMb'),
       refreshes: read('refreshes'),
+      threads: read('threads'),
+      fastCores: read('fastCores'),
+      cores: read('cores'),
     );
   }
 }
@@ -313,6 +319,12 @@ class VoicevoxEngine implements SpeechEngine {
             '・上限 ${timing.limitMb} MB・これまでに ${timing.refreshes} 回解放）',
           ].join(),
           'Java 側のメモリ ${timing.javaMb} MB',
+          // 声づくりに使うコアの数（遅い省電力コアは使わない）
+          if (timing.threads > 0)
+            [
+              '声づくりのスレッド ${timing.threads}',
+              '（速いコア ${timing.fastCores}・全 ${timing.cores} コア）',
+            ].join(),
         ].join('\n'),
       );
     } on Object catch (e) {

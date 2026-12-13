@@ -171,7 +171,8 @@ jobs:
           ls -la ../../android/app/src/main/jniLibs/arm64-v8a
 
       - name: Build Android APK (release)
-        run: flutter build apk --release
+        # arm64 のスマホ専用に作る（Dart の部分も arm64 向けだけを機械語にする）
+        run: flutter build apk --release --target-platform android-arm64
 
       # ビルドしたAPKをダウンロードできるよう保存する
       - name: Upload APK
