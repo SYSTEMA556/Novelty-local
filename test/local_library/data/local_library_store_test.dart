@@ -112,7 +112,12 @@ void main() {
       );
 
       expect(result.added, 25);
-      expect(progress, [10, 20, 25]);
+      // 何組かを同時に読むので、知らせる間隔はコアの数で変わる。
+      // 増えていくことと、最後に全件になることだけを確かめる
+      expect(progress.last, 25);
+      for (var i = 1; i < progress.length; i++) {
+        expect(progress[i], greaterThan(progress[i - 1]));
+      }
       expect(await store.loadWorks(), hasLength(25));
     });
   });
