@@ -68,6 +68,30 @@ void main() {
       expect(result.encoding, 'EUC-JP');
     });
 
+    test('大きなファイルは冒頭で見分け、全体を1回で読む', () {
+      // 64KB を超える Shift_JIS・EUC-JP（「車で物語を聴く。」のくり返し）
+      final sjis = [
+        142, 212, 130, 197, 149, 168, 140, 234, 130, 240, 146, 174, 130,
+        173, 129, 66, 10,
+      ];
+      final euc = [
+        188, 214, 164, 199, 202, 170, 184, 236, 164, 242, 196, 176, 164,
+        175, 161, 163, 10,
+      ];
+      const repeat = 5000;
+      final line = '車で物語を聴く。\n';
+      final sjisResult = PlainTextNovelParser.decodeDetailed(
+        Uint8List.fromList([for (var i = 0; i < repeat; i++) ...sjis]),
+      );
+      expect(sjisResult.encoding, 'Shift_JIS');
+      expect(sjisResult.text, line * repeat);
+      final eucResult = PlainTextNovelParser.decodeDetailed(
+        Uint8List.fromList([for (var i = 0; i < repeat; i++) ...euc]),
+      );
+      expect(eucResult.encoding, 'EUC-JP');
+      expect(eucResult.text, line * repeat);
+    });
+
     test('BOM の無い UTF-16 も読む', () {
       final bytes = Uint8List.fromList([
         for (final unit in 'Hello, world. 車'.codeUnits) ...[
