@@ -25,6 +25,7 @@ class AppSettings {
     this.ttsNarrationVoice = '',
     this.ttsDialogueVoice = '',
     this.ttsPerformance = 0,
+    this.ttsCacheMb = 300,
     this.colorTheme = ReaderColorTheme.system,
     this.tapZoneEnabled = false,
     this.tapZoneLayout = TapZoneLayout.sides,
@@ -93,6 +94,9 @@ class AppSettings {
 
   /// 読み上げのパフォーマンスモード（0: 標準、1: 全力、2: 充電中だけ全力）。
   final int ttsPerformance;
+
+  /// 作った声を端末に残しておく上限（MB）。
+  final int ttsCacheMb;
 
   /// 本文の色調。
   final ReaderColorTheme colorTheme;
@@ -164,6 +168,7 @@ class AppSettings {
     String? ttsNarrationVoice,
     String? ttsDialogueVoice,
     int? ttsPerformance,
+    int? ttsCacheMb,
     ReaderColorTheme? colorTheme,
     bool? tapZoneEnabled,
     TapZoneLayout? tapZoneLayout,
@@ -194,6 +199,7 @@ class AppSettings {
       ttsNarrationVoice: ttsNarrationVoice ?? this.ttsNarrationVoice,
       ttsDialogueVoice: ttsDialogueVoice ?? this.ttsDialogueVoice,
       ttsPerformance: ttsPerformance ?? this.ttsPerformance,
+      ttsCacheMb: ttsCacheMb ?? this.ttsCacheMb,
       colorTheme: colorTheme ?? this.colorTheme,
       tapZoneEnabled: tapZoneEnabled ?? this.tapZoneEnabled,
       tapZoneLayout: tapZoneLayout ?? this.tapZoneLayout,
@@ -230,6 +236,7 @@ class Settings extends _$Settings {
   static const _ttsNarrationVoiceKey = 'tts_narration_voice';
   static const _ttsDialogueVoiceKey = 'tts_dialogue_voice';
   static const _ttsPerformanceKey = 'tts_performance';
+  static const _ttsCacheMbKey = 'tts_cache_mb';
   static const _colorThemeKey = 'reader_color_theme';
   static const _tapZoneEnabledKey = 'tap_zone_enabled';
   static const _tapZoneLayoutKey = 'tap_zone_layout';
@@ -288,6 +295,7 @@ class Settings extends _$Settings {
         await repo.getString(_ttsNarrationVoiceKey) ?? '';
     final ttsDialogueVoice = await repo.getString(_ttsDialogueVoiceKey) ?? '';
     final ttsPerformance = await repo.getInt(_ttsPerformanceKey) ?? 0;
+    final ttsCacheMb = await repo.getInt(_ttsCacheMbKey) ?? 300;
     final colorTheme = ReaderColorTheme.fromName(
       await repo.getString(_colorThemeKey),
     );
@@ -325,6 +333,7 @@ class Settings extends _$Settings {
       ttsNarrationVoice: ttsNarrationVoice,
       ttsDialogueVoice: ttsDialogueVoice,
       ttsPerformance: ttsPerformance,
+      ttsCacheMb: ttsCacheMb,
       colorTheme: colorTheme,
       tapZoneEnabled: tapZoneEnabled,
       tapZoneLayout: tapZoneLayout,
@@ -388,6 +397,13 @@ class Settings extends _$Settings {
     'tts performance',
     (repo) => repo.setInt(_ttsPerformanceKey, mode),
     (s) => s.copyWith(ttsPerformance: mode),
+  );
+
+  /// 作った声を端末に残しておく上限（MB）を保存する。
+  Future<void> setTtsCacheMb(int mb) => _save(
+    'tts cache',
+    (repo) => repo.setInt(_ttsCacheMbKey, mb),
+    (s) => s.copyWith(ttsCacheMb: mb),
   );
 
   /// 本文の色調を設定する。

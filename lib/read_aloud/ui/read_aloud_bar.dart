@@ -35,7 +35,10 @@ void applyReadAloudSettings(
     prefetchAhead: (settings?.ttsPerformance ?? 0) == 0 ? 2 : 5,
   );
   unawaited(
-    VoicevoxBridge.configure(performance: settings?.ttsPerformance ?? 0),
+    VoicevoxBridge.configure(
+      performance: settings?.ttsPerformance ?? 0,
+      cacheMb: settings?.ttsCacheMb ?? 300,
+    ),
   );
 }
 

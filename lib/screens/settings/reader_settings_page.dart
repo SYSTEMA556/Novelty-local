@@ -428,7 +428,8 @@ class ReaderSettingsPage extends ConsumerWidget {
                 [
                   '標準：4コアまで使い、2文先まで声を作っておきます。',
                   '声のモデルは同時に2つまでにして、メモリを抑えます。',
-                  '全力：全コアを優先度高めで使い、5文先まで作り溜めます。',
+                  '全力：速いコアを全部（省電力の遅いコアは除く）、',
+                  '優先度高めで使い、5文先まで作り溜めます。',
                   '声のモデルを多めに残すため、メモリを多く使い、',
                   '熱と電池の減りが増えます。',
                 ].join(),
@@ -437,6 +438,7 @@ class ReaderSettingsPage extends ConsumerWidget {
           ),
         ),
         const _VoicevoxDiagnosis(),
+        _VoicevoxDiskCache(settings: settings),
         const _VoicevoxModelList(),
         // 読み方の辞書（以前はローカル本棚のメニューにあった）
         ListTile(
@@ -978,6 +980,118 @@ class _VoicevoxDiagnosisState extends State<_VoicevoxDiagnosis> {
               ? const Text('声の部品を準備して、声を作る速さを測ります')
               : SelectableText(result),
           onTap: _running ? null : () => unawaited(_run()),
+        );
+      },
+    );
+  }
+}
+
+/// 作った声の保存（アプリを閉じても残し、同じ文はすぐ流す）。
+class _VoicevoxDiskCache extends ConsumerStatefulWidget {
+  const _VoicevoxDiskCache({required this.settings});
+
+  final AppSettings settings;
+
+  @override
+  ConsumerState<_VoicevoxDiskCache> createState() => _VoicevoxDiskCacheState();
+}
+
+class _VoicevoxDiskCacheState extends ConsumerState<_VoicevoxDiskCache> {
+  late Future<({int bytes, int files, int limitBytes})?> _usage =
+      _load();
+
+  Future<({int bytes, int files, int limitBytes})?> _load() async {
+    if (!await VoicevoxBridge.isAvailable()) return null;
+    try {
+      return await VoicevoxBridge.diskCache();
+    } on Object {
+      return null;
+    }
+  }
+
+  Future<void> _setLimit(int mb) async {
+    await ref.read(settingsProvider.notifier).setTtsCacheMb(mb);
+    await VoicevoxBridge.configure(
+      performance: widget.settings.ttsPerformance,
+      cacheMb: mb,
+    );
+    if (mounted) setState(() => _usage = _load());
+  }
+
+  Future<void> _clear() async {
+    await VoicevoxBridge.clearDiskCache();
+    if (mounted) setState(() => _usage = _load());
+  }
+
+  static String _mb(int bytes) => (bytes / (1 << 20)).toStringAsFixed(0);
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder(
+      future: _usage,
+      builder: (context, snapshot) {
+        final usage = snapshot.data;
+        if (usage == null) return const SizedBox.shrink();
+        final limit = widget.settings.ttsCacheMb;
+        return ListTile(
+          title: const Text('作った声の保存'),
+          subtitle: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SizedBox(height: 4),
+              Text(
+                [
+                  '同じ文・同じ声・同じ速さなら作り直さず、すぐに流します。',
+                  'アプリを閉じても残り、上限を超えると古いものから消します。',
+                ].join(),
+              ),
+              const SizedBox(height: 8),
+              // 使っている量（バー）
+              ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(
+                  minHeight: 6,
+                  value: (usage.bytes / (limit << 20)).clamp(0, 1).toDouble(),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '${_mb(usage.bytes)} MB / $limit MB（${usage.files} 文）',
+                style: const TextStyle(
+                  fontFeatures: [FontFeature.tabularFigures()],
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: SegmentedButton<int>(
+                      segments: const [
+                        ButtonSegment(value: 100, label: Text('100MB')),
+                        ButtonSegment(value: 300, label: Text('300MB')),
+                        ButtonSegment(value: 1000, label: Text('1GB')),
+                      ],
+                      selected: {limit},
+                      emptySelectionAllowed: true,
+                      showSelectedIcon: false,
+                      onSelectionChanged: (value) {
+                        if (value.isEmpty) return;
+                        unawaited(_setLimit(value.first));
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton(
+                    icon: const Icon(Icons.delete_sweep_outlined),
+                    tooltip: '保存した声を消す',
+                    onPressed: usage.files == 0
+                        ? null
+                        : () => unawaited(_clear()),
+                  ),
+                ],
+              ),
+            ],
+          ),
         );
       },
     );

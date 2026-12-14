@@ -76,6 +76,8 @@ class VoicevoxDesktop implements VoicevoxNative {
       'stop' => _stop(),
       'cancelPending' => _cancelPending(),
       'lastTiming' => _lastTiming(),
+      // Windows では声を一時フォルダに置くだけで、端末に残す仕組みは無い
+      'diskCache' || 'clearDiskCache' => Future.value(),
       _ => Future.error(
         MissingPluginException('VOICEVOX（Windows）に $method はありません'),
       ),

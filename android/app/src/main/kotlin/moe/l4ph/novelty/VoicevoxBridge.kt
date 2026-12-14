@@ -122,21 +122,71 @@ class VoicevoxBridge(private val context: Context, messenger: BinaryMessenger) :
      */
     @Volatile private var performanceMode = 0
 
-    // 作った声（または作っている途中）を、文と声の設定ごとに少しだけ残す
+    // 作った声（または作っている途中）を、文と声の設定ごとに少しだけ覚えておく。
+    // ファイルそのものは下の「声の保存場所」が持つので、ここから外しても消さない
     private val cache = object : LinkedHashMap<String, Future<File>>(8, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Future<File>>): Boolean {
-            val remove = size > CACHE_SIZE
-            if (remove) {
-                val future = eldest.value
-                if (future.isDone) {
-                    runCatching { future.get().delete() }
-                } else {
-                    // 作っている途中なら、出来上がったあとで消す
-                    waiters.execute { runCatching { future.get().delete() } }
-                }
-            }
-            return remove
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Future<File>>): Boolean =
+            size > CACHE_SIZE
+    }
+
+    // ---- 声の保存場所（アプリを閉じても残る） ----
+    //
+    // 同じ文・同じ声・同じ速さなら、作り直さずにすぐ流す（少し戻って聴き直すとき、
+    // 続きから再開したときに待たない）。上限を超えたら、長く使っていないものから消す。
+
+    private val diskDir: File by lazy { File(context.cacheDir, DISK_DIR).apply { mkdirs() } }
+
+    // 保存している声の合計（バイト）。-1 はまだ数えていない
+    private val diskBytes = AtomicLong(-1)
+
+    @Volatile private var diskLimitBytes = DISK_LIMIT_MB.toLong() shl 20
+
+    private fun diskFileOf(request: SynthesisRequest): File {
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+            .digest("$DISK_VERSION|${request.key}".toByteArray())
+        val name = digest.joinToString("") { "%02x".format(it) }
+        return File(diskDir, "$name.wav")
+    }
+
+    private fun countDisk(): Long {
+        val files = diskDir.listFiles { f -> f.name.endsWith(".wav") } ?: emptyArray()
+        return files.sumOf { it.length() }.also { diskBytes.set(it) }
+    }
+
+    // 上限を超えていたら、長く使っていないもの（更新日時の古い順）から 9 割まで減らす
+    private fun trimDisk() {
+        val total = diskBytes.get().takeIf { it >= 0 } ?: countDisk()
+        if (total <= diskLimitBytes) return
+        val files = (diskDir.listFiles { f -> f.name.endsWith(".wav") } ?: return)
+            .sortedBy { it.lastModified() }
+        var size = files.sumOf { it.length() }
+        val target = diskLimitBytes * 9 / 10
+        for (file in files) {
+            if (size <= target) break
+            val length = file.length()
+            if (file.delete()) size -= length
         }
+        diskBytes.set(size)
+    }
+
+    private fun diskInfo(): Map<String, Any> {
+        val files = diskDir.listFiles { f -> f.name.endsWith(".wav") } ?: emptyArray()
+        val bytes = files.sumOf { it.length() }
+        diskBytes.set(bytes)
+        return mapOf(
+            "bytes" to bytes,
+            "files" to files.size,
+            "limitBytes" to diskLimitBytes,
+        )
+    }
+
+    private fun clearDisk() {
+        synchronized(cache) {
+            // 作っている途中のものは残す（出来上がったら、また保存される）
+            cache.entries.removeAll { it.value.isDone }
+        }
+        diskDir.listFiles()?.forEach { it.delete() }
+        diskBytes.set(0)
     }
 
     private var player: MediaPlayer? = null
@@ -174,12 +224,13 @@ class VoicevoxBridge(private val context: Context, messenger: BinaryMessenger) :
             "synthesize" -> {
                 val request = SynthesisRequest.from(call)
                 // 診断では、取っておいた声を使わず必ず作り直して速さを測る
-                if (call.argument<Boolean>("fresh") == true) {
+                val fresh = call.argument<Boolean>("fresh") == true
+                if (fresh) {
                     synchronized(cache) { cache.remove(request.key) }
                 }
                 waitInBackground(result) {
                     val watch = System.nanoTime()
-                    val file = synthesize(request, PRIORITY_NOW).get()
+                    val file = synthesize(request, PRIORITY_NOW, fresh = fresh).get()
                     lastWaitMs = (System.nanoTime() - watch) / 1_000_000
                     file.absolutePath
                 }
@@ -193,8 +244,14 @@ class VoicevoxBridge(private val context: Context, messenger: BinaryMessenger) :
                 }
                 result.success(null)
             }
+            "diskCache" -> waitInBackground(result) { diskInfo() }
+            "clearDiskCache" -> waitInBackground(result) { clearDisk(); diskInfo() }
             "configure" -> {
                 performanceMode = call.argument<Int>("performance") ?: 0
+                call.argument<Int>("cacheMb")?.let { mb ->
+                    diskLimitBytes = mb.coerceIn(50, 4096).toLong() shl 20
+                    waiters.execute { runCatching { trimDisk() } }
+                }
                 // 準備済みなら、スレッド数の変更や全モデルの読み込みを裏で行う
                 if (synthesizer != null) runOnSynthesis(PRIORITY_SETUP) { applyPerformance() }
                 result.success(mapOf("fullPower" to isFullPower()))
@@ -639,8 +696,20 @@ class VoicevoxBridge(private val context: Context, messenger: BinaryMessenger) :
      * n 文先の先読みは PRIORITY_NOW + n。作っている途中の仕事は取り消さない
      * （途中で捨てると、その分の計算が丸ごと無駄になるため）。
      */
-    private fun synthesize(request: SynthesisRequest, priority: Int): Future<File> = synchronized(cache) {
+    private fun synthesize(
+        request: SynthesisRequest,
+        priority: Int,
+        fresh: Boolean = false,
+    ): Future<File> = synchronized(cache) {
         cache[request.key]?.let { return it }
+        // 前に作って保存してある声なら、そのまま使う（作り直さない）
+        val saved = diskFileOf(request)
+        if (!fresh && saved.length() > WAV_HEADER_BYTES) {
+            saved.setLastModified(System.currentTimeMillis())
+            val done = FutureTask(Callable { saved }).apply { run() }
+            cache[request.key] = done
+            return done
+        }
         val future = runOnSynthesis(priority) {
             ensurePreparedOnSynthesisThread()
             applyThreadPriority()
@@ -662,7 +731,14 @@ class VoicevoxBridge(private val context: Context, messenger: BinaryMessenger) :
             watchMemory()
             // 24kHz・16bit・モノラルの WAV（先頭 44 バイトはヘッダー）
             lastAudioMs = ((wav.size - 44).coerceAtLeast(0) / 48).toLong()
-            File.createTempFile("voicevox_", ".wav", context.cacheDir).apply { writeBytes(wav) }
+            // 書きかけのファイルを読まないよう、別名で書いてから名前を変える
+            val target = diskFileOf(request)
+            val partial = File(diskDir, "${target.name}.part")
+            partial.writeBytes(wav)
+            val saved = if (partial.renameTo(target)) target else partial
+            if (diskBytes.get() >= 0) diskBytes.addAndGet(wav.size.toLong())
+            waiters.execute { runCatching { trimDisk() } }
+            saved
         }
         cache[request.key] = future
         future
@@ -761,6 +837,11 @@ class VoicevoxBridge(private val context: Context, messenger: BinaryMessenger) :
         private const val ASSET_DIR = "voicevox"
         private const val DICT_ZIP = "open_jtalk_dic.zip"
         private const val CACHE_SIZE = 10
+        private const val DISK_DIR = "tts_cache"
+        // 声の作り方が変わったら上げる（前の版で作った声を使わないように）
+        private const val DISK_VERSION = 1
+        private const val DISK_LIMIT_MB = 300
+        private const val WAV_HEADER_BYTES = 44L
         private const val PREFETCH_FULL = 5
         private const val PREFETCH_STANDARD = 2
 

@@ -160,16 +160,35 @@ class VoicevoxBridge {
       });
 
   /// パフォーマンスモードを伝える（0: 標準、1: 全力、2: 充電中だけ全力）。
-  static Future<void> configure({required int performance}) async {
+  static Future<void> configure({
+    required int performance,
+    int cacheMb = 300,
+  }) async {
     if (!await isAvailable()) return;
     try {
       await voicevoxNative.call('configure', {
         'performance': performance,
+        'cacheMb': cacheMb,
       });
     } on Object catch (e) {
       debugPrint('VOICEVOX の設定を変えられませんでした: $e');
     }
   }
+
+  /// 端末に残している声の量（バイト数・個数・上限）。Windows では null。
+  static Future<({int bytes, int files, int limitBytes})?> diskCache() async {
+    final m = await voicevoxCallMap('diskCache');
+    if (m == null) return null;
+    int read(String key) => (m[key] as num?)?.toInt() ?? 0;
+    return (
+      bytes: read('bytes'),
+      files: read('files'),
+      limitBytes: read('limitBytes'),
+    );
+  }
+
+  /// 端末に残している声をすべて消す。
+  static Future<void> clearDiskCache() => voicevoxNative.call('clearDiskCache');
 
   /// WAV を鳴らし、鳴り終わる（または止められる）まで待つ。
   static Future<void> play(String path) =>
