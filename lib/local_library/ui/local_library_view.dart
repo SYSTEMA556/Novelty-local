@@ -22,6 +22,8 @@ import 'package:novelty/local_library/ui/local_import.dart';
 import 'package:novelty/local_library/ui/local_maintenance_page.dart';
 import 'package:novelty/local_library/ui/local_work_reader_page.dart';
 import 'package:novelty/read_aloud/playlist/read_aloud_playlist.dart';
+import 'package:novelty/read_aloud/read_aloud_controller.dart'
+    show charsPerSecondAt;
 import 'package:novelty/read_aloud/ui/read_aloud_playlist_sheet.dart';
 import 'package:novelty/reading_records/book_tags.dart';
 import 'package:novelty/reading_records/reading_journal.dart';
@@ -433,6 +435,9 @@ class LocalLibraryView extends HookConsumerWidget {
       [allWorks, debouncedQuery, profiles, reader, viewMode.value],
     );
     final isAuthorMode = viewMode.value == LocalViewMode.authors;
+    // 本棚のトップ（続きを聴く・最近追加した作品）は、探していないときだけ出す
+    final showHome =
+        !isAuthorMode && query.value.isEmpty && (allWorks?.isNotEmpty ?? false);
     final appSettings = ref.watch(settingsProvider).value;
     final grid = appSettings != null && appSettings.localGridEnabled
         ? GridOptions(
@@ -556,8 +561,21 @@ class LocalLibraryView extends HookConsumerWidget {
               final countText = isAuthorMode
                   ? '${groups.length} 人'
                   : '${shown.length} / ${all.length} 件';
-              return Column(
+              // 一覧の上に置き、一緒に流れるもの（本棚のトップと、並びの切り替え）
+              final listHeader = Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  if (showHome)
+                    _ShelfHome(
+                      works: all,
+                      positions: positions,
+                      journal: journal,
+                      authorOf: (work) => profiles.effectiveName(work.author),
+                      onOpen: (work) => unawaited(openLocalWork(context, work)),
+                      onPlay: (work) => unawaited(
+                        openLocalWork(context, work, autoPlay: true),
+                      ),
+                    ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(12, 8, 16, 4),
                     child: Row(
@@ -608,15 +626,21 @@ class LocalLibraryView extends HookConsumerWidget {
                       ],
                     ),
                   ),
+                ],
+              );
+              return Column(
+                children: [
                   Expanded(
                     child: isAuthorMode
                         ? _AuthorList(
+                            header: listHeader,
                             groups: groups,
                             positions: positions,
                             grid: grid,
                           )
                         : grid != null
                         ? GridIndexedList<LocalWork>(
+                            header: listHeader,
                             items: shown,
                             options: grid,
                             showIndex: sort.value == LocalSort.title,
@@ -639,6 +663,7 @@ class LocalLibraryView extends HookConsumerWidget {
                             ),
                           )
                         : IndexedList(
+                            header: listHeader,
                             itemCount: shown.length,
                             // 見出しが意味を持つのはタイトル順のときだけ
                             showIndex: sort.value == LocalSort.title,
@@ -731,11 +756,13 @@ class _AuthorList extends ConsumerWidget {
     required this.groups,
     required this.positions,
     this.grid,
+    this.header,
   });
 
   final List<AuthorGroup> groups;
   final Map<String, ReadingPosition> positions;
   final GridOptions? grid;
+  final Widget? header;
 
   void _open(BuildContext context, AuthorGroup group) {
     unawaited(
@@ -755,6 +782,7 @@ class _AuthorList extends ConsumerWidget {
     final gridOptions = grid;
     if (gridOptions != null) {
       return GridIndexedList<AuthorGroup>(
+        header: header,
         items: groups,
         options: gridOptions,
         labelOf: (group) => group.indexLabel,
@@ -772,6 +800,7 @@ class _AuthorList extends ConsumerWidget {
       );
     }
     return IndexedList(
+      header: header,
       itemCount: groups.length,
       labelOf: (index) => groups[index].indexLabel,
       itemBuilder: (context, index) {
@@ -840,8 +869,12 @@ class GridIndexedList<T> extends StatelessWidget {
     required this.labelOf,
     required this.tileBuilder,
     this.showIndex = true,
+    this.header,
     super.key,
   });
+
+  /// 一覧の上に置き、一緒に流れるもの。
+  final Widget? header;
 
   /// 並べる項目。
   final List<T> items;
@@ -865,6 +898,7 @@ class GridIndexedList<T> extends StatelessWidget {
     return IndexedList(
       itemCount: rowCount,
       showIndex: showIndex,
+      header: header,
       labelOf: (row) => labelOf(items[row * columns]),
       itemBuilder: (context, row) {
         final start = row * columns;
@@ -1612,4 +1646,215 @@ Future<LocalWork?> showWorkVersionsSheet(
       );
     },
   );
+}
+
+/// 本棚のトップ（Audible のホームのように「続きを聴く」と「最近追加した作品」）。
+class _ShelfHome extends StatelessWidget {
+  const _ShelfHome({
+    required this.works,
+    required this.positions,
+    required this.journal,
+    required this.authorOf,
+    required this.onOpen,
+    required this.onPlay,
+  });
+
+  final List<LocalWork> works;
+  final Map<String, ReadingPosition> positions;
+  final Map<String, JournalEntry> journal;
+  final String? Function(LocalWork work) authorOf;
+  final ValueChanged<LocalWork> onOpen;
+  final ValueChanged<LocalWork> onPlay;
+
+  @override
+  Widget build(BuildContext context) {
+    // 続き：最後に読んだ・聴いた本（読み終えた印のもの・最後まで行ったものは除く）
+    final reading = [
+      for (final w in works)
+        if (positions[w.id] case final pos?
+            when pos.progress < 0.97 && !(journal[w.id]?.finished ?? false))
+          (work: w, pos: pos),
+    ]..sort((a, b) => b.pos.updatedAt.compareTo(a.pos.updatedAt));
+    final recent = [...works]
+      ..sort((a, b) => b.addedAt.compareTo(a.addedAt));
+    final current = reading.firstOrNull;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        NoveltySpace.l,
+        NoveltySpace.m,
+        NoveltySpace.l,
+        0,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (current != null) ...[
+            _ContinueCard(
+              work: current.work,
+              position: current.pos,
+              author: authorOf(current.work),
+              onOpen: () => onOpen(current.work),
+              onPlay: () => onPlay(current.work),
+            ),
+            const SizedBox(height: NoveltySpace.xl),
+          ],
+          const NoveltySectionTitle('最近追加した作品'),
+          SizedBox(
+            height: 168,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: recent.length.clamp(0, 12),
+              separatorBuilder: (_, _) => const SizedBox(width: NoveltySpace.m),
+              itemBuilder: (context, i) {
+                final work = recent[i];
+                final author = authorOf(work);
+                return BookCover(
+                  dense: true,
+                  title: displayTitleOf(work.title),
+                  author: author,
+                  colorSeed: 'local:${author ?? ''}',
+                  progress: positions[work.id]?.progress,
+                  onTap: () => onOpen(work),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: NoveltySpace.l),
+          const NoveltySectionTitle('すべての本'),
+        ],
+      ),
+    );
+  }
+}
+
+/// 「続きを聴く」の大きな札（暗い舞台の上に、表紙・題名・進み具合・再生）。
+class _ContinueCard extends StatelessWidget {
+  const _ContinueCard({
+    required this.work,
+    required this.position,
+    required this.author,
+    required this.onOpen,
+    required this.onPlay,
+  });
+
+  final LocalWork work;
+  final ReadingPosition position;
+  final String? author;
+  final VoidCallback onOpen;
+  final VoidCallback onPlay;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final seed = 'local:${author ?? ''}';
+    final progress = position.progress.clamp(0.0, 1.0);
+    // 残り時間は、ふつうの速さで聴いたときの目安
+    final remainingChars = (work.charCount * (1 - progress)).round();
+    final minutes = (remainingChars / charsPerSecondAt(0.5) / 60).ceil();
+    final remaining = minutes < 60
+        ? '$minutes分'
+        : '${minutes ~/ 60}時間${minutes % 60 == 0 ? '' : '${minutes % 60}分'}';
+    final authorText = author;
+    return Material(
+      color: NoveltyStage.surface,
+      borderRadius: BorderRadius.circular(NoveltyRadius.l),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onOpen,
+        child: Ink(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [NoveltyStage.glow(seed), NoveltyStage.surface],
+            ),
+          ),
+          padding: const EdgeInsets.all(NoveltySpace.l),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 84,
+                child: BookCover(
+                  dense: true,
+                  title: displayTitleOf(work.title),
+                  author: authorText,
+                  colorSeed: seed,
+                  progress: progress,
+                  onTap: onOpen,
+                ),
+              ),
+              const SizedBox(width: NoveltySpace.l),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '続きを聴く',
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: NoveltyStage.accent,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1,
+                      ),
+                    ),
+                    const SizedBox(height: NoveltySpace.xs),
+                    Text(
+                      displayTitleOf(work.title),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        color: NoveltyStage.text,
+                        fontWeight: FontWeight.w800,
+                        height: 1.25,
+                      ),
+                    ),
+                    if (authorText != null)
+                      Text(
+                        authorText,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: NoveltyStage.textDim,
+                        ),
+                      ),
+                    const SizedBox(height: NoveltySpace.m),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: LinearProgressIndicator(
+                        value: progress,
+                        minHeight: 5,
+                        color: NoveltyStage.accent,
+                        backgroundColor: NoveltyStage.surfaceHigh,
+                      ),
+                    ),
+                    const SizedBox(height: NoveltySpace.xs),
+                    Text(
+                      '${(progress * 100).round()}%・残り $remaining',
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: NoveltyStage.textDim,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: NoveltySpace.s),
+              SizedBox.square(
+                dimension: 56,
+                child: IconButton.filled(
+                  iconSize: 32,
+                  style: IconButton.styleFrom(
+                    backgroundColor: NoveltyStage.accent,
+                    foregroundColor: NoveltyStage.onAccent,
+                  ),
+                  tooltip: '続きから聴く',
+                  icon: const Icon(Icons.play_arrow_rounded),
+                  onPressed: onPlay,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

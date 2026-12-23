@@ -140,8 +140,13 @@ class BookCover extends StatelessWidget {
     this.progress,
     this.rank,
     this.onLongPress,
+    this.dense = false,
     super.key,
   });
+
+  /// 小さく並べるとき（横に流れる列・続きを聴くの札）。
+  /// 文字を小さくし、帯は色と進み具合だけにする。
+  final bool dense;
 
   /// 題名。
   final String title;
@@ -234,7 +239,9 @@ class BookCover extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Padding(
-                        padding: const EdgeInsets.fromLTRB(10, 12, 10, 8),
+                        padding: dense
+                            ? const EdgeInsets.fromLTRB(6, 8, 6, 6)
+                            : const EdgeInsets.fromLTRB(10, 12, 10, 8),
                         child: Stack(
                           children: [
                             // 題名（右上から縦書き）
@@ -246,7 +253,7 @@ class BookCover extends StatelessWidget {
                                 columnGap: 2,
                                 style: TextStyle(
                                   fontFamily: novelBodyFontFamily,
-                                  fontSize: 17,
+                                  fontSize: dense ? 13 : 17,
                                   color: ink,
                                 ),
                               ),
@@ -264,7 +271,7 @@ class BookCover extends StatelessWidget {
                                       authorText,
                                       style: TextStyle(
                                         fontFamily: novelBodyFontFamily,
-                                        fontSize: 11,
+                                        fontSize: dense ? 9 : 11,
                                         color: ink.withValues(alpha: 0.72),
                                       ),
                                     ),
@@ -298,14 +305,17 @@ class BookCover extends StatelessWidget {
                                     ),
                                   ),
                           ),
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(8, 5, 8, 7),
-                            child: _BandText(
-                              status: statusText,
-                              rating: ratingValue,
-                              details: detailsText,
+                          if (dense)
+                            const SizedBox(height: 9)
+                          else
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(8, 5, 8, 7),
+                              child: _BandText(
+                                status: statusText,
+                                rating: ratingValue,
+                                details: detailsText,
+                              ),
                             ),
-                          ),
                         ],
                       ),
                     ),

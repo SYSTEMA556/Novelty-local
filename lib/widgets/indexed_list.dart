@@ -16,11 +16,15 @@ class IndexedList extends HookWidget {
     required this.itemBuilder,
     required this.labelOf,
     this.showIndex = true,
+    this.header,
     super.key,
   });
 
   /// 項目数。
   final int itemCount;
+
+  /// 一覧の上に置き、一緒に流れるもの（本棚のトップの「続きを聴く」など）。
+  final Widget? header;
 
   /// 項目を作る。
   final IndexedWidgetBuilder itemBuilder;
@@ -50,12 +54,15 @@ class IndexedList extends HookWidget {
     final hasIndex = showIndex && labels.length > 1;
     final active = useState<String?>(null);
 
+    final headerWidget = header;
+    final offset = headerWidget == null ? 0 : 1;
+
     void jumpTo(String label) {
       if (active.value == label) return;
       active.value = label;
       final index = firstIndex[label];
       if (index != null && controller.isAttached) {
-        controller.jumpTo(index: index);
+        controller.jumpTo(index: index + offset);
         _selectionHaptic();
       }
     }
@@ -63,8 +70,10 @@ class IndexedList extends HookWidget {
     return Stack(
       children: [
         ScrollablePositionedList.builder(
-          itemCount: itemCount,
-          itemBuilder: itemBuilder,
+          itemCount: itemCount + offset,
+          itemBuilder: (context, index) => headerWidget != null && index == 0
+              ? headerWidget
+              : itemBuilder(context, index - offset),
           itemScrollController: controller,
           // インデックスと項目が重ならないよう右側を空ける
           padding: EdgeInsets.only(right: hasIndex ? barWidth : 0),
