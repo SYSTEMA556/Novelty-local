@@ -23,6 +23,7 @@ import 'dart:io';
 
 import 'package:archive/archive.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:novelty/read_aloud/voice_cast.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
@@ -36,10 +37,14 @@ const backupFormatVersion = 1;
 class LocalBackupSummary {
   /// コンストラクタ。
   const LocalBackupSummary({
+    this.cast,
     required this.files,
     required this.mergedWorks,
     required this.createdAt,
   });
+
+  /// 配役のJSON。旧形式では null。
+  final String? cast;
 
   /// 戻したファイルの数。
   final int files;
@@ -55,7 +60,7 @@ class LocalBackupSummary {
 const _skipped = {'local_library/sources.json'};
 
 /// [documents]（アプリの書類フォルダ）から、バックアップの zip の中身を作る。
-List<int> buildLocalBackup(Directory documents, {DateTime? now}) {
+List<int> buildLocalBackup(Directory documents, {DateTime? now, String? cast}) {
   final archive = Archive();
   void add(String name, List<int> bytes) =>
       archive.addFile(ArchiveFile(name, bytes.length, bytes));
@@ -79,6 +84,7 @@ List<int> buildLocalBackup(Directory documents, {DateTime? now}) {
         'format': backupFormatVersion,
         'createdAt': (now ?? DateTime.now()).toIso8601String(),
         'files': count,
+        if (cast != null) 'voiceCast': jsonDecode(cast),
       }),
     ),
   );
@@ -134,6 +140,9 @@ LocalBackupSummary restoreLocalBackup(Directory documents, List<int> bytes) {
     files++;
   }
   return LocalBackupSummary(
+    cast: manifest['voiceCast'] == null
+        ? null
+        : jsonEncode(manifest['voiceCast']),
     files: files,
     mergedWorks: merged,
     createdAt: DateTime.tryParse(manifest['createdAt'] as String? ?? ''),
@@ -191,7 +200,7 @@ Future<String?> exportLocalBackup() async {
   );
   if (dir == null) return null;
   final documents = await getApplicationDocumentsDirectory();
-  final bytes = buildLocalBackup(documents);
+  final bytes = buildLocalBackup(documents, cast: VoiceCast.snapshot());
   final path = p.join(dir, 'novelty-local_${_stamp(DateTime.now())}.zip');
   await File(path).writeAsBytes(bytes, flush: true);
   return path;
@@ -208,7 +217,9 @@ Future<LocalBackupSummary?> importLocalBackup() async {
   if (path == null) return null;
   final documents = await getApplicationDocumentsDirectory();
   try {
-    return restoreLocalBackup(documents, await File(path).readAsBytes());
+    final result = restoreLocalBackup(documents, await File(path).readAsBytes());
+    await VoiceCast.restore(result.cast);
+    return result;
   } finally {
     try {
       await FilePicker.platform.clearTemporaryFiles();

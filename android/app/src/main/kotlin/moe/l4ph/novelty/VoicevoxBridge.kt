@@ -116,8 +116,8 @@ class VoicevoxBridge(private val context: Context, messenger: BinaryMessenger) :
 
     /**
      * パフォーマンスモード。
-     * 0: 標準（4コアまで使い、先読みは1文、モデルは使うものだけ読み込む）
-     * 1: 全力（全コア・優先度高め・最大8文先まで作り溜め・全モデルを読み込んでおく）
+     * 0: 標準（4コアまで使い、先読みは2文、モデルは使うものだけ読み込む）
+     * 1: 全力（高速コア、判別できない場合は全コア・優先度高め・最大8文先まで作り溜め・全モデルを読み込んでおく）
      * 2: 充電中だけ全力
      */
     @Volatile private var performanceMode = 0

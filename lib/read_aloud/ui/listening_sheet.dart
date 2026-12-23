@@ -9,9 +9,10 @@ import 'package:novelty/read_aloud/voicevox/voicevox_models.dart';
 /// 本文から開く朗読プレイヤー。
 Future<void> showListeningSheet(
   BuildContext context,
-  ReadAloudController controller,
-) async {
-  await VoicevoxModels.refresh();
+  ReadAloudController controller, {
+  Future<void> Function() refresh = VoicevoxModels.refresh,
+}) async {
+  await refresh();
   if (!context.mounted || controller.isClosed) return;
   await showModalBottomSheet<void>(
     context: context,

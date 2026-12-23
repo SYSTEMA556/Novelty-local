@@ -275,6 +275,11 @@ void main() {
     expect(controller.sleepLabel, 'スリープタイマー');
   });
 
+  test('消した配役は台詞用の声、次に地の文へ戻す', () {
+    expect(VoiceCast.available('voicevox:missing', '端末', '地', {}), '端末');
+    expect(VoiceCast.available('voicevox:missing', null, '地', {}), '地');
+  });
+
   testWidgets('シークは指を離したときだけ確定する', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -282,7 +287,7 @@ void main() {
           body: Builder(
             builder: (context) => TextButton(
               onPressed: () => unawaited(
-                showListeningSheet(context, controller),
+                showListeningSheet(context, controller, refresh: () async {}),
               ),
               child: const Text('朗読'),
             ),

@@ -20,6 +20,7 @@ import 'package:novelty/read_aloud/speech_direction.dart';
 import 'package:novelty/read_aloud/speech_document.dart';
 import 'package:novelty/read_aloud/voice_cast.dart';
 import 'package:novelty/read_aloud/voicevox/voicevox_engine.dart';
+import 'package:novelty/read_aloud/voicevox/voicevox_models.dart';
 
 /// 読み上げエンジン（端末の音声合成）の抽象。
 ///
@@ -297,9 +298,12 @@ class ReadAloudController extends ChangeNotifier {
 
   String? _voiceOf(SpeechDirection direction, int index) {
     if (direction.role == SpeechRole.narration) return _narrationVoice;
-    return VoiceCast.lookup(dictionaryScope, document, index) ??
-        _dialogueVoice ??
-        _narrationVoice;
+    return VoiceCast.available(
+      VoiceCast.lookup(dictionaryScope, document, index),
+      _dialogueVoice,
+      _narrationVoice,
+      VoicevoxModels.installed.value,
+    );
   }
 
   static Timer? _sleep;
@@ -513,11 +517,12 @@ class ReadAloudController extends ChangeNotifier {
           final nextIndex = _index + ahead;
           if (nextIndex >= document.segments.length) break;
           if (ahead > 2 && buffered >= budget) break;
-          buffered += document.segments[nextIndex].text.length;
+          final spoken = _spoken(document.segments[nextIndex].text);
+          buffered += spoken.length;
           final next = directions[nextIndex];
           unawaited(
             _engine.prefetch(
-              _spoken(document.segments[nextIndex].text),
+              spoken,
               _prosodyOf(next),
               voice: _voiceOf(next, nextIndex),
               direction: _acting > 0 ? next : null,

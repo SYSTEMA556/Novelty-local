@@ -31,6 +31,13 @@ void main() {
     to.deleteSync(recursive: true);
   });
 
+  test('作品別の配役を復元し、旧形式では上書きしない', () {
+    const cast = '{"book":{"霊夢":"voicevox:test"}}';
+    final bytes = buildLocalBackup(from, cast: cast);
+    expect(restoreLocalBackup(to, bytes).cast, cast);
+    expect(restoreLocalBackup(to, buildLocalBackup(from)).cast, isNull);
+  });
+
   test('記録・しおり・設定を保存して戻せる。本文と端末の許可は入れない', () {
     write(from, 'reader/reading_journal.json', {
       'w1': {'rating': 5, 'updatedAt': 0},

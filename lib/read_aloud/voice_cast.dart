@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:novelty/read_aloud/speech_document.dart';
+import 'package:novelty/read_aloud/voicevox/voicevox_character.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// 作品別の配役。名前が明示されたときだけ声を切り替える。
@@ -18,11 +19,56 @@ class VoiceCast {
   static Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_key);
-    if (raw == null) return;
+    if (raw != null) _replace(raw);
+  }
+
+  /// 保存中の全作品の配役。
+  static String snapshot() => jsonEncode(_works);
+
+  static void _replace(String raw) {
     final data = jsonDecode(raw) as Map<String, dynamic>;
-    for (final entry in data.entries) {
-      _works[entry.key] = Map<String, String>.from(entry.value as Map);
+    final parsed = {
+      for (final entry in data.entries)
+        entry.key: Map<String, String>.from(entry.value as Map),
+    };
+    _works
+      ..clear()
+      ..addAll(parsed);
+  }
+
+  /// 旧形式のバックアップには配役がないので現状を維持する。
+  static Future<void> restore(String? raw) async {
+    if (raw == null) return;
+    final prefs = await SharedPreferences.getInstance();
+    final previous = snapshot();
+    _replace(raw);
+    try {
+      if (!await prefs.setString(_key, raw)) {
+        throw StateError('配役を保存できませんでした');
+      }
+    } on Object {
+      _replace(previous);
+      rethrow;
     }
+  }
+
+  /// 削除済みの声を飛ばし、台詞用、地の文の順に戻す。
+  static String? available(
+    String? cast,
+    String? dialogue,
+    String? narration,
+    Set<String>? installed,
+  ) {
+    for (final voice in [cast, dialogue]) {
+      if (voice == null) continue;
+      if (!voice.startsWith(voicevoxVoicePrefix)) return voice;
+      final character = voicevoxCharacterOf(voice);
+      if (character != null &&
+          (installed == null || installed.contains(character.model))) {
+        return voice;
+      }
+    }
+    return narration;
   }
 
   /// 声を登録する。null の場合は解除する。
