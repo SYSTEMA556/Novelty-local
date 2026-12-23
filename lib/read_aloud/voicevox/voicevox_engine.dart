@@ -191,8 +191,8 @@ class VoicevoxBridge {
   static Future<void> clearDiskCache() => voicevoxNative.call('clearDiskCache');
 
   /// WAV を鳴らし、鳴り終わる（または止められる）まで待つ。
-  static Future<void> play(String path) =>
-      voicevoxNative.call('play', {'path': path});
+  static Future<bool> play(String path) async =>
+      await voicevoxNative.call('play', {'path': path}) == true;
 
   /// 英単語（a〜z の小文字）の読みを kanalizer で推測する（推測できなければ空文字）。
   static Future<List<String>> kanalize(List<String> words) async {
@@ -265,7 +265,7 @@ String describeVoicevoxError(Object error) {
 /// VOICEVOX で声を作って読むエンジン。
 class VoicevoxEngine implements SpeechEngine {
   VoicevoxRequest? _next;
-  bool _stopped = false;
+  int _generation = 0;
 
   // 今読む文の「声を作って」を Android へ送ったら完了する。
   // 先読みはこれを待ってから送る（先読みが先に始まって今読む文を待たせないため）。
@@ -337,6 +337,7 @@ class VoicevoxEngine implements SpeechEngine {
             'メモリ ${timing.nativeMb} MB（最大 ${timing.peakNativeMb} MB',
             '・上限 ${timing.limitMb} MB・これまでに ${timing.refreshes} 回解放）',
           ].join(),
+          '合成要求から取得まで ${timing.waitMs} ms（待ち行列を含む）',
           'Java 側のメモリ ${timing.javaMb} MB',
           // 声づくりに使うコアの数（遅い省電力コアは使わない）
           if (timing.threads > 0)
@@ -370,10 +371,12 @@ class VoicevoxEngine implements SpeechEngine {
     String? voice,
     SpeechDirection? direction,
   }) async {
-    _stopped = false;
+    final generation = ++_generation;
+    _next = null;
     _dispatched = Completer<void>();
     // 文は speak で受け取るので、ここでは値だけ覚えておく
     await VoicevoxModels.refresh();
+    if (generation != _generation) return;
     _next = VoicevoxRequest.of(
       '',
       prosody,
@@ -392,6 +395,7 @@ class VoicevoxEngine implements SpeechEngine {
     int ahead = 1,
   }) async {
     try {
+      final generation = _generation;
       // 今読む文を先に送る。来なくても少し待ったら先読みを始める
       await _dispatched?.future.timeout(
         const Duration(seconds: 3),
@@ -400,6 +404,7 @@ class VoicevoxEngine implements SpeechEngine {
       // 長い文は分けて作るので、先読みも最初の一切れだけ作っておく
       // （英単語は読む時と同じくカタカナにしておかないと、先読みが無駄になる）
       final spoken = await VoicevoxBridge.readEnglish(text);
+      if (generation != _generation) return;
       await VoicevoxBridge.prefetch(
         VoicevoxRequest.of(
           splitForVoicevox(spoken).first,
@@ -417,6 +422,7 @@ class VoicevoxEngine implements SpeechEngine {
 
   @override
   Future<void> speak(String text) async {
+    final generation = _generation;
     final base = _next;
     if (base == null) return;
     await ensurePrepared();
@@ -430,11 +436,11 @@ class VoicevoxEngine implements SpeechEngine {
     );
     // VOICEVOX は英語を読めないので、英単語はカタカナにしてから渡す
     final spoken = await VoicevoxBridge.readEnglish(text);
-    if (_stopped) return;
+    if (generation != _generation) return;
     // 長い文は切れ目で分け、一切れずつ作って鳴らす（次の一切れは鳴らしている間に作る）
     final chunks = splitForVoicevox(spoken);
     for (var i = 0; i < chunks.length; i++) {
-      final String? path;
+      String? path;
       try {
         final pending = VoicevoxBridge.synthesize(requestOf(chunks[i]));
         final dispatched = _dispatched;
@@ -449,24 +455,33 @@ class VoicevoxEngine implements SpeechEngine {
           );
         }
         path = await pending;
+        if (generation != _generation) return;
+        path ??= await VoicevoxBridge.synthesize(requestOf(chunks[i]));
+        if (generation != _generation) return;
+        if (path == null) throw StateError('音声を取得できませんでした');
+        final completed = await VoicevoxBridge.play(path);
+        if (generation != _generation) return;
+        if (!completed) throw StateError('音声を最後まで再生できませんでした');
       } on Object catch (e) {
+        if (generation != _generation) return;
         lastError.value = describeVoicevoxError(e);
         rethrow;
       }
-      // 声を作っている間に止められた・取り消されたら鳴らさない
-      if (_stopped || path == null) return;
-      await VoicevoxBridge.play(path);
-      if (_stopped) return;
     }
+  }
+
+  /// 共有プレイヤーを止めず、このエンジンの未完了の処理を無効にする。
+  void invalidate() {
+    _generation++;
+    _next = null;
   }
 
   @override
   Future<void> stop() async {
-    _stopped = true;
+    invalidate();
     try {
       // 移動・停止したら、古い先読みはもう要らない
-      await VoicevoxBridge.cancelPending();
-      await VoicevoxBridge.stop();
+      await Future.wait([VoicevoxBridge.stop(), VoicevoxBridge.cancelPending()]);
     } on Object catch (e) {
       debugPrint('VOICEVOX を止められませんでした: $e');
     }
@@ -493,6 +508,7 @@ class CompositeSpeechEngine implements SpeechEngine {
   // 一度失敗したら、この読み上げの間は VOICEVOX を使わない
   // （毎文やり直して一瞬で読み飛ばすのを防ぐ）
   bool _voicevoxBroken = false;
+  int _session = 0;
 
   // 端末の声へ切り替えるときに設定し直すため、最後の値を覚えておく
   SpeechProsody? _lastProsody;
@@ -509,10 +525,13 @@ class CompositeSpeechEngine implements SpeechEngine {
     String? voice,
     SpeechDirection? direction,
   }) async {
+    final session = _session;
     _lastProsody = prosody;
     _lastDirection = direction;
     final next = await _useVoicevox(voice) ? _voicevox : _system;
+    if (session != _session) return;
     if (!identical(next, _current)) await _current.stop();
+    if (session != _session) return;
     _current = next;
     await next.apply(
       prosody,
@@ -531,7 +550,8 @@ class CompositeSpeechEngine implements SpeechEngine {
     SpeechDirection? direction,
     int ahead = 1,
   }) async {
-    if (await _useVoicevox(voice)) {
+    final session = _session;
+    if (await _useVoicevox(voice) && session == _session) {
       await _voicevox.prefetch(
         text,
         prosody,
@@ -544,11 +564,13 @@ class CompositeSpeechEngine implements SpeechEngine {
 
   @override
   Future<void> speak(String text) async {
+    final session = _session;
     if (identical(_current, _voicevox)) {
       try {
         await _voicevox.speak(text);
         return;
       } on Object catch (e) {
+        if (session != _session) return;
         // 準備に失敗したなどで VOICEVOX が使えないときは端末の声で読む
         debugPrint('VOICEVOX で読めなかったため端末の声で読みます: $e');
         _voicevoxBroken = true;
@@ -560,16 +582,25 @@ class CompositeSpeechEngine implements SpeechEngine {
         }
       }
     }
-    await _system.speak(text);
+    if (session == _session) await _system.speak(text);
+  }
+
+  /// 別の読み上げに譲る際、古い合成や代替音声への切り替えを破棄する。
+  void invalidate() {
+    _session++;
+    final engine = _voicevox;
+    if (engine is VoicevoxEngine) engine.invalidate();
   }
 
   @override
   Future<void> stop() async {
+    _session++;
     await Future.wait([_system.stop(), _voicevox.stop()]);
   }
 
   @override
   Future<void> dispose() async {
+    _session++;
     await Future.wait([_system.dispose(), _voicevox.dispose()]);
   }
 }

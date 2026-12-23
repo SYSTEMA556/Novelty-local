@@ -139,7 +139,9 @@ class PlaylistPlayer extends Notifier<PlaylistNowPlaying?> {
   final _startIndexOf = Expando<int>();
 
   Future<void> _advanceFrom(PlaylistEntry finished) async {
+    final generation = ++_generation;
     final keys = await ref.read(readAloudPlaylistProvider.future);
+    if (generation != _generation) return;
     final nextKey = nextInPlaylist(keys, finished.key);
     final nextEntry = nextKey == null ? null : PlaylistEntry.parse(nextKey);
     if (nextEntry == null) {
@@ -148,6 +150,7 @@ class PlaylistPlayer extends Notifier<PlaylistNowPlaying?> {
       return;
     }
     final title = await _titleOf(nextEntry);
+    if (generation != _generation) return;
     await playFrom(
       nextEntry,
       announcement: title == null ? null : '次は、$title',

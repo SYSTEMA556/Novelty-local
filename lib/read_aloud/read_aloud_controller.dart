@@ -371,6 +371,9 @@ class ReadAloudController extends ChangeNotifier {
   // 別の読み上げに譲って止まる。音声エンジンの停止は呼ばない
   // （エンジンは端末で共有しているので、新しい読み上げの声まで止めてしまう）
   void _yieldTo() {
+    final engine = _engine;
+    if (engine is CompositeSpeechEngine) engine.invalidate();
+    if (engine is VoicevoxEngine) engine.invalidate();
     if (_status == ReadAloudStatus.stopped) return;
     _generation++;
     _status = ReadAloudStatus.stopped;
@@ -503,7 +506,15 @@ class ReadAloudController extends ChangeNotifier {
     if (identical(_active, this)) _active = null;
     onDisposed?.call(this);
     _generation++;
-    unawaited(_engine.dispose());
+    // 古い画面の破棄で、別の作品が使っている共有音声を止めない。
+    final engine = _engine;
+    if (_active != null && engine is CompositeSpeechEngine) {
+      engine.invalidate();
+    } else if (_active != null && engine is VoicevoxEngine) {
+      engine.invalidate();
+    } else {
+      unawaited(engine.dispose());
+    }
     super.dispose();
   }
 }

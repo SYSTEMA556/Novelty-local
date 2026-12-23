@@ -185,7 +185,7 @@ class VoicevoxBridge(private val context: Context, messenger: BinaryMessenger) :
             // 作っている途中のものは残す（出来上がったら、また保存される）
             cache.entries.removeAll { it.value.isDone }
         }
-        diskDir.listFiles()?.forEach { it.delete() }
+        diskDir.listFiles { f -> f.name.endsWith(".wav") }?.forEach { it.delete() }
         diskBytes.set(0)
     }
 
@@ -701,7 +701,13 @@ class VoicevoxBridge(private val context: Context, messenger: BinaryMessenger) :
         priority: Int,
         fresh: Boolean = false,
     ): Future<File> = synchronized(cache) {
-        cache[request.key]?.let { return it }
+        cache[request.key]?.let { existing ->
+            // 削除済み・失敗済みの結果を使い回さない。処理中の仕事は待たずに共有する。
+            if (!existing.isDone) return existing
+            val file = runCatching { existing.get() }.getOrNull()
+            if (file != null && file.length() > WAV_HEADER_BYTES) return existing
+            cache.remove(request.key)
+        }
         // 前に作って保存してある声なら、そのまま使う（作り直さない）
         val saved = diskFileOf(request)
         if (!fresh && saved.length() > WAV_HEADER_BYTES) {
@@ -735,10 +741,13 @@ class VoicevoxBridge(private val context: Context, messenger: BinaryMessenger) :
             val target = diskFileOf(request)
             val partial = File(diskDir, "${target.name}.part")
             partial.writeBytes(wav)
-            val saved = if (partial.renameTo(target)) target else partial
+            if (!partial.renameTo(target)) {
+                partial.delete()
+                throw java.io.IOException("音声ファイルを保存できませんでした")
+            }
             if (diskBytes.get() >= 0) diskBytes.addAndGet(wav.size.toLong())
             waiters.execute { runCatching { trimDisk() } }
-            saved
+            target
         }
         cache[request.key] = future
         future
@@ -747,7 +756,7 @@ class VoicevoxBridge(private val context: Context, messenger: BinaryMessenger) :
     // 並んでいるだけでまだ始まっていない先読みを取り消す（移動・停止のとき）
     private fun cancelPending() = synchronized(cache) {
         val stale = cache.entries.filter { (_, f) ->
-            f is PrioritizedTask<*> && !f.started && !f.isDone
+            f is PrioritizedTask<*> && f.priority > PRIORITY_NOW && !f.started && !f.isDone
         }.map { it.key }
         for (key in stale) cache.remove(key)?.cancel(false)
         synthesisQueue.removeIf { it is PrioritizedTask<*> && it.isCancelled }
