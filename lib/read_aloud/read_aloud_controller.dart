@@ -453,9 +453,14 @@ class ReadAloudController extends ChangeNotifier {
         );
         if (generation != _generation) return;
         // 声を作るエンジンでは、読んでいる間に先の文の声を作っておく
+        // 短い会話では多めに、長い地の文では合成待ちの列を短くする。
+        var buffered = 0;
+        final budget = (charsPerSecondAt(_rate) * 24).ceil();
         for (var ahead = 1; ahead <= _prefetchAhead; ahead++) {
           final nextIndex = _index + ahead;
           if (nextIndex >= document.segments.length) break;
+          if (ahead > 2 && buffered >= budget) break;
+          buffered += document.segments[nextIndex].text.length;
           final next = directions[nextIndex];
           unawaited(
             _engine.prefetch(

@@ -31,12 +31,12 @@ void applyReadAloudSettings(
     acting: (settings?.ttsActing ?? 60) / 100,
     narrationVoice: voice(settings?.ttsNarrationVoice),
     dialogueVoice: voice(settings?.ttsDialogueVoice),
-    // 標準は2文先、全力は5文先まで作り溜める（実際の深さは Android 側が決める）
-    prefetchAhead: (settings?.ttsPerformance ?? 0) == 0 ? 2 : 5,
+    // 標準は2文先、全力は最大8文先まで作り溜める（実際の深さは Android 側が決める）
+    prefetchAhead: (settings?.ttsPerformance ?? 1) == 0 ? 2 : 8,
   );
   unawaited(
     VoicevoxBridge.configure(
-      performance: settings?.ttsPerformance ?? 0,
+      performance: settings?.ttsPerformance ?? 1,
       cacheMb: settings?.ttsCacheMb ?? 300,
     ),
   );

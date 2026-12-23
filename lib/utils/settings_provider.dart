@@ -24,7 +24,7 @@ class AppSettings {
     this.ttsActing = 60,
     this.ttsNarrationVoice = '',
     this.ttsDialogueVoice = '',
-    this.ttsPerformance = 0,
+    this.ttsPerformance = 1,
     this.ttsCacheMb = 300,
     this.colorTheme = ReaderColorTheme.system,
     this.tapZoneEnabled = false,
@@ -294,7 +294,7 @@ class Settings extends _$Settings {
     final ttsNarrationVoice =
         await repo.getString(_ttsNarrationVoiceKey) ?? '';
     final ttsDialogueVoice = await repo.getString(_ttsDialogueVoiceKey) ?? '';
-    final ttsPerformance = await repo.getInt(_ttsPerformanceKey) ?? 0;
+    final ttsPerformance = await repo.getInt(_ttsPerformanceKey) ?? 1;
     final ttsCacheMb = await repo.getInt(_ttsCacheMbKey) ?? 300;
     final colorTheme = ReaderColorTheme.fromName(
       await repo.getString(_colorThemeKey),

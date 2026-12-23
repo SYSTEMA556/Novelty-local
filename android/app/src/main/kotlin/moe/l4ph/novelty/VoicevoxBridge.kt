@@ -117,7 +117,7 @@ class VoicevoxBridge(private val context: Context, messenger: BinaryMessenger) :
     /**
      * パフォーマンスモード。
      * 0: 標準（4コアまで使い、先読みは1文、モデルは使うものだけ読み込む）
-     * 1: 全力（全コア・優先度高め・5文先まで作り溜め・全モデルを読み込んでおく）
+     * 1: 全力（全コア・優先度高め・最大8文先まで作り溜め・全モデルを読み込んでおく）
      * 2: 充電中だけ全力
      */
     @Volatile private var performanceMode = 0
@@ -793,8 +793,12 @@ class VoicevoxBridge(private val context: Context, messenger: BinaryMessenger) :
             }
             player = mp
             playResult = result
-            mp.prepare()
-            mp.start()
+            mp.setOnPreparedListener { ready ->
+                if (player === ready) {
+                    runCatching { ready.start() }.onFailure { finishPlayback(ready, false) }
+                }
+            }
+            mp.prepareAsync()
         } catch (e: Exception) {
             Log.w(TAG, "playback failed", e)
             mp.release()
@@ -845,13 +849,13 @@ class VoicevoxBridge(private val context: Context, messenger: BinaryMessenger) :
         const val CHANNEL = "novelty/voicevox"
         private const val ASSET_DIR = "voicevox"
         private const val DICT_ZIP = "open_jtalk_dic.zip"
-        private const val CACHE_SIZE = 10
+        private const val CACHE_SIZE = 20
         private const val DISK_DIR = "tts_cache"
         // 声の作り方が変わったら上げる（前の版で作った声を使わないように）
         private const val DISK_VERSION = 1
         private const val DISK_LIMIT_MB = 300
         private const val WAV_HEADER_BYTES = 44L
-        private const val PREFETCH_FULL = 5
+        private const val PREFETCH_FULL = 8
         private const val PREFETCH_STANDARD = 2
 
         private const val PRIORITY_SETUP = 0
