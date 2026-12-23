@@ -24,6 +24,7 @@ import 'dart:isolate';
 
 import 'package:crypto/crypto.dart';
 import 'package:ffi/ffi.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:novelty/read_aloud/voicevox/voicevox_native.dart';
 import 'package:path_provider/path_provider.dart';
@@ -37,8 +38,14 @@ const _maxLoadedModels = 6;
 /// 先読みする文の数。
 const _prefetchDepth = 3;
 
-/// 作った声を取っておく数。
-const _cacheSize = 300;
+/// 作った声を残しておく上限の既定（MB）。設定から変えられる。
+const _defaultCacheMb = 300;
+
+/// 作った声の保存場所のフォルダ名。
+const _diskDirName = 'tts_cache';
+
+/// 声の作り方が変わったら上げる（前の版で作った声を使わないように）。
+const _diskVersion = 1;
 
 /// Windows 版の VOICEVOX。
 class VoicevoxDesktop implements VoicevoxNative {
@@ -71,13 +78,13 @@ class VoicevoxDesktop implements VoicevoxNative {
       ),
       'synthesize' => _synthesize(args),
       'prefetch' => _prefetch(args),
-      'configure' => Future.value({'fullPower': true}),
+      'configure' => _configure(args),
       'play' => _play(args['path']! as String),
       'stop' => _stop(),
       'cancelPending' => _cancelPending(),
       'lastTiming' => _lastTiming(),
-      // Windows では声を一時フォルダに置くだけで、端末に残す仕組みは無い
-      'diskCache' || 'clearDiskCache' => Future.value(),
+      'diskCache' => _diskInfo(),
+      'clearDiskCache' => _clearDisk().then((_) => _diskInfo()),
       _ => Future.error(
         MissingPluginException('VOICEVOX（Windows）に $method はありません'),
       ),
@@ -138,9 +145,112 @@ class VoicevoxDesktop implements VoicevoxNative {
         for (final name in _bundledModels()) '$_voicevoxDir$sep$name',
         for (final name in await _extraModels()) '${extra.path}$sep$name',
       ],
-      'cache': '${Directory.systemTemp.path}${sep}novelty_voicevox',
+      'cache': (await _diskDir()).path,
     }, priority: _Priority.setup);
     _ready = true;
+    // 前の版は一時フォルダに置いていた。残っていれば片付ける
+    unawaited(_removeOldTemp());
+  }
+
+  Future<void> _removeOldTemp() async {
+    final sep = Platform.pathSeparator;
+    try {
+      await Directory(
+        '${Directory.systemTemp.path}${sep}novelty_voicevox',
+      ).delete(recursive: true);
+    } on Object {
+      // 無ければよい
+    }
+  }
+
+  // ---- 作った声の保存場所（アプリを閉じても残る。Android と同じ考え方） ----
+
+  Directory? _disk;
+  int _limitBytes = _defaultCacheMb << 20;
+
+  // 保存している声の合計（バイト）。null はまだ数えていない
+  int? _diskBytes;
+
+  Future<Directory> _diskDir() async {
+    final known = _disk;
+    if (known != null) return known;
+    final base = await getApplicationCacheDirectory();
+    final dir = Directory(
+      '${base.path}${Platform.pathSeparator}$_diskDirName',
+    );
+    await dir.create(recursive: true);
+    return _disk = dir;
+  }
+
+  Future<List<File>> _savedVoices() async {
+    final dir = await _diskDir();
+    return [
+      await for (final e in dir.list())
+        if (e is File && (e.path.endsWith('.wav') || e.path.endsWith('.part')))
+          e,
+    ];
+  }
+
+  Future<Map<String, Object?>> _configure(Map<String, Object?> args) async {
+    final mb = args['cacheMb'] as int?;
+    if (mb != null) {
+      _limitBytes = mb.clamp(50, 16384) << 20;
+      unawaited(_trimDisk());
+    }
+    return {'fullPower': true};
+  }
+
+  Future<Map<String, Object?>> _diskInfo() async {
+    final files = await _savedVoices();
+    var bytes = 0;
+    for (final f in files) {
+      bytes += await f.length();
+    }
+    _diskBytes = bytes;
+    return {'bytes': bytes, 'files': files.length, 'limitBytes': _limitBytes};
+  }
+
+  Future<void> _clearDisk() async {
+    for (final f in await _savedVoices()) {
+      try {
+        await f.delete();
+      } on Object {
+        // 鳴らしている途中で消せなくてもよい
+      }
+    }
+    _diskBytes = null;
+  }
+
+  // 新しく作った声の大きさを足し、上限を超えたら古いものから9割まで減らす
+  Future<void> _noteSaved(String path) async {
+    try {
+      final known = _diskBytes;
+      if (known != null) _diskBytes = known + await File(path).length();
+      await _trimDisk();
+    } on Object catch (e) {
+      debugPrint('VOICEVOX の保存場所を片付けられませんでした: $e');
+    }
+  }
+
+  Future<void> _trimDisk() async {
+    final total = _diskBytes ?? (await _diskInfo())['bytes']! as int;
+    if (total <= _limitBytes) return;
+    final files = await _savedVoices();
+    final dated = [
+      for (final f in files) (file: f, stat: f.statSync()),
+    ]..sort((a, b) => a.stat.modified.compareTo(b.stat.modified));
+    var size = dated.fold<int>(0, (sum, e) => sum + e.stat.size);
+    final target = _limitBytes ~/ 10 * 9;
+    for (final e in dated) {
+      if (size <= target) break;
+      try {
+        await e.file.delete();
+        size -= e.stat.size;
+      } on Object {
+        // 鳴らしている途中のものは消せない。次の機会に消す
+      }
+    }
+    _diskBytes = size;
   }
 
   Future<String?> _synthesize(Map<String, Object?> args) async {
@@ -152,6 +262,7 @@ class VoicevoxDesktop implements VoicevoxNative {
       'fresh': args['fresh'] ?? false,
     }, priority: _Priority.now);
     worker.lastWaitMs = watch.elapsedMilliseconds;
+    if (path is String) unawaited(_noteSaved(path));
     return path as String?;
   }
 
@@ -482,7 +593,6 @@ class _Kitchen {
   final _modelOfStyle = <int, String>{};
   // 読み込み中のモデル（使った順。先頭がいちばん古い）
   final _loaded = <String, Pointer<Uint8>>{};
-  final _cache = <String, String>{};
 
   void receive(Map<Object?, Object?> message) {
     if (message['cancel'] == true) {
@@ -575,7 +685,6 @@ class _Kitchen {
         _unload(path);
         if (args['forget'] == true) {
           _modelOfStyle.removeWhere((_, p) => p == path);
-          _cache.clear();
         }
         return true;
     }
@@ -641,13 +750,26 @@ class _Kitchen {
     a['text'],
   ].join('|');
 
+  // 文・声・速さなどから決まるファイル名（同じ注文なら同じ名前）
+  String _pathOf(String key) {
+    final digest = sha256.convert(utf8.encode('$_diskVersion|$key'));
+    return '$_cacheDir${Platform.pathSeparator}$digest.wav';
+  }
+
   String _synthesize(Map<Object?, Object?> args) {
     final key = _keyOf(args);
     final fresh = args['fresh'] == true;
-    final cached = _cache.remove(key);
-    if (!fresh && cached != null && File(cached).existsSync()) {
-      _cache[key] = cached;
-      return cached;
+    // 前に作って保存してある声なら、そのまま使う（作り直さない）
+    final path = _pathOf(key);
+    final saved = File(path);
+    if (!fresh && saved.existsSync() && saved.lengthSync() > 44) {
+      try {
+        // 使った印（上限を超えたとき、長く使っていないものから消すため）
+        saved.setLastModifiedSync(DateTime.now());
+      } on Object {
+        // 印を付けられなくても使える
+      }
+      return path;
     }
     final core = _core;
     if (core == null) throw _StepError('声の準備', 'VOICEVOX の準備ができていません');
@@ -666,22 +788,15 @@ class _Kitchen {
     final wav = core.synthesis(jsonEncode(query), styleId);
     _lastSynthesisMs = watch.elapsedMilliseconds;
     _lastAudioMs = (wav.length - 44).clamp(0, 1 << 31) ~/ 48;
-    final file = File(
-      '$_cacheDir${Platform.pathSeparator}'
-      'voicevox_${DateTime.now().microsecondsSinceEpoch}.wav',
-    )..writeAsBytesSync(wav);
-    _cache[key] = file.path;
-    while (_cache.length > _cacheSize) {
-      final old = _cache.remove(_cache.keys.first);
-      if (old != null) {
-        try {
-          File(old).deleteSync();
-        } on Object {
-          // 鳴らしている途中などで消せなくてもよい
-        }
-      }
+    // 書きかけを読まないよう、別名で書いてから名前を変える
+    final partial = File('$path.part')..writeAsBytesSync(wav);
+    try {
+      partial.renameSync(path);
+      return path;
+    } on Object {
+      // 同じ名前の声を鳴らしている途中などで置き換えられないときは、別名のまま使う
+      return partial.path;
     }
-    return file.path;
   }
 }
 
