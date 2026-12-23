@@ -302,6 +302,49 @@ class ReadAloudController extends ChangeNotifier {
         _narrationVoice;
   }
 
+  Timer? _sleep;
+  DateTime? _deadline;
+
+  /// 今の作品の一時的な速度倍率。
+  double get speed => _rate * 2;
+
+  /// 次の文から速度を変える。
+  void changeSpeed(double value) {
+    _rate = (value / 2).clamp(0.1, 1.0);
+    notifyListeners();
+  }
+
+  /// 残り文字数から推定した分数。
+  int get remainingMinutes =>
+      ((document.length - (currentSegment?.start ?? 0)) /
+              charsPerSecondAt(_rate) / 60)
+          .ceil();
+
+  /// 本文中の文に移動する。
+  void seekToSegment(int index) => unawaited(_jump(index));
+
+  /// この朗読の停止予約の表示。
+  String get sleepLabel {
+    final time = _deadline;
+    if (time == null) return 'スリープタイマー';
+    return "${time.hour}:${time.minute.toString().padLeft(2, '0')} に一時停止";
+  }
+
+  /// この朗読を指定分後に一時停止する。
+  void setSleepMinutes(int minutes) {
+    _sleep?.cancel();
+    _deadline = null;
+    if (minutes > 0) {
+      final duration = Duration(minutes: minutes);
+      _deadline = DateTime.now().add(duration);
+      _sleep = Timer(duration, () {
+        _deadline = null;
+        if (identical(_active, this)) unawaited(pause());
+      });
+    }
+    notifyListeners();
+  }
+
   /// 現在の状態。
   ReadAloudStatus get status => _status;
 
@@ -511,6 +554,7 @@ class ReadAloudController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _sleep?.cancel();
     if (identical(_active, this)) _active = null;
     onDisposed?.call(this);
     _generation++;

@@ -1065,18 +1065,18 @@ class _VoicevoxDiskCacheState extends ConsumerState<_VoicevoxDiskCache> {
               Row(
                 children: [
                   Expanded(
-                    child: SegmentedButton<int>(
-                      segments: const [
-                        ButtonSegment(value: 100, label: Text('100MB')),
-                        ButtonSegment(value: 300, label: Text('300MB')),
-                        ButtonSegment(value: 1000, label: Text('1GB')),
+                    child: DropdownButton<int>(
+                      value: limit,
+                      isExpanded: true,
+                      items: [
+                        for (final mb in {100, 300, 1000, 4096, 8192, 16384, limit})
+                          DropdownMenuItem(
+                            value: mb,
+                            child: Text('保存上限 $mb MB'),
+                          ),
                       ],
-                      selected: {limit},
-                      emptySelectionAllowed: true,
-                      showSelectedIcon: false,
-                      onSelectionChanged: (value) {
-                        if (value.isEmpty) return;
-                        unawaited(_setLimit(value.first));
+                      onChanged: (value) {
+                        if (value != null) unawaited(_setLimit(value));
                       },
                     ),
                   ),

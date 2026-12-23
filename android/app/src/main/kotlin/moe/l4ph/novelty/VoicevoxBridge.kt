@@ -249,7 +249,7 @@ class VoicevoxBridge(private val context: Context, messenger: BinaryMessenger) :
             "configure" -> {
                 performanceMode = call.argument<Int>("performance") ?: 0
                 call.argument<Int>("cacheMb")?.let { mb ->
-                    diskLimitBytes = mb.coerceIn(50, 4096).toLong() shl 20
+                    diskLimitBytes = mb.coerceIn(50, 16384).toLong() shl 20
                     waiters.execute { runCatching { trimDisk() } }
                 }
                 // 準備済みなら、スレッド数の変更や全モデルの読み込みを裏で行う

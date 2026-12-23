@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:novelty/read_aloud/read_aloud_controller.dart';
 import 'package:novelty/read_aloud/speech_direction.dart';
 import 'package:novelty/read_aloud/speech_document.dart';
+import 'package:novelty/read_aloud/ui/listening_sheet.dart';
 import 'package:novelty/read_aloud/ui/reading_dictionary_sheet.dart';
 import 'package:novelty/read_aloud/voicevox/voicevox_engine.dart';
 import 'package:novelty/utils/settings_provider.dart';
@@ -118,12 +119,18 @@ class ReadAloudBar extends StatelessWidget {
                           ),
                   ),
                 ),
-                Text(
-                  '${controller.index + 1} / $total 文',
+                TextButton.icon(
+                  onPressed: () => unawaited(
+                    showListeningSheet(context, controller),
+                  ),
+                  icon: const Icon(Icons.expand_less),
+                  label: Text(
+                    '${controller.index + 1} / $total 文',
                   style: theme.textTheme.labelMedium?.copyWith(
                     color: scheme.onSurfaceVariant,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
+                ),
                 ),
                 const SizedBox(width: 8),
               ],
