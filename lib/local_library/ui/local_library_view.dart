@@ -29,6 +29,7 @@ import 'package:novelty/reading_records/book_tags.dart';
 import 'package:novelty/reading_records/reading_journal.dart';
 import 'package:novelty/reading_records/ui/book_record_sheet.dart';
 import 'package:novelty/theme/novelty_design.dart';
+import 'package:novelty/utils/font_family.dart';
 import 'package:novelty/utils/settings_provider.dart';
 import 'package:novelty/widgets/book_cover.dart';
 import 'package:novelty/widgets/indexed_list.dart';
@@ -581,7 +582,11 @@ class LocalLibraryView extends HookConsumerWidget {
                     ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(12, 8, 16, 4),
-                    child: Row(
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: NoveltySpace.s,
+                      runSpacing: NoveltySpace.xs,
                       children: [
                         // 作品ごと／作者ごとの表示切り替え
                         SegmentedButton<LocalViewMode>(
@@ -600,20 +605,11 @@ class LocalLibraryView extends HookConsumerWidget {
                           onSelectionChanged: (selection) =>
                               viewMode.value = selection.first,
                         ),
-                        const SizedBox(width: NoveltySpace.s),
-                        // 並び替え（今の並びを文字で見せる）
-                        Expanded(
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: isAuthorMode
-                                ? null
-                                : _SortChip(
-                                    sort: sort.value,
-                                    onSelected: (value) => sort.value = value,
-                                  ),
+                        if (!isAuthorMode)
+                          _SortChip(
+                            sort: sort.value,
+                            onSelected: (value) => sort.value = value,
                           ),
-                        ),
-                        const SizedBox(width: NoveltySpace.s),
                         Text(
                           countText,
                           style: Theme.of(context).textTheme.labelMedium
@@ -719,8 +715,11 @@ class _SortChip extends StatelessWidget {
           PopupMenuItem(value: s, child: Text(s.label)),
       ],
       child: Container(
-        height: 36,
-        padding: const EdgeInsets.symmetric(horizontal: NoveltySpace.m),
+        constraints: const BoxConstraints(minHeight: 36),
+        padding: const EdgeInsets.symmetric(
+          horizontal: NoveltySpace.m,
+          vertical: NoveltySpace.s,
+        ),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(999),
           border: Border.all(color: scheme.outlineVariant),
@@ -1651,7 +1650,7 @@ Future<LocalWork?> showWorkVersionsSheet(
   );
 }
 
-/// 本棚のトップ（Audible のホームのように「続きを聴く」と「最近追加した作品」）。
+/// 本棚のトップ（続きを聴く・最近追加した作品）。
 class _ShelfHome extends HookWidget {
   const _ShelfHome({
     required this.works,
@@ -1715,15 +1714,16 @@ class _ShelfHome extends HookWidget {
               onOpen: () => onOpen(current.work),
               onPlay: () => onPlay(current.work),
             ),
-            const SizedBox(height: NoveltySpace.xl),
+            const SizedBox(height: NoveltySpace.l),
           ],
           const NoveltySectionTitle('最近追加した作品'),
           SizedBox(
-            height: 168,
+            height: 120,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.only(bottom: NoveltySpace.s),
               itemCount: recent.length,
-              separatorBuilder: (_, _) => const SizedBox(width: NoveltySpace.m),
+              separatorBuilder: (_, _) => const SizedBox(width: NoveltySpace.s),
               itemBuilder: (context, i) {
                 final work = recent[i];
                 final author = authorOf(work);
@@ -1738,7 +1738,7 @@ class _ShelfHome extends HookWidget {
               },
             ),
           ),
-          const SizedBox(height: NoveltySpace.l),
+          const SizedBox(height: NoveltySpace.m),
           const NoveltySectionTitle('すべての本'),
         ],
       ),
@@ -1785,14 +1785,18 @@ class _ContinueCard extends StatelessWidget {
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [NoveltyStage.glow(seed), NoveltyStage.surface],
+              colors: [NoveltyStage.glow(seed), NoveltyStage.background],
+            ),
+            borderRadius: BorderRadius.circular(NoveltyRadius.l),
+            border: Border.all(
+              color: NoveltyStage.accent.withValues(alpha: 0.24),
             ),
           ),
-          padding: const EdgeInsets.all(NoveltySpace.l),
+          padding: const EdgeInsets.all(NoveltySpace.m),
           child: Row(
             children: [
               SizedBox(
-                width: 90,
+                width: 68,
                 child: BookCover(
                   dense: true,
                   title: displayTitleOf(work.title),
@@ -1802,7 +1806,7 @@ class _ContinueCard extends StatelessWidget {
                   onTap: onOpen,
                 ),
               ),
-              const SizedBox(width: NoveltySpace.l),
+              const SizedBox(width: NoveltySpace.m),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1811,8 +1815,8 @@ class _ContinueCard extends StatelessWidget {
                       '続きを聴く',
                       style: theme.textTheme.labelMedium?.copyWith(
                         color: NoveltyStage.accent,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0.4,
                       ),
                     ),
                     const SizedBox(height: NoveltySpace.xs),
@@ -1822,7 +1826,9 @@ class _ContinueCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.titleMedium?.copyWith(
                         color: NoveltyStage.text,
-                        fontWeight: FontWeight.w800,
+                        fontFamily: novelBodyFontFamily,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
                         height: 1.25,
                       ),
                     ),
@@ -1835,12 +1841,12 @@ class _ContinueCard extends StatelessWidget {
                           color: NoveltyStage.textDim,
                         ),
                       ),
-                    const SizedBox(height: NoveltySpace.m),
+                    const SizedBox(height: NoveltySpace.s),
                     ClipRRect(
                       borderRadius: BorderRadius.circular(4),
                       child: LinearProgressIndicator(
                         value: progress,
-                        minHeight: 5,
+                        minHeight: 3,
                         color: NoveltyStage.accent,
                         backgroundColor: NoveltyStage.surfaceHigh,
                       ),
@@ -1848,6 +1854,8 @@ class _ContinueCard extends StatelessWidget {
                     const SizedBox(height: NoveltySpace.xs),
                     Text(
                       '${(progress * 100).round()}%・残り $remaining',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.labelMedium?.copyWith(
                         color: NoveltyStage.textDim,
                         fontFeatures: const [FontFeature.tabularFigures()],
@@ -1858,9 +1866,9 @@ class _ContinueCard extends StatelessWidget {
               ),
               const SizedBox(width: NoveltySpace.s),
               SizedBox.square(
-                dimension: 56,
+                dimension: 48,
                 child: IconButton.filled(
-                  iconSize: 32,
+                  iconSize: 27,
                   style: IconButton.styleFrom(
                     backgroundColor: NoveltyStage.accent,
                     foregroundColor: NoveltyStage.onAccent,

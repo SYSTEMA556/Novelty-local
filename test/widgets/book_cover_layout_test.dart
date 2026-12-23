@@ -1,0 +1,70 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:novelty/theme/novelty_design.dart';
+import 'package:novelty/widgets/book_cover.dart';
+
+void main() {
+  testWidgets('細い表紙・長い題名・拡大文字でも表示できる', (tester) async {
+    const title = 'とても長い作品名を持つ本のための装丁試験・第一巻';
+    for (final brightness in Brightness.values) {
+      for (final size in [42.0, 90.0, 150.0, 230.0]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: noveltyTheme(noveltyEditorialScheme(brightness)),
+            home: MediaQuery(
+              data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+              child: Scaffold(
+                body: Center(
+                  child: SizedBox(
+                    width: size,
+                    height: size / bookCoverAspectRatio,
+                    child: BookCover(
+                      title: title,
+                      author: '長い名前の著者です',
+                      colorSeed: 'author',
+                      progress: 0.35,
+                      rating: 5,
+                      status: '読みかけ 35%',
+                      details: '120万字・20時間',
+                      rank: 12,
+                      onTap: () {},
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        expect(tester.takeException(), isNull);
+        expect(find.byType(BookCover), findsOneWidget);
+      }
+    }
+  });
+
+  testWidgets('狭い表紙でもタップと長押しを保つ', (tester) async {
+    var taps = 0;
+    var longPresses = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 64,
+              child: BookCover(
+                title: 'こころ',
+                colorSeed: '夏目漱石',
+                onTap: () => taps++,
+                onLongPress: () => longPresses++,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byType(BookCover));
+    await tester.longPress(find.byType(BookCover));
+    expect(taps, 1);
+    expect(longPresses, 1);
+    expect(tester.takeException(), isNull);
+  });
+}

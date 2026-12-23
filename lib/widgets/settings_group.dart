@@ -6,6 +6,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:novelty/theme/novelty_design.dart';
+import 'package:novelty/utils/font_family.dart';
 
 /// 見出し付きの項目のまとまり。
 class SettingsGroup extends StatelessWidget {
@@ -42,10 +43,11 @@ class SettingsGroup extends StatelessWidget {
               ),
               child: Text(
                 titleText,
-                style: theme.textTheme.labelLarge?.copyWith(
+                style: theme.textTheme.titleSmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.6,
+                  fontFamily: novelBodyFontFamily,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 0.3,
                 ),
               ),
             ),

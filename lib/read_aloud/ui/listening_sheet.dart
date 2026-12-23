@@ -1,7 +1,7 @@
-/// 再生中の画面（Audible のような全画面のプレイヤー）。
+/// 本を聴くための全画面プレイヤー。
 ///
 /// 読み上げバーの「朗読」から開く。上から順に
-/// - 閉じる・作品名・その他のメニュー
+/// - 閉じる・再生状態・その他のメニュー
 /// - 大きな表紙と、いま読んでいる文
 /// - 題名・作者
 /// - シークバー（文の位置）と、進み具合・残り時間
@@ -169,7 +169,7 @@ class _PlayerState extends State<_Player> {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [NoveltyStage.glow(seed), NoveltyStage.background],
-          stops: const [0, 0.55],
+          stops: const [0, 0.68],
         ),
       ),
       child: SafeArea(
@@ -199,7 +199,7 @@ class _PlayerState extends State<_Player> {
                 final about = _About(
                   controller: c,
                   colorSeed: seed,
-                  coverWidth: (height * 0.23 / textScale).clamp(96, 260),
+                  coverWidth: (height * 0.215 / textScale).clamp(90, 235),
                   text: shownText,
                   previewing: _preview != null,
                   onTapCover: () => _tap(
@@ -384,10 +384,12 @@ class _About extends StatelessWidget {
           c.mediaTitle ?? '朗読',
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
           style: theme.textTheme.headlineSmall?.copyWith(
-            fontWeight: FontWeight.w800,
+            fontFamily: novelBodyFontFamily,
+            fontWeight: FontWeight.w600,
             color: NoveltyStage.text,
-            height: 1.25,
+            height: 1.35,
           ),
         ),
         if (c.mediaSubtitle case final subtitle?) ...[
@@ -396,7 +398,8 @@ class _About extends StatelessWidget {
             subtitle,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.titleMedium?.copyWith(
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium?.copyWith(
               color: NoveltyStage.textDim,
             ),
           ),
@@ -410,7 +413,7 @@ class _About extends StatelessWidget {
   }
 }
 
-/// 閉じる・作品名・その他のメニュー。
+/// 閉じる・再生状態・その他のメニュー。
 class _TopBar extends StatelessWidget {
   const _TopBar({required this.controller});
 
@@ -427,25 +430,21 @@ class _TopBar extends StatelessWidget {
           onPressed: () => Navigator.of(context).maybePop(),
         ),
         Expanded(
-          child: Column(
-            children: [
-              Text(
-                '再生中',
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: NoveltyStage.textDim,
-                  letterSpacing: 1.2,
-                ),
-              ),
-              Text(
-                controller.mediaTitle ?? '',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelLarge?.copyWith(
-                  color: NoveltyStage.text,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
+          child: Text(
+            controller.isPlaying
+                ? '再生中'
+                : controller.isActive
+                ? '一時停止中'
+                : '停止中',
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.labelLarge?.copyWith(
+              color: controller.isPlaying
+                  ? NoveltyStage.accent
+                  : NoveltyStage.textDim,
+              letterSpacing: 0.8,
+            ),
           ),
         ),
         PopupMenuButton<String>(
@@ -495,12 +494,20 @@ class _NowReading extends StatelessWidget {
   Widget build(BuildContext context) {
     return AnimatedContainer(
       duration: const Duration(milliseconds: 200),
-      padding: const EdgeInsets.all(NoveltySpace.l),
+      padding: const EdgeInsets.symmetric(
+        horizontal: NoveltySpace.l,
+        vertical: NoveltySpace.m,
+      ),
       decoration: BoxDecoration(
         color: previewing
             ? NoveltyStage.surfaceHigh
             : NoveltyStage.surface.withValues(alpha: 0.7),
-        borderRadius: BorderRadius.circular(NoveltyRadius.m),
+        borderRadius: BorderRadius.circular(NoveltyRadius.s),
+        border: Border.all(
+          color: NoveltyStage.accent.withValues(
+            alpha: previewing ? 0.64 : 0.20,
+          ),
+        ),
       ),
       child: Text(
         text.trim(),
@@ -510,7 +517,7 @@ class _NowReading extends StatelessWidget {
         style: TextStyle(
           fontFamily: novelBodyFontFamily,
           fontSize: 16,
-          height: 1.7,
+          height: 1.8,
           color: previewing ? NoveltyStage.accent : NoveltyStage.text,
         ),
       ),
@@ -552,13 +559,14 @@ class _Transport extends StatelessWidget {
               onPressed: () => onTap(() => unawaited(c.seekBySeconds(-30))),
             ),
             SizedBox(
-              width: 80,
-              height: 80,
+              width: 76,
+              height: 76,
               child: IconButton.filled(
                 iconSize: 44,
                 style: IconButton.styleFrom(
                   backgroundColor: NoveltyStage.accent,
                   foregroundColor: NoveltyStage.onAccent,
+                  side: const BorderSide(color: Color(0xFFEBD4A1)),
                 ),
                 tooltip: c.isPlaying ? '一時停止' : '再開',
                 icon: Icon(
@@ -617,7 +625,7 @@ class _Pill extends StatelessWidget {
               : NoveltyStage.surfaceHigh,
           foregroundColor: active ? NoveltyStage.accent : NoveltyStage.text,
           minimumSize: const Size(0, 44),
-          padding: const EdgeInsets.symmetric(horizontal: NoveltySpace.l),
+          padding: const EdgeInsets.symmetric(horizontal: NoveltySpace.m),
         ),
         icon: Icon(icon, size: 20),
         label: Text(label),
@@ -731,8 +739,9 @@ class _CastSheetState extends State<_CastSheet> {
         children: [
           Text(
             'この作品の配役',
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w700,
+            style: theme.textTheme.titleLarge?.copyWith(
+              fontFamily: novelBodyFontFamily,
+              fontWeight: FontWeight.w600,
             ),
           ),
           const SizedBox(height: NoveltySpace.xs),
@@ -749,17 +758,24 @@ class _CastSheetState extends State<_CastSheet> {
           ),
           const SizedBox(height: NoveltySpace.s),
           for (final entry in cast.entries)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(entry.key),
-              subtitle: Text(
-                voices[entry.value] ?? '利用できない声のため代替音声を使用',
-              ),
-              onTap: voices.isEmpty ? null : () => _name.text = entry.key,
-              trailing: IconButton(
-                tooltip: '解除',
-                icon: const Icon(Icons.close),
-                onPressed: () => unawaited(_assign(entry.key, null)),
+            Card(
+              margin: const EdgeInsets.only(bottom: NoveltySpace.s),
+              child: ListTile(
+                leading: CircleAvatar(
+                  backgroundColor: NoveltyStage.accent.withValues(alpha: 0.14),
+                  foregroundColor: NoveltyStage.accent,
+                  child: const Icon(Icons.record_voice_over_outlined, size: 19),
+                ),
+                title: Text(entry.key),
+                subtitle: Text(
+                  voices[entry.value] ?? '利用できない声のため代替音声を使用',
+                ),
+                onTap: voices.isEmpty ? null : () => _name.text = entry.key,
+                trailing: IconButton(
+                  tooltip: '解除',
+                  icon: const Icon(Icons.close),
+                  onPressed: () => unawaited(_assign(entry.key, null)),
+                ),
               ),
             ),
           if (voices.isNotEmpty && widget.candidates.isNotEmpty) ...[
@@ -772,6 +788,7 @@ class _CastSheetState extends State<_CastSheet> {
             const SizedBox(height: NoveltySpace.xs),
             Wrap(
               spacing: NoveltySpace.s,
+              runSpacing: NoveltySpace.xs,
               children: [
                 for (final name in widget.candidates)
                   if (!cast.containsKey(name))

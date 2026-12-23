@@ -19,6 +19,7 @@ import 'package:novelty/reading_records/ui/book_record_sheet.dart';
 import 'package:novelty/router/router.dart';
 import 'package:novelty/sites/novel_source.dart';
 import 'package:novelty/theme/novelty_design.dart';
+import 'package:novelty/utils/font_family.dart';
 import 'package:novelty/widgets/book_cover.dart';
 
 /// 記録に出す1冊（ローカルか Web か）。
@@ -235,7 +236,7 @@ class _StampCard extends StatelessWidget {
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [scheme.primaryContainer, scheme.tertiaryContainer],
+            colors: [scheme.primaryContainer, scheme.surfaceContainerLow],
           ),
         ),
         child: Padding(
@@ -243,36 +244,42 @@ class _StampCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: NoveltySpace.m,
+                runSpacing: NoveltySpace.xs,
                 children: [
-                  Text(
-                    '$count',
-                    style: theme.textTheme.displaySmall?.copyWith(
-                      fontWeight: FontWeight.w900,
-                      color: scheme.onPrimaryContainer,
-                    ),
-                  ),
-                  const SizedBox(width: NoveltySpace.s),
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
-                    child: Text(
-                      '冊 読み終えた',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        color: scheme.onPrimaryContainer,
-                      ),
-                    ),
-                  ),
-                  const Spacer(),
-                  if (chars > 0)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 6),
-                      child: Text(
-                        '${(chars / 10000).toStringAsFixed(0)}万字・'
-                        '${readingTimeLabel(chars, compact: true)}',
-                        style: theme.textTheme.labelMedium?.copyWith(
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Text(
+                        '$count',
+                        style: theme.textTheme.displaySmall?.copyWith(
+                          fontFamily: novelBodyFontFamily,
+                          fontWeight: FontWeight.w600,
                           color: scheme.onPrimaryContainer,
                         ),
+                      ),
+                      const SizedBox(width: NoveltySpace.s),
+                      Flexible(
+                        child: Text(
+                          '冊 読み終えた',
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            color: scheme.onPrimaryContainer,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (chars > 0)
+                    Text(
+                      '${(chars / 10000).toStringAsFixed(0)}万字・'
+                      '${readingTimeLabel(chars, compact: true)}',
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: scheme.onPrimaryContainer,
                       ),
                     ),
                 ],
@@ -282,7 +289,7 @@ class _StampCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(999),
                 child: LinearProgressIndicator(
                   value: ratio.clamp(0, 1),
-                  minHeight: 8,
+                  minHeight: 4,
                 ),
               ),
               const SizedBox(height: NoveltySpace.xs),
@@ -345,12 +352,12 @@ class _Stamp extends StatelessWidget {
   // 次にもらえるスタンプ（目標として目立たせる）
   final bool isNext;
 
-  // 冊数が増えるほど色を変える（銅 → 銀 → 金 → 虹色っぽく）
+  // 冊数が増えるほど色を変える（銅・銀・真鍮・臙脂）。
   Color get _color {
-    if (count >= 300) return const Color(0xFFE040FB);
-    if (count >= 100) return const Color(0xFFFFC107);
-    if (count >= 30) return const Color(0xFF90A4AE);
-    return const Color(0xFFD08B5B);
+    if (count >= 300) return const Color(0xFF71404D);
+    if (count >= 100) return const Color(0xFF8A672E);
+    if (count >= 30) return const Color(0xFF626C72);
+    return const Color(0xFF95613F);
   }
 
   @override
@@ -429,13 +436,15 @@ class _MonthlyCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                Text(
-                  '月ごとの冊数',
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
+                Expanded(
+                  child: Text(
+                    '月ごとの冊数',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
-                const Spacer(),
+                const SizedBox(width: NoveltySpace.s),
                 Text(
                   '今月 ${counts.last}冊',
                   style: theme.textTheme.labelMedium?.copyWith(
@@ -447,7 +456,9 @@ class _MonthlyCard extends StatelessWidget {
             ),
             const SizedBox(height: NoveltySpace.m),
             SizedBox(
-              height: 110,
+              height: 110 +
+                  (MediaQuery.textScalerOf(context).scale(12) - 12)
+                      .clamp(0.0, 40.0) * 2,
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [

@@ -5,7 +5,7 @@ name: Screenshots
 # 書き出した PNG をアーティファクト「screenshots」に置く。
 on:
   push:
-    branches: [feat/local-text-file]
+    branches: [feat/local-text-file, feature/phase7-editorial-design]
     paths:
       - 'lib/**'
       - 'test/screenshots/**'
@@ -54,19 +54,20 @@ jobs:
 
       # 画像を見に行きやすいよう、別の枝（design-screenshots）にも置く（毎回上書き）
       - name: Push to design-screenshots branch
-        if: always() && github.event_name != 'pull_request'
+        if: success() && (github.ref == 'refs/heads/feat/local-text-file' || github.ref == 'refs/heads/feature/phase7-editorial-design')
         env:
           GH_TOKEN: ${{ github.token }}
+          SCREENSHOT_BRANCH: ${{ github.ref == 'refs/heads/feat/local-text-file' && 'design-screenshots' || 'design-screenshots-phase7' }}
         run: |
           set -euo pipefail
           out=$(mktemp -d)
           cp test/screenshots/goldens/*.png "$out/" || true
           cd "$out"
-          git init -q -b design-screenshots
+          git init -q -b "$SCREENSHOT_BRANCH"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           echo "画面の書き出し（${GITHUB_SHA}）" > README.md
           git add -A
           git commit -qm "画面の書き出し ${GITHUB_SHA::7}"
           git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
-            design-screenshots
+            "$SCREENSHOT_BRANCH"

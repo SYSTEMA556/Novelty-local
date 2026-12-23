@@ -3,13 +3,14 @@
 /// ウェブの Tailwind のように「余白は 4 の倍数」「角の丸みは3段階」などの
 /// 決まりを先に作り、画面ごとにばらばらな数字を書かないようにする。
 /// - 余白: [NoveltySpace]（4・8・12・16・24）
-/// - 角の丸み: [NoveltyRadius]（小 10・中 14・大 20）
+/// - 角の丸み: [NoveltyRadius]（小 8・中 12・大 16）
 /// - 作品カードの色: [NoveltyCardPalette]（ジャンルや作者で色の系統、作品で少しずらす）
 /// - 本の表紙の色: [NoveltyBookPalette]（文庫本のように、作者ごとの和の色）
 /// - テーマ: [noveltyTheme]（カード・メニュー・通知・入力欄などをまとめて整える）
 library;
 
 import 'package:flutter/material.dart';
+import 'package:novelty/utils/font_family.dart';
 
 /// 余白（4 の倍数）。
 abstract final class NoveltySpace {
@@ -32,13 +33,13 @@ abstract final class NoveltySpace {
 /// 角の丸み。
 abstract final class NoveltyRadius {
   /// 札・小さなボタン。
-  static const double s = 10;
+  static const double s = 8;
 
   /// メニュー・入力欄・通知。
-  static const double m = 14;
+  static const double m = 12;
 
   /// カード・シート。
-  static const double l = 20;
+  static const double l = 16;
 }
 
 /// 作品カードの色。
@@ -120,23 +121,33 @@ abstract final class NoveltyBookPalette {
   static Color accent(String seed) =>
       accents[NoveltyCardPalette._hash(seed) % accents.length];
 
-  /// 表紙の紙の色（明るい画面では色をうすく混ぜた紙、暗い画面では濃い紙）。
-  static Color paper(Color accent, Brightness brightness) =>
-      brightness == Brightness.light
-      ? Color.lerp(const Color(0xFFFBF8F2), accent, 0.15)!
-      : Color.lerp(const Color(0xFF17181B), accent, 0.30)!;
+  /// 作者の色を保ちながら、作品名ごとに紙の濃さを変える。
+  static Color paper(
+    Color accent,
+    Brightness brightness, {
+    String title = '',
+  }) {
+    final variant = NoveltyCardPalette._hash(title) % 7;
+    return brightness == Brightness.light
+        ? Color.lerp(const Color(0xFFFBF4E6), accent, 0.05 + variant * 0.02)!
+        : Color.lerp(const Color(0xFF191918), accent, 0.20 + variant * 0.03)!;
+  }
+
+  /// 題名で決まる装丁模様。表示し直しても変わらない。
+  static int motif(String title) => NoveltyCardPalette._hash(title) % 4;
 
   /// 表紙の題名の色（紙の上で読める濃さ）。
   static Color ink(Color accent, Brightness brightness) =>
       brightness == Brightness.light
-      ? Color.lerp(accent, Colors.black, 0.35)!
-      : const Color(0xFFEDE6D9);
+      ? Color.lerp(accent, const Color(0xFF201A17), 0.62)!
+      : const Color(0xFFF5E9D6);
 
-  /// 帯の色（暗い画面では少し明るくして、紙から浮かせる）。
-  static Color band(Color accent, Brightness brightness) =>
-      brightness == Brightness.light
-      ? accent
-      : Color.lerp(accent, Colors.white, 0.12)!;
+  /// 帯の色。白文字が埋もれないよう、色の明るさを抑える。
+  static Color band(Color accent, Brightness brightness) => Color.lerp(
+    accent,
+    const Color(0xFF171514),
+    brightness == Brightness.light ? 0.26 : 0.32,
+  )!;
 }
 
 /// カードの上に置く、半透明の小さな札（「短編」「ローカル」など）。
@@ -176,29 +187,29 @@ class NoveltyPill extends StatelessWidget {
 
 /// 聴く画面（再生中・続きを聴く）の色。
 ///
-/// Audible のように、聴くための画面は明るいテーマでも暗い舞台にする。
-/// 主役の色は琥珀色（オレンジ寄りの金色）にそろえる。
+/// 聴くための画面は明るいテーマでも暗い舞台にする。
+/// 主役の色は古い真鍮のような金色にそろえる。
 abstract final class NoveltyStage {
   /// 舞台の地（ほぼ黒）。
-  static const background = Color(0xFF0F1013);
+  static const background = Color(0xFF151716);
 
   /// 舞台の上の札。
-  static const surface = Color(0xFF1B1D22);
+  static const surface = Color(0xFF222522);
 
   /// 札の上の、さらに一段明るい面。
-  static const surfaceHigh = Color(0xFF262930);
+  static const surfaceHigh = Color(0xFF30342F);
 
   /// 主役の色（再生ボタン・進み具合）。
-  static const accent = Color(0xFFF5A623);
+  static const accent = Color(0xFFD8B77B);
 
   /// 主役の色の上の文字。
-  static const onAccent = Color(0xFF1C1405);
+  static const onAccent = Color(0xFF211A10);
 
   /// 文字（白より少し落とす）。
-  static const text = Color(0xFFF2F2F4);
+  static const text = Color(0xFFF4EDE0);
 
   /// 控えめな文字。
-  static const textDim = Color(0xFFA4A7B0);
+  static const textDim = Color(0xFFBAB5A9);
 
   /// 舞台用の暗いテーマ（[fontFamily] はアプリの文字）。
   static ThemeData theme({String? fontFamily}) => noveltyTheme(
@@ -220,7 +231,7 @@ abstract final class NoveltyStage {
 
   /// 本の色を混ぜた、舞台の上のほうのにじみ。
   static Color glow(String colorSeed) =>
-      Color.lerp(NoveltyBookPalette.accent(colorSeed), background, 0.35)!;
+      Color.lerp(NoveltyBookPalette.accent(colorSeed), background, 0.62)!;
 }
 
 /// 画面の中の見出し（「タグ」「最近読み終えた本」など）。
@@ -248,8 +259,10 @@ class NoveltySectionTitle extends StatelessWidget {
             child: Text(
               text,
               style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.4,
+                fontFamily: novelBodyFontFamily,
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.3,
               ),
             ),
           ),
@@ -337,6 +350,47 @@ class NoveltyEmptyState extends StatelessWidget {
   }
 }
 
+/// 書斎の紙・インク・臙脂を共通の色にする。
+///
+/// 読書に集中できる低彩度の面と、状態が読める明暗差を両立させる。
+ColorScheme noveltyEditorialScheme(Brightness brightness) {
+  final light = brightness == Brightness.light;
+  return ColorScheme.fromSeed(
+    seedColor: const Color(0xFF794044),
+    brightness: brightness,
+  ).copyWith(
+    primary: light ? const Color(0xFF793D42) : const Color(0xFFE5B4AD),
+    onPrimary: light ? const Color(0xFFFFFAF1) : const Color(0xFF391719),
+    primaryContainer:
+        light ? const Color(0xFFEBD8D2) : const Color(0xFF523033),
+    onPrimaryContainer:
+        light ? const Color(0xFF4B2228) : const Color(0xFFF6DCD5),
+    secondary: light ? const Color(0xFF506453) : const Color(0xFFB5C9AE),
+    tertiary: light ? const Color(0xFF83602E) : const Color(0xFFDEC18D),
+    tertiaryContainer:
+        light ? const Color(0xFFECE0C6) : const Color(0xFF473B29),
+    onTertiaryContainer:
+        light ? const Color(0xFF493517) : const Color(0xFFEFE2C7),
+    surface: light ? const Color(0xFFF9F5EC) : const Color(0xFF191B19),
+    onSurface: light ? const Color(0xFF29251F) : const Color(0xFFF3EBDD),
+    onSurfaceVariant:
+        light ? const Color(0xFF655D52) : const Color(0xFFC5BCAE),
+    surfaceContainerLowest:
+        light ? const Color(0xFFFFFCF5) : const Color(0xFF131513),
+    surfaceContainerLow:
+        light ? const Color(0xFFF3EEE3) : const Color(0xFF202320),
+    surfaceContainer:
+        light ? const Color(0xFFECE6DA) : const Color(0xFF292C28),
+    surfaceContainerHigh:
+        light ? const Color(0xFFE8E0D2) : const Color(0xFF333630),
+    surfaceContainerHighest:
+        light ? const Color(0xFFE0D8C9) : const Color(0xFF3D413A),
+    outline: light ? const Color(0xFF87786A) : const Color(0xFF948E81),
+    outlineVariant:
+        light ? const Color(0xFFD7CDBE) : const Color(0xFF464B44),
+  );
+}
+
 /// アプリのテーマ（明るい・暗いの両方で使う）。
 ThemeData noveltyTheme(ColorScheme scheme, {String? fontFamily}) {
   const medium = BorderRadius.all(Radius.circular(NoveltyRadius.m));
@@ -351,15 +405,18 @@ ThemeData noveltyTheme(ColorScheme scheme, {String? fontFamily}) {
       scrolledUnderElevation: 0,
       titleTextStyle: TextStyle(
         fontFamily: fontFamily,
-        fontSize: 22,
-        fontWeight: FontWeight.w700,
+        fontSize: 21,
+        fontWeight: FontWeight.w600,
         color: scheme.onSurface,
       ),
     ),
     cardTheme: CardThemeData(
       elevation: 0,
       color: scheme.surfaceContainerLow,
-      shape: const RoundedRectangleBorder(borderRadius: large),
+      shape: RoundedRectangleBorder(
+        borderRadius: large,
+        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.60)),
+      ),
     ),
     listTileTheme: const ListTileThemeData(
       shape: RoundedRectangleBorder(borderRadius: medium),
@@ -391,15 +448,15 @@ ThemeData noveltyTheme(ColorScheme scheme, {String? fontFamily}) {
       filled: true,
       fillColor: scheme.surfaceContainerHigh,
       border: const OutlineInputBorder(
-        borderRadius: BorderRadius.all(Radius.circular(999)),
+        borderRadius: medium,
         borderSide: BorderSide.none,
       ),
       enabledBorder: const OutlineInputBorder(
-        borderRadius: BorderRadius.all(Radius.circular(999)),
+        borderRadius: medium,
         borderSide: BorderSide.none,
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: const BorderRadius.all(Radius.circular(999)),
+        borderRadius: medium,
         borderSide: BorderSide(color: scheme.primary, width: 1.5),
       ),
     ),

@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -310,42 +309,30 @@ class _AppWithSettings extends ConsumerWidget {
     final settings = ref.watch(settingsProvider);
 
     return settings.when(
-      data: (settings) => DynamicColorBuilder(
-        builder: (lightDynamic, darkDynamic) {
-          final colorScheme =
-              lightDynamic ??
-              ColorScheme.fromSeed(
-                seedColor: const Color.fromARGB(255, 179, 220, 226),
-              );
-          // 暗いテーマは暗い配色で作る（フォークで修正）
-          final darkColorSchema =
-              darkDynamic ??
-              ColorScheme.fromSeed(
-                seedColor: const Color.fromARGB(255, 179, 220, 226),
-                brightness: Brightness.dark,
-              );
+      data: (settings) {
+        final colorScheme = noveltyEditorialScheme(Brightness.light);
+        final darkColorSchema = noveltyEditorialScheme(Brightness.dark);
 
-          return MaterialApp.router(
-            title: 'Novelty',
-            locale: appLocale,
-            supportedLocales: appSupportedLocales,
-            localizationsDelegates: appLocalizationsDelegates,
-            themeMode: settings.themeMode,
-            // 見た目の決まりは novelty_design.dart（フォークで追加）
-            theme: noveltyTheme(colorScheme, fontFamily: appUiFontFamily),
-            darkTheme: noveltyTheme(
-              darkColorSchema,
-              fontFamily: appUiFontFamily,
+        return MaterialApp.router(
+          title: 'Novelty',
+          locale: appLocale,
+          supportedLocales: appSupportedLocales,
+          localizationsDelegates: appLocalizationsDelegates,
+          themeMode: settings.themeMode,
+          // 見た目の決まりは novelty_design.dart（フォークで追加）
+          theme: noveltyTheme(colorScheme, fontFamily: appUiFontFamily),
+          darkTheme: noveltyTheme(
+            darkColorSchema,
+            fontFamily: appUiFontFamily,
+          ),
+          routerConfig: router,
+          builder: (context, child) => ImportSwapResultHandler(
+            child: DatabaseMaintenanceOverlay(
+              child: NetworkFallbackSnackbar(child: child!),
             ),
-            routerConfig: router,
-            builder: (context, child) => ImportSwapResultHandler(
-              child: DatabaseMaintenanceOverlay(
-                child: NetworkFallbackSnackbar(child: child!),
-              ),
-            ),
-          );
-        },
-      ),
+          ),
+        );
+      },
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (err, stack) => Center(child: Text('Error: $err')),
     );

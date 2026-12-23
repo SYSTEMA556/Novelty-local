@@ -89,166 +89,183 @@ class LibraryPage extends ConsumerWidget {
 
     return DefaultTabController(
       length: 4,
-      child: Scaffold(
-      appBar: AppBar(
-        // Web小説とローカル作品をタブで切り替える
-        bottom: const TabBar(
-          tabs: [
-            Tab(text: 'Web小説'),
-            Tab(text: 'ローカル'),
-            // 長押しで挟んだしおり（フォークで追加）
-            Tab(text: 'しおり'),
-            // 読了・評価・タグの記録（フォークで追加）
-            Tab(text: '記録'),
-          ],
-        ),
-        title: Row(
-          children: [
-            const Text('ライブラリ'),
-            // プロバイダ絞り込み（探索画面と同一のAppBarドロップダウン）
-            // タイトルの残り領域で中央に配置する
-            Expanded(
-              child: Center(
-                child: AppBarSourceDropdown(
-                  sources: NovelSource.values,
-                  selected: filter.source,
-                  allLabel: 'すべて',
-                  onChanged: (source) {
-                    ref
-                        .read(libraryFilterStateProvider.notifier)
-                        .setSource(source);
-                  },
+      child: Builder(
+        builder: (context) {
+          final tabs = DefaultTabController.of(context);
+          return ListenableBuilder(
+            listenable: tabs,
+            // タブの切り替えで本棚の状態は作り直さない。
+            child: TabBarView(
+              children: [
+                Column(
+                  children: [
+                    Expanded(
+                      child: filteredNovelsAsync.when(
+                        data: (novels) {
+                          if (novels.isEmpty) {
+                            // フィルタ適用中の場合はメッセージを変えるなどの配慮も可能だが、
+                            // シンプルに「見つかりません」でも良い。
+                            // ここでは元のメッセージを維持しつつ、フィルタ時は「条件に一致する小説がありません」とするのが親切。
+                            if (libraryNovelsAsync.asData?.value.isNotEmpty ?? false) {
+                              return const NoveltyEmptyState(
+                                icon: Icons.filter_alt_off_outlined,
+                                title: '条件に一致する小説がありません',
+                                message: '右上の絞り込みを外すと、すべて表示されます',
+                              );
+                            }
+                            return NoveltyEmptyState(
+                              icon: Icons.travel_explore,
+                              title: 'ライブラリに小説がありません',
+                              message: '「見つける」のランキングや検索から、\n'
+                                  '気になる作品をライブラリに追加できます',
+                              action: FilledButton.icon(
+                                icon: const Icon(Icons.explore_outlined),
+                                label: const Text('見つけるで探す'),
+                                onPressed: () => const ExploreRoute().go(context),
+                              ),
+                            );
+                          }
+                          return ListView.builder(
+                            itemCount: novels.length,
+                            itemBuilder: (context, index) {
+                              final novel = novels[index];
+
+                              // NovelListTileを使用するため、NovelInfoに変換
+                              final novelData = novel.toModel();
+
+                              return NovelListTile(
+                                item: novelData,
+                                onLongPress: () {
+                                  unawaited(
+                                    showDialog<void>(
+                                      context: context,
+                                      builder: (context) => AlertDialog(
+                                        title: const Text('削除の確認'),
+                                        content: Text('"${novel.title}"をライブラリから削除しますか？'),
+                                        actions: [
+                                          TextButton(
+                                            onPressed: () => Navigator.pop(context),
+                                            child: const Text('キャンセル'),
+                                          ),
+                                          TextButton(
+                                            onPressed: () async {
+                                              await ref
+                                                  .read(novelRepositoryProvider)
+                                                  .removeFromLibrary(
+                                                    novel.source,
+                                                    novel.workId,
+                                                  );
+                                              if (context.mounted) {
+                                                Navigator.pop(context);
+                                                ScaffoldMessenger.of(
+                                                  context,
+                                                ).showSnackBar(
+                                                  const SnackBar(
+                                                    content: Text('ライブラリから削除しました'),
+                                                  ),
+                                                );
+                                              }
+                                            },
+                                            child: const Text('削除'),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  );
+                                },
+                              );
+                            },
+                          );
+                        },
+                        loading: () => const Center(child: CircularProgressIndicator()),
+                        error: (err, stack) => Center(child: Text('Error: $err')),
+                      ),
+                    ),
+                  ],
                 ),
-              ),
+                const LocalLibraryView(),
+                const AllPinsView(),
+                const ReadingRecordView(),
+              ],
             ),
-          ],
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.search),
-            onPressed: () {
-              unawaited(
-                showModalBottomSheet<void>(
-                  context: context,
-                  isScrollControlled: true,
-                  useSafeArea: true,
-                  builder: (context) => SearchModal(
-                    initialQuery: const NovelSearchQuery(),
-                    onSearch: (query) {
-                      Navigator.pop(context);
-                      unawaited(
-                        Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (context) =>
-                                SearchPage(initialQuery: query),
+            builder: (context, child) {
+              // Web 検索・絞り込みは Web タブにだけ置く。
+              // ローカルには専用の検索欄があるので二重にしない。
+              final webTab = tabs.index == 0;
+              return Scaffold(
+                appBar: AppBar(
+                  // Web小説とローカル作品をタブで切り替える
+                  bottom: const TabBar(
+                    tabs: [
+                      Tab(text: 'Web小説'),
+                      Tab(text: 'ローカル'),
+                      // 長押しで挟んだしおり（フォークで追加）
+                      Tab(text: 'しおり'),
+                      // 読了・評価・タグの記録（フォークで追加）
+                      Tab(text: '記録'),
+                    ],
+                  ),
+                  title: webTab ? Row(
+                    children: [
+                      const Text('ライブラリ'),
+                      // プロバイダ絞り込み（探索画面と同一のAppBarドロップダウン）
+                      // タイトルの残り領域で中央に配置する
+                      Expanded(
+                        child: Center(
+                          child: AppBarSourceDropdown(
+                            sources: NovelSource.values,
+                            selected: filter.source,
+                            allLabel: 'すべて',
+                            onChanged: (source) {
+                              ref
+                                  .read(libraryFilterStateProvider.notifier)
+                                  .setSource(source);
+                            },
                           ),
                         ),
-                      );
-                    },
-                  ),
-                ),
-              );
-            },
-          ),
-          IconButton(
-            icon: const Icon(Icons.filter_list),
-            onPressed: showFilterSheet,
-          ),
-        ],
-      ),
-      body: TabBarView(
-        children: [
-      Column(
-        children: [
-          Expanded(
-            child: filteredNovelsAsync.when(
-              data: (novels) {
-                if (novels.isEmpty) {
-                  // フィルタ適用中の場合はメッセージを変えるなどの配慮も可能だが、
-                  // シンプルに「見つかりません」でも良い。
-                  // ここでは元のメッセージを維持しつつ、フィルタ時は「条件に一致する小説がありません」とするのが親切。
-                  if (libraryNovelsAsync.asData?.value.isNotEmpty ?? false) {
-                    return const NoveltyEmptyState(
-                      icon: Icons.filter_alt_off_outlined,
-                      title: '条件に一致する小説がありません',
-                      message: '右上の絞り込みを外すと、すべて表示されます',
-                    );
-                  }
-                  return NoveltyEmptyState(
-                    icon: Icons.travel_explore,
-                    title: 'ライブラリに小説がありません',
-                    message: '「見つける」のランキングや検索から、\n'
-                        '気になる作品をライブラリに追加できます',
-                    action: FilledButton.icon(
-                      icon: const Icon(Icons.explore_outlined),
-                      label: const Text('見つけるで探す'),
-                      onPressed: () => const ExploreRoute().go(context),
-                    ),
-                  );
-                }
-                return ListView.builder(
-                  itemCount: novels.length,
-                  itemBuilder: (context, index) {
-                    final novel = novels[index];
-
-                    // NovelListTileを使用するため、NovelInfoに変換
-                    final novelData = novel.toModel();
-
-                    return NovelListTile(
-                      item: novelData,
-                      onLongPress: () {
+                      ),
+                    ],
+                  ) : const Text('ライブラリ'),
+                  actions: webTab ? [
+                    IconButton(
+                      icon: const Icon(Icons.search),
+                      tooltip: 'Web小説を検索',
+                      onPressed: () {
                         unawaited(
-                          showDialog<void>(
+                          showModalBottomSheet<void>(
                             context: context,
-                            builder: (context) => AlertDialog(
-                              title: const Text('削除の確認'),
-                              content: Text('"${novel.title}"をライブラリから削除しますか？'),
-                              actions: [
-                                TextButton(
-                                  onPressed: () => Navigator.pop(context),
-                                  child: const Text('キャンセル'),
-                                ),
-                                TextButton(
-                                  onPressed: () async {
-                                    await ref
-                                        .read(novelRepositoryProvider)
-                                        .removeFromLibrary(
-                                          novel.source,
-                                          novel.workId,
-                                        );
-                                    if (context.mounted) {
-                                      Navigator.pop(context);
-                                      ScaffoldMessenger.of(
-                                        context,
-                                      ).showSnackBar(
-                                        const SnackBar(
-                                          content: Text('ライブラリから削除しました'),
-                                        ),
-                                      );
-                                    }
-                                  },
-                                  child: const Text('削除'),
-                                ),
-                              ],
+                            isScrollControlled: true,
+                            useSafeArea: true,
+                            builder: (context) => SearchModal(
+                              initialQuery: const NovelSearchQuery(),
+                              onSearch: (query) {
+                                Navigator.pop(context);
+                                unawaited(
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute<void>(
+                                      builder: (context) =>
+                                          SearchPage(initialQuery: query),
+                                    ),
+                                  ),
+                                );
+                              },
                             ),
                           ),
                         );
                       },
-                    );
-                  },
-                );
-              },
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (err, stack) => Center(child: Text('Error: $err')),
-            ),
-          ),
-        ],
-      ),
-          const LocalLibraryView(),
-          const AllPinsView(),
-          const ReadingRecordView(),
-        ],
-      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.filter_list),
+                      tooltip: 'Web小説を絞り込む',
+                      onPressed: showFilterSheet,
+                    ),
+                  ] : null,
+                ),
+                body: child,
+              );
+            },
+          );
+        },
       ),
     );
   }

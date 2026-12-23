@@ -2,12 +2,14 @@
 ///
 /// ローカルの小説には表紙の絵が無い。そこで文庫本の表紙を手本に、
 /// 次のもので「顔」を作る。
-/// - 作者ごとの和の色をうすく混ぜた紙（[NoveltyBookPalette]）
+/// - 作者ごとの和の色と、作品名から決まる固有の装丁模様（[NoveltyBookPalette]）
 /// - 明朝体の縦書きの題名と作者名
 /// - 下の帯：読み具合・評価・文字数と読み終えるまでの目安
 ///
 /// 表紙全体の縦横比は文庫本（105×148mm）に合わせる。
 library;
+
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:novelty/theme/novelty_design.dart';
@@ -185,7 +187,7 @@ class BookCover extends StatelessWidget {
     final theme = Theme.of(context);
     final brightness = theme.brightness;
     final accent = NoveltyBookPalette.accent(colorSeed);
-    final paper = NoveltyBookPalette.paper(accent, brightness);
+    final paper = NoveltyBookPalette.paper(accent, brightness, title: title);
     final ink = NoveltyBookPalette.ink(accent, brightness);
     final band = NoveltyBookPalette.band(accent, brightness);
     final authorText = author;
@@ -194,7 +196,8 @@ class BookCover extends StatelessWidget {
     final detailsText = details;
     final progressValue = progress;
     final rankValue = rank;
-    final spine = Color.lerp(paper, Colors.black, 0.08)!;
+    final spine = Color.lerp(paper, Colors.black, 0.14)!;
+    final edge = Color.lerp(paper, ink, 0.16)!;
 
     return AspectRatio(
       aspectRatio: bookCoverAspectRatio,
@@ -205,26 +208,30 @@ class BookCover extends StatelessWidget {
           ?authorText,
           ?statusText,
           if (ratingValue != null) '評価$ratingValue',
+          if (rankValue != null) 'おすすめ順位$rankValue',
           ?detailsText,
+          if (progressValue != null) '進捗${(progressValue * 100).round()}%',
         ].join('、'),
+        onTap: onTap,
+        onLongPress: onLongPress,
         excludeSemantics: true,
         child: DecoratedBox(
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(NoveltyRadius.s - 4),
+            borderRadius: BorderRadius.circular(4),
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withValues(
-                  alpha: brightness == Brightness.light ? 0.16 : 0.4,
+                  alpha: brightness == Brightness.light ? 0.18 : 0.42,
                 ),
-                blurRadius: 12,
-                offset: const Offset(0, 5),
+                blurRadius: 10,
+                offset: const Offset(1, 4),
               ),
             ],
           ),
           child: Material(
             color: paper,
             clipBehavior: Clip.antiAlias,
-            borderRadius: BorderRadius.circular(NoveltyRadius.s - 4),
+            borderRadius: BorderRadius.circular(4),
             child: InkWell(
               onTap: onTap,
               onLongPress: onLongPress,
@@ -232,96 +239,65 @@ class BookCover extends StatelessWidget {
                 // 左端を少し暗くして、本の「のど」に見せる
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
-                    colors: [spine, paper, paper],
-                    stops: const [0, 0.05, 1],
+                    colors: [spine, paper, paper, edge],
+                    stops: const [0, 0.045, 0.94, 1],
                   ),
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(
-                      child: Padding(
-                        padding: dense
-                            ? const EdgeInsets.fromLTRB(6, 8, 6, 6)
-                            : const EdgeInsets.fromLTRB(10, 12, 10, 8),
-                        child: Stack(
-                          children: [
-                            // 題名（右上から縦書き）
-                            Align(
-                              alignment: Alignment.topRight,
-                              child: VerticalText(
-                                title,
-                                maxColumns: 2,
-                                columnGap: 2,
-                                style: TextStyle(
-                                  fontFamily: novelBodyFontFamily,
-                                  fontSize: dense ? 13 : 17,
-                                  color: ink,
-                                ),
-                              ),
-                            ),
-                            // 作者名（左下に小さく縦書き）
-                            if (authorText != null)
-                              Align(
-                                alignment: Alignment.bottomLeft,
-                                child: FractionallySizedBox(
-                                  heightFactor: 0.62,
-                                  alignment: Alignment.bottomLeft,
-                                  child: Align(
-                                    alignment: Alignment.bottomLeft,
-                                    child: VerticalText(
-                                      authorText,
-                                      style: TextStyle(
-                                        fontFamily: novelBodyFontFamily,
-                                        fontSize: dense ? 9 : 11,
-                                        color: ink.withValues(alpha: 0.72),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            if (rankValue != null)
-                              Align(
-                                alignment: Alignment.topLeft,
-                                child: _RankMark(rankValue, color: band),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    // 帯
-                    ColoredBox(
-                      color: band,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          SizedBox(
-                            height: 3,
-                            child: progressValue == null
-                                ? null
-                                : LinearProgressIndicator(
-                                    value: progressValue,
-                                    color: Colors.white.withValues(alpha: 0.9),
-                                    backgroundColor: Colors.black.withValues(
-                                      alpha: 0.18,
-                                    ),
-                                  ),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final width = constraints.maxWidth;
+                    final compact = dense || width < 88;
+                    final hasDetails = statusText != null ||
+                        ratingValue != null || detailsText != null;
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          child: _CoverFace(
+                            title: title,
+                            author: authorText,
+                            ink: ink,
+                            accent: brightness == Brightness.dark
+                                ? Color.lerp(accent, ink, 0.40)!
+                                : accent,
+                            band: band,
+                            rank: rankValue,
+                            dense: compact,
                           ),
-                          if (dense)
-                            const SizedBox(height: 9)
-                          else
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(8, 5, 8, 7),
-                              child: _BandText(
-                                status: statusText,
-                                rating: ratingValue,
-                                details: detailsText,
+                        ),
+                        // 作品情報は幅が取れる表紙だけ。全情報は支援機能から読める。
+                        ColoredBox(
+                          color: band,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              SizedBox(
+                                height: 2.5,
+                                child: progressValue == null
+                                    ? const ColoredBox(color: Color(0x38FFFFFF))
+                                    : LinearProgressIndicator(
+                                        value: progressValue.clamp(0, 1),
+                                        color: const Color(0xFFF0D5A1),
+                                        backgroundColor: const Color(0x33000000),
+                                      ),
                               ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ],
+                              if (compact || !hasDetails)
+                                SizedBox(height: width < 60 ? 5 : 8)
+                              else
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(8, 5, 8, 6),
+                                  child: _BandText(
+                                    status: statusText,
+                                    rating: ratingValue,
+                                    details: detailsText,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    );
+                  },
                 ),
               ),
             ),
@@ -330,6 +306,208 @@ class BookCover extends StatelessWidget {
       ),
     );
   }
+}
+
+/// 右に題名、左に作者と作品固有の装丁を置く。
+/// 幅を基準に縮めるため、6列の本棚や正方形の設定でも破綻しない。
+class _CoverFace extends StatelessWidget {
+  const _CoverFace({
+    required this.title,
+    required this.author,
+    required this.ink,
+    required this.accent,
+    required this.band,
+    required this.rank,
+    required this.dense,
+  });
+
+  final String title;
+  final String? author;
+  final Color ink;
+  final Color accent;
+  final Color band;
+  final int? rank;
+  final bool dense;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final height = constraints.maxHeight;
+        final inset = (width * 0.075).clamp(3.0, 17.0);
+        final contentWidth = math.max(0.0, width - inset * 2);
+        final columns = width < 64 ? 1 : 2;
+        final titleWidth = contentWidth * 0.62;
+        final titleSize = math.min(
+          dense ? 14.0 : 26.0,
+          math.min(
+            (titleWidth - (columns - 1) * 2) / columns / 1.08,
+            (height - inset * 2) / 1.08,
+          ),
+        ).clamp(5.0, 26.0);
+        final authorSize = (contentWidth * 0.15).clamp(7.0, 12.0);
+        final authorText = author;
+        return Stack(
+          children: [
+            Positioned.fill(
+              child: CustomPaint(
+                painter: _CoverOrnament(
+                  ink: ink,
+                  accent: accent,
+                  motif: NoveltyBookPalette.motif(title),
+                ),
+              ),
+            ),
+            Positioned(
+              top: inset,
+              right: inset,
+              bottom: inset,
+              width: titleWidth,
+              child: Align(
+                alignment: Alignment.topRight,
+                child: VerticalText(
+                  title,
+                  maxColumns: columns,
+                  columnGap: 2,
+                  style: TextStyle(
+                    fontFamily: novelBodyFontFamily,
+                    fontSize: titleSize,
+                    color: ink,
+                  ),
+                ),
+              ),
+            ),
+            if (authorText != null && width >= 42 && height >= 34)
+              Positioned(
+                left: inset,
+                bottom: inset,
+                height: height * 0.44,
+                width: contentWidth * 0.32,
+                child: Align(
+                  alignment: Alignment.bottomLeft,
+                  child: VerticalText(
+                    authorText,
+                    style: TextStyle(
+                      fontFamily: novelBodyFontFamily,
+                      fontSize: authorSize,
+                      color: ink,
+                    ),
+                  ),
+                ),
+              ),
+            if (rank != null && width >= 88 && height >= 80)
+              Positioned(
+                top: inset,
+                left: inset,
+                child: _RankMark(rank!, color: band),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// 装丁用の抽象画。作者の色と作品固有の構図で見分けられるようにする。
+/// 描画は1枚につき数本の線だけで、画像資産や通信を必要としない。
+class _CoverOrnament extends CustomPainter {
+  const _CoverOrnament({
+    required this.ink,
+    required this.accent,
+    required this.motif,
+  });
+
+  final Color ink;
+  final Color accent;
+  final int motif;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    if (w <= 0 || h <= 0) return;
+
+    final fine = Paint()
+      ..color = ink.withValues(alpha: 0.20)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.65;
+    final mark = Paint()
+      ..color = accent.withValues(alpha: 0.72)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.9
+      ..strokeCap = StrokeCap.round;
+    final pale = Paint()..color = accent.withValues(alpha: 0.18);
+
+    final margin = w * 0.045;
+    canvas.drawRect(
+      Rect.fromLTRB(margin, margin, w - margin, h - margin),
+      fine,
+    );
+    // 細い綴じ目と、題名を邪魔しない左側の図案。
+    canvas.drawLine(Offset(w * 0.028, 0), Offset(w * 0.028, h), fine);
+    final area = Rect.fromLTWH(w * 0.09, h * 0.10, w * 0.28, h * 0.34);
+    if (area.width < 10 || area.height < 10) return;
+    canvas.save();
+    canvas.clipRect(area);
+    final center = area.center;
+    final unit = math.min(area.width, area.height);
+    switch (motif) {
+      case 0:
+        // 月と水平線。
+        canvas.drawCircle(center, unit * 0.34, pale);
+        canvas.drawCircle(center, unit * 0.34, mark);
+        for (var i = 0; i < 4; i++) {
+          final y = center.dy + unit * (0.15 + i * 0.12);
+          canvas.drawLine(
+            Offset(area.left + unit * 0.08, y),
+            Offset(area.right - unit * 0.08, y),
+            fine,
+          );
+        }
+      case 1:
+        // 山の稜線。
+        final ridge = Path()
+          ..moveTo(area.left, area.bottom)
+          ..lineTo(area.left, center.dy + unit * 0.2)
+          ..lineTo(center.dx - unit * 0.14, center.dy - unit * 0.3)
+          ..lineTo(center.dx + unit * 0.08, center.dy + unit * 0.02)
+          ..lineTo(area.right, center.dy - unit * 0.18)
+          ..lineTo(area.right, area.bottom)
+          ..close();
+        canvas.drawPath(ridge, pale);
+        canvas.drawPath(ridge, mark);
+      case 2:
+        // 水紋。
+        for (var i = 0; i < 5; i++) {
+          final y = area.top + area.height * (0.15 + i * 0.17);
+          final wave = Path()
+            ..moveTo(area.left, y)
+            ..quadraticBezierTo(center.dx, y - unit * 0.36, area.right, y);
+          canvas.drawPath(wave, i.isEven ? mark : fine);
+        }
+      case 3:
+        // 幾何学の木版模様。
+        for (var i = 0; i < 3; i++) {
+          final y = center.dy + unit * (i - 1) * 0.46;
+          final diamond = Path()
+            ..moveTo(center.dx, y - unit * 0.34)
+            ..lineTo(center.dx + unit * 0.34, y)
+            ..lineTo(center.dx, y + unit * 0.34)
+            ..lineTo(center.dx - unit * 0.34, y)
+            ..close();
+          canvas.drawPath(diamond, i == 1 ? pale : fine);
+          canvas.drawPath(diamond, mark);
+        }
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _CoverOrnament oldDelegate) =>
+      oldDelegate.ink != ink ||
+      oldDelegate.accent != accent ||
+      oldDelegate.motif != motif;
 }
 
 class _BandText extends StatelessWidget {
@@ -358,6 +536,7 @@ class _BandText extends StatelessWidget {
                 Expanded(
                   child: Text(
                     statusText,
+                    textScaler: TextScaler.noScaling,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.labelMedium?.copyWith(
@@ -370,12 +549,18 @@ class _BandText extends StatelessWidget {
               else
                 const Spacer(),
               if (ratingValue != null)
-                Text(
-                  '★' * ratingValue,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: const Color(0xFFFFD37A),
-                    letterSpacing: -0.5,
-                    height: 1.2,
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      '★' * ratingValue,
+                      textScaler: TextScaler.noScaling,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: const Color(0xFFF6DA9F),
+                        letterSpacing: -0.5,
+                        height: 1.2,
+                      ),
+                    ),
                   ),
                 ),
             ],
@@ -383,6 +568,7 @@ class _BandText extends StatelessWidget {
         if (detailsText != null)
           Text(
             detailsText,
+            textScaler: TextScaler.noScaling,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.labelSmall?.copyWith(
@@ -411,6 +597,7 @@ class _RankMark extends StatelessWidget {
       decoration: BoxDecoration(color: color, shape: BoxShape.circle),
       child: Text(
         '$rank',
+        textScaler: TextScaler.noScaling,
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
           color: Colors.white,
           fontWeight: FontWeight.w800,
@@ -447,7 +634,7 @@ class BookSpine extends StatelessWidget {
   Widget build(BuildContext context) {
     final brightness = Theme.of(context).brightness;
     final accent = NoveltyBookPalette.accent(colorSeed);
-    final paper = NoveltyBookPalette.paper(accent, brightness);
+    final paper = NoveltyBookPalette.paper(accent, brightness, title: title);
     final ink = NoveltyBookPalette.ink(accent, brightness);
     final band = NoveltyBookPalette.band(accent, brightness);
     final first = title.characters.isEmpty ? '' : title.characters.first;

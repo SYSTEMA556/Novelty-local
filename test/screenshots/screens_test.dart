@@ -227,6 +227,7 @@ void main() {
     Brightness brightness = Brightness.light,
     Map<String, Object> prefs = const {},
     double textScale = 1,
+    Size logicalSize = const Size(393, 852),
     Future<void> Function(WidgetTester tester)? then,
   }) async {
     // 端末の「文字の大きさ」
@@ -236,17 +237,14 @@ void main() {
     debugPrint('[$name] 本棚を用意');
     await tester.runAsync(() => _writeLibrary(docs));
     debugPrint('[$name] 描く');
-    // スマホ（393×852・3倍）の大きさで描く
+    // スマホと広い画面を同じ3倍の解像度で描く。
     tester.view
-      ..physicalSize = const Size(1179, 2556)
+      ..physicalSize = logicalSize * 3
       ..devicePixelRatio = 3;
     addTearDown(tester.view.reset);
 
     final db = AppDatabase.memory();
-    final scheme = ColorScheme.fromSeed(
-      seedColor: const Color.fromARGB(255, 179, 220, 226),
-      brightness: brightness,
-    );
+    final scheme = noveltyEditorialScheme(brightness);
     // 影を本物と同じようにぼかして描く（テストでは黒い枠になる）
     debugDisableShadows = false;
     await tester.pumpWidget(
@@ -296,8 +294,15 @@ void main() {
     debugPrint('[$name] 済み');
   }
 
-  Future<void> tab(WidgetTester tester, String label) =>
-      tester.tap(find.text(label).first);
+  Future<void> tab(WidgetTester tester, String label) async {
+    await tester.tap(find.text(label).first);
+    await tester.pump(const Duration(milliseconds: 500));
+    if (label == 'ローカル') {
+      expect(find.byTooltip('Web小説を検索'), findsNothing);
+      expect(find.byTooltip('Web小説を絞り込む'), findsNothing);
+      expect(find.byTooltip('テキストファイルを取り込む'), findsOneWidget);
+    }
+  }
 
   const grid = {'local_grid_enabled': true, 'local_grid_columns': 2};
 
@@ -335,6 +340,46 @@ void main() {
       tester,
       '03_library_list',
       const LibraryPage(),
+      then: (t) => tab(t, 'ローカル'),
+    );
+  });
+
+  screen('本棚（高密度・狭い画面）', (tester) async {
+    await shoot(
+      tester,
+      '16_library_dense',
+      const LibraryPage(),
+      prefs: const {
+        'local_grid_enabled': true,
+        'local_grid_columns': 6,
+      },
+      logicalSize: const Size(360, 800),
+      then: (t) => tab(t, 'ローカル'),
+    );
+  });
+
+  screen('本棚（文字拡大）', (tester) async {
+    await shoot(
+      tester,
+      '17_library_large_text',
+      const LibraryPage(),
+      prefs: grid,
+      logicalSize: const Size(360, 800),
+      textScale: 1.6,
+      then: (t) => tab(t, 'ローカル'),
+    );
+  });
+
+  screen('本棚（デスクトップ）', (tester) async {
+    await shoot(
+      tester,
+      '18_library_desktop',
+      const LibraryPage(),
+      prefs: const {
+        'local_grid_enabled': true,
+        'local_grid_columns': 5,
+      },
+      logicalSize: const Size(1100, 760),
       then: (t) => tab(t, 'ローカル'),
     );
   });
@@ -426,6 +471,8 @@ void main() {
       then: (t) async {
         await t.tap(find.text('開く'));
         await t.pumpAndSettle();
+        expect(find.text('停止中'), findsOneWidget);
+        expect(find.byTooltip('再開'), findsOneWidget);
       },
     );
   });
