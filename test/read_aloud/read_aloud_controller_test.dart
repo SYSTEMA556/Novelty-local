@@ -1,10 +1,12 @@
 import 'dart:async';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:narou_parser/narou_parser.dart';
 import 'package:novelty/read_aloud/read_aloud_controller.dart';
 import 'package:novelty/read_aloud/speech_direction.dart';
 import 'package:novelty/read_aloud/speech_document.dart';
+import 'package:novelty/read_aloud/ui/listening_sheet.dart';
 import 'package:novelty/read_aloud/voice_cast.dart';
 
 /// 読み上げを手動で進めるテスト用エンジン。
@@ -258,6 +260,11 @@ void main() {
     expect(VoiceCast.resolve(doc.segments, 1, {'太郎': 'voice'}), isNull);
   });
 
+  test('会話が複数の文に分かれても声を維持する', () {
+    final doc = SpeechDocument.fromElements([PlainText('花子「こんにちは。元気？」')]);
+    expect(VoiceCast.resolve(doc.segments, 2, {'花子': 'voice'}), 'voice');
+  });
+
   test('朗読速度とタイマーを変更・解除できる', () {
     controller
       ..changeSpeed(1.5)
@@ -266,5 +273,33 @@ void main() {
     expect(controller.sleepLabel, contains('一時停止'));
     controller.setSleepMinutes(0);
     expect(controller.sleepLabel, 'スリープタイマー');
+  });
+
+  testWidgets('シークは指を離したときだけ確定する', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => unawaited(
+                showListeningSheet(context, controller),
+              ),
+              child: const Text('朗読'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('朗読'));
+    await tester.pumpAndSettle();
+    final slider = tester.widget<Slider>(find.byType(Slider));
+    slider.onChanged!(1);
+    slider.onChanged!(2);
+    expect(reported, isEmpty);
+    slider.onChangeEnd!(2);
+    await tester.pump();
+    expect(controller.index, 2);
+    expect(reported, hasLength(1));
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 }

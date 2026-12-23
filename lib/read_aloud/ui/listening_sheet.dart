@@ -12,7 +12,7 @@ Future<void> showListeningSheet(
   ReadAloudController controller,
 ) async {
   await VoicevoxModels.refresh();
-  if (!context.mounted) return;
+  if (!context.mounted || controller.isClosed) return;
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -32,6 +32,19 @@ class _Player extends StatefulWidget {
 
 class _PlayerState extends State<_Player> {
   final _name = TextEditingController();
+  double? _preview;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(widget.controller.closed.then((_) {
+      if (!mounted) return;
+      final route = ModalRoute.of(context);
+      if (route != null && route.isActive) {
+        Navigator.of(context).removeRoute(route);
+      }
+    }));
+  }
 
   @override
   void dispose() {
@@ -40,7 +53,12 @@ class _PlayerState extends State<_Player> {
   }
 
   Future<void> _assign(String scope, String name, String? voice) async {
-    if (name.trim().isEmpty) return;
+    if (name.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('先に登場人物名を入力してください')),
+      );
+      return;
+    }
     await VoiceCast.assign(scope, name.trim(), voice);
     if (mounted) setState(_name.clear);
   }
@@ -48,6 +66,7 @@ class _PlayerState extends State<_Player> {
   @override
   Widget build(BuildContext context) {
     final c = widget.controller;
+    if (c.isClosed) return const SizedBox.shrink();
     final scope = c.dictionaryScope;
     final theme = Theme.of(context);
     final voices = voicevoxCharacters.where(
@@ -72,7 +91,11 @@ class _PlayerState extends State<_Player> {
                       width: double.infinity,
                       padding: const EdgeInsets.all(20),
                       child: Text(
-                        c.currentSegment?.text ?? '',
+                        _preview == null
+                            ? c.currentSegment?.text ?? ''
+                            : c.document.segments[_preview!.round()].text,
+                        maxLines: 5,
+                        overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.titleMedium?.copyWith(
                           height: 1.7,
                         ),
@@ -80,12 +103,16 @@ class _PlayerState extends State<_Player> {
                     ),
                   ),
                   Slider(
-                    value: c.index.toDouble(),
+                    value: _preview ?? c.index.toDouble(),
                     max: (c.document.segments.length - 1).clamp(1, 1 << 31)
                         .toDouble(),
                     onChanged: c.document.segments.length < 2
                         ? null
-                        : (v) => c.seekToSegment(v.round()),
+                        : (v) => setState(() => _preview = v),
+                    onChangeEnd: (v) {
+                      setState(() => _preview = null);
+                      if (!c.isClosed) c.seekToSegment(v.round());
+                    },
                   ),
                   Text('残り約${c.remainingMinutes}分 ・ ${c.index + 1}文目'),
                   const SizedBox(height: 12),
@@ -145,7 +172,7 @@ class _PlayerState extends State<_Player> {
             if (scope != null && voices.isNotEmpty) ...[
               const Divider(),
               Text('この作品の配役', style: theme.textTheme.titleMedium),
-              const Text('花子「…」や「…」と花子が、のように名前がある台詞に適用します。'),
+              const Text('例　花子「こんにちは」　名前の入力後、右のアイコンで声を選択。'),
               for (final entry in VoiceCast.forWork(scope).entries)
                 ListTile(
                   title: Text(entry.key),

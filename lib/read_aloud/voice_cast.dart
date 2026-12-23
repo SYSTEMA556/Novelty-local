@@ -44,8 +44,21 @@ class VoiceCast {
     Map<String, String> cast,
   ) {
     if (cast.isEmpty || index < 0 || index >= lines.length) return null;
-    final before = index == 0 ? '' : lines[index - 1].text.trim();
-    final after = index + 1 == lines.length ? '' : lines[index + 1].text.trim();
+    var start = index;
+    var end = index;
+    bool opens(int i) => RegExp('^[「『]').hasMatch(lines[i].text);
+    bool closes(int i) => RegExp(r'[」』]$').hasMatch(lines[i].text);
+    while (start > 0 && !opens(start) && !closes(start - 1)) {
+      if (lines[start].start - lines[start - 1].end > 1) break;
+      start--;
+    }
+    if (!opens(start)) return null;
+    while (end + 1 < lines.length && !closes(end) && !opens(end + 1)) {
+      if (lines[end + 1].start - lines[end].end > 1) break;
+      end++;
+    }
+    final before = start == 0 ? '' : lines[start - 1].text.trim();
+    final after = end + 1 == lines.length ? '' : lines[end + 1].text.trim();
     for (final entry in cast.entries) {
       final name = entry.key;
       if (name.isEmpty) continue;

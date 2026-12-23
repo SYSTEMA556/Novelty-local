@@ -125,7 +125,7 @@ class ReadAloudBar extends StatelessWidget {
                   ),
                   icon: const Icon(Icons.expand_less),
                   label: Text(
-                    '${controller.index + 1} / $total 文',
+                    '朗読 ${controller.index + 1}/$total',
                   style: theme.textTheme.labelMedium?.copyWith(
                     color: scheme.onSurfaceVariant,
                     fontFeatures: const [FontFeature.tabularFigures()],

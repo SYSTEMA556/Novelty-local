@@ -302,8 +302,15 @@ class ReadAloudController extends ChangeNotifier {
         _narrationVoice;
   }
 
-  Timer? _sleep;
-  DateTime? _deadline;
+  static Timer? _sleep;
+  static DateTime? _deadline;
+  final _closed = Completer<void>();
+
+  /// 画面が別の朗読に切り替わったら操作を終了する。
+  Future<void> get closed => _closed.future;
+
+  /// 破棄された画面に再接続しないための印。
+  bool get isClosed => _closed.isCompleted;
 
   /// 今の作品の一時的な速度倍率。
   double get speed => _rate * 2;
@@ -330,7 +337,7 @@ class ReadAloudController extends ChangeNotifier {
     return "${time.hour}:${time.minute.toString().padLeft(2, '0')} に一時停止";
   }
 
-  /// この朗読を指定分後に一時停止する。
+  /// 再生中の朗読を指定分後に一時停止する。
   void setSleepMinutes(int minutes) {
     _sleep?.cancel();
     _deadline = null;
@@ -339,7 +346,7 @@ class ReadAloudController extends ChangeNotifier {
       _deadline = DateTime.now().add(duration);
       _sleep = Timer(duration, () {
         _deadline = null;
-        if (identical(_active, this)) unawaited(pause());
+        unawaited(_active?.pause());
       });
     }
     notifyListeners();
@@ -554,7 +561,7 @@ class ReadAloudController extends ChangeNotifier {
 
   @override
   void dispose() {
-    _sleep?.cancel();
+    _closed.complete();
     if (identical(_active, this)) _active = null;
     onDisposed?.call(this);
     _generation++;
