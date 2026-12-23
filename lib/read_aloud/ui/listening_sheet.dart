@@ -73,7 +73,9 @@ class _PlayerState extends State<_Player> {
                       padding: const EdgeInsets.all(20),
                       child: Text(
                         c.currentSegment?.text ?? '',
-                        style: theme.textTheme.titleMedium?.copyWith(height: 1.7),
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          height: 1.7,
+                        ),
                       ),
                     ),
                   ),
@@ -98,7 +100,9 @@ class _PlayerState extends State<_Player> {
                       IconButton.filled(
                         iconSize: 36,
                         tooltip: c.isPlaying ? '一時停止' : '再開',
-                        icon: Icon(c.isPlaying ? Icons.pause : Icons.play_arrow),
+                        icon: Icon(
+                          c.isPlaying ? Icons.pause : Icons.play_arrow,
+                        ),
                         onPressed: () => unawaited(
                           c.isPlaying ? c.pause() : c.resume(),
                         ),
@@ -145,7 +149,9 @@ class _PlayerState extends State<_Player> {
               for (final entry in VoiceCast.forWork(scope).entries)
                 ListTile(
                   title: Text(entry.key),
-                  subtitle: Text(voicevoxCharacterOf(entry.value)?.name ?? '未設定'),
+                  subtitle: Text(
+                    voicevoxCharacterOf(entry.value)?.name ?? '未設定',
+                  ),
                   trailing: IconButton(
                     tooltip: '解除',
                     icon: const Icon(Icons.close),

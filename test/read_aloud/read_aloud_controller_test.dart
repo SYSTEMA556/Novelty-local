@@ -5,6 +5,7 @@ import 'package:narou_parser/narou_parser.dart';
 import 'package:novelty/read_aloud/read_aloud_controller.dart';
 import 'package:novelty/read_aloud/speech_direction.dart';
 import 'package:novelty/read_aloud/speech_document.dart';
+import 'package:novelty/read_aloud/voice_cast.dart';
 
 /// 読み上げを手動で進めるテスト用エンジン。
 class FakeEngine implements SpeechEngine {
@@ -249,5 +250,21 @@ void main() {
     await pumpEventQueue();
     expect(e.prefetched, ['二つ目。', '三つ目。', '四つ目。']);
     c.dispose();
+  });
+
+  test('明示された名前だけ配役を使う', () {
+    final doc = SpeechDocument.fromElements([PlainText('花子「こんにちは」')]);
+    expect(VoiceCast.resolve(doc.segments, 1, {'花子': 'voice'}), 'voice');
+    expect(VoiceCast.resolve(doc.segments, 1, {'太郎': 'voice'}), isNull);
+  });
+
+  test('朗読速度とタイマーを変更・解除できる', () {
+    controller
+      ..changeSpeed(1.5)
+      ..setSleepMinutes(15);
+    expect(controller.speed, 1.5);
+    expect(controller.sleepLabel, contains('一時停止'));
+    controller.setSleepMinutes(0);
+    expect(controller.sleepLabel, 'スリープタイマー');
   });
 }

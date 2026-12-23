@@ -27,6 +27,17 @@ void main() {
     return file.path;
   }
 
+  test('SQLite索引は既存本棚から復元され削除も反映する', () async {
+    final path = writeSource('作品.txt', utf8.encode('ある日のこと。'));
+    await store.importFiles([path]);
+    final work = (await store.loadWorks()).single;
+    expect(await store.findWork(work.id), work);
+    expect(File(p.join(store.rootDir.path, 'index.json.sqlite')).existsSync(),
+        isTrue);
+    await store.deleteWorks({work.id});
+    expect(await store.findWork(work.id), isNull);
+  });
+
   group('idForFileName', () {
     test('同じファイル名なら同じID、異なれば異なるIDになる', () {
       final a1 = LocalLibraryStore.idForFileName('作品A.txt');

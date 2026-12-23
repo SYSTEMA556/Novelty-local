@@ -1069,7 +1069,9 @@ class _VoicevoxDiskCacheState extends ConsumerState<_VoicevoxDiskCache> {
                       value: limit,
                       isExpanded: true,
                       items: [
-                        for (final mb in {100, 300, 1000, 4096, 8192, 16384, limit})
+                        for (final mb in {
+                          100, 300, 1000, 4096, 8192, 16384, limit,
+                        })
                           DropdownMenuItem(
                             value: mb,
                             child: Text('保存上限 $mb MB'),
