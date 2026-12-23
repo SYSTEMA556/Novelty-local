@@ -37,10 +37,10 @@ const backupFormatVersion = 1;
 class LocalBackupSummary {
   /// コンストラクタ。
   const LocalBackupSummary({
-    this.cast,
     required this.files,
     required this.mergedWorks,
     required this.createdAt,
+    this.cast,
   });
 
   /// 配役のJSON。旧形式では null。
@@ -217,7 +217,8 @@ Future<LocalBackupSummary?> importLocalBackup() async {
   if (path == null) return null;
   final documents = await getApplicationDocumentsDirectory();
   try {
-    final result = restoreLocalBackup(documents, await File(path).readAsBytes());
+    final bytes = await File(path).readAsBytes();
+    final result = restoreLocalBackup(documents, bytes);
     await VoiceCast.restore(result.cast);
     return result;
   } finally {
