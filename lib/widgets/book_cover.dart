@@ -111,6 +111,8 @@ class _VerticalChar extends StatelessWidget {
     final text = Text(
       char,
       textAlign: TextAlign.center,
+      // 表紙の文字は絵の一部。端末の文字を大きくしても、マスからはみ出さない
+      textScaler: TextScaler.noScaling,
       style: style.copyWith(height: 1),
     );
     if (_rotated.contains(char)) {
@@ -463,6 +465,7 @@ class BookSpine extends StatelessWidget {
                 child: Center(
                   child: Text(
                     first,
+                    textScaler: TextScaler.noScaling,
                     style: TextStyle(
                       fontFamily: novelBodyFontFamily,
                       fontSize: 18 * size,

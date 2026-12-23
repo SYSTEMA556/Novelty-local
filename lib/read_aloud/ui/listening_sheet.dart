@@ -193,11 +193,13 @@ class _PlayerState extends State<_Player> {
             return LayoutBuilder(
               builder: (context, constraints) {
                 final height = constraints.maxHeight;
+                // 文字を大きくしているときは、表紙を小さくして文に場所をゆずる
+                final textScale = MediaQuery.textScalerOf(context).scale(1);
                 // 上：表紙・題名・いま読んでいる文
                 final about = _About(
                   controller: c,
                   colorSeed: seed,
-                  coverWidth: (height * 0.23).clamp(96, 260),
+                  coverWidth: (height * 0.23 / textScale).clamp(96, 260),
                   text: shownText,
                   previewing: _preview != null,
                   onTapCover: () => _tap(
