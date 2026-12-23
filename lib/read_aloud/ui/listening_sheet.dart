@@ -70,6 +70,7 @@ class _PlayerState extends State<_Player> {
     if (c.isClosed) return const SizedBox.shrink();
     final scope = c.dictionaryScope;
     final theme = Theme.of(context);
+    final large = MediaQuery.textScalerOf(context).scale(16) >= 20;
     final cast = scope == null
         ? const <String, String>{}
         : VoiceCast.forWork(scope);
@@ -86,42 +87,17 @@ class _PlayerState extends State<_Player> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(c.mediaTitle ?? '朗読', style: theme.textTheme.titleLarge),
+            Text(
+              c.mediaTitle ?? '朗読',
+              style: theme.textTheme.titleLarge,
+              maxLines: large ? 1 : 2,
+              overflow: TextOverflow.ellipsis,
+            ),
             ListenableBuilder(
               listenable: c,
               builder: (context, _) => Column(
                 children: [
                   const SizedBox(height: 16),
-                  Card.filled(
-                    child: Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(20),
-                      child: Text(
-                        _preview == null
-                            ? c.currentSegment?.text ?? ''
-                            : c.document.segments[_preview!.round()].text,
-                        maxLines: 5,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          height: 1.7,
-                        ),
-                      ),
-                    ),
-                  ),
-                  Slider(
-                    value: _preview ?? c.index.toDouble(),
-                    max: (c.document.segments.length - 1).clamp(1, 1 << 31)
-                        .toDouble(),
-                    onChanged: c.document.segments.length < 2
-                        ? null
-                        : (v) => setState(() => _preview = v),
-                    onChangeEnd: (v) {
-                      setState(() => _preview = null);
-                      if (!c.isClosed) c.seekToSegment(v.round());
-                    },
-                  ),
-                  Text('残り約${c.remainingMinutes}分 ・ ${c.index + 1}文目'),
-                  const SizedBox(height: 12),
                   Wrap(
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
@@ -147,17 +123,6 @@ class _PlayerState extends State<_Player> {
                       ),
                     ],
                   ),
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      for (final rate in [0.8, 1.0, 1.2, 1.5, 2.0])
-                        ChoiceChip(
-                          label: Text('$rate倍'),
-                          selected: c.speed == rate,
-                          onSelected: (_) => c.changeSpeed(rate),
-                        ),
-                    ],
-                  ),
                   PopupMenuButton<int>(
                     onSelected: c.setSleepMinutes,
                     itemBuilder: (_) => [
@@ -171,6 +136,47 @@ class _PlayerState extends State<_Player> {
                       leading: const Icon(Icons.bedtime_outlined),
                       title: Text(c.sleepLabel),
                     ),
+                  ),
+                  Card.filled(
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(20),
+                      child: Text(
+                        _preview == null
+                            ? c.currentSegment?.text ?? ''
+                            : c.document.segments[_preview!.round()].text,
+                        maxLines: large ? 2 : 5,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          height: 1.7,
+                        ),
+                      ),
+                    ),
+                  ),
+                  Slider(
+                    value: _preview ?? c.index.toDouble(),
+                    max: (c.document.segments.length - 1).clamp(1, 1 << 31)
+                        .toDouble(),
+                    onChanged: c.document.segments.length < 2
+                        ? null
+                        : (v) => setState(() => _preview = v),
+                    onChangeEnd: (v) {
+                      setState(() => _preview = null);
+                      if (!c.isClosed) c.seekToSegment(v.round());
+                    },
+                  ),
+                  Text('残り約${c.remainingMinutes}分 ・ ${c.index + 1}文目'),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final rate in [0.8, 1.0, 1.2, 1.5, 2.0])
+                        ChoiceChip(
+                          label: Text('$rate倍'),
+                          selected: c.speed == rate,
+                          onSelected: (_) => c.changeSpeed(rate),
+                        ),
+                    ],
                   ),
                 ],
               ),

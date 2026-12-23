@@ -41,7 +41,11 @@ class LocalBackupSummary {
     required this.mergedWorks,
     required this.createdAt,
     this.cast,
+    this.castFailed = false,
   });
+
+  /// ファイルの復元後に配役の保存だけが失敗したか。
+  final bool castFailed;
 
   /// 配役のJSON。旧形式では null。
   final String? cast;
@@ -229,7 +233,16 @@ Future<LocalBackupSummary?> importLocalBackup() async {
   try {
     final bytes = await File(path).readAsBytes();
     final result = restoreLocalBackup(documents, bytes);
-    await VoiceCast.restore(result.cast);
+    try {
+      await VoiceCast.restore(result.cast);
+    } on Object {
+      return LocalBackupSummary(
+        files: result.files,
+        mergedWorks: result.mergedWorks,
+        createdAt: result.createdAt,
+        castFailed: true,
+      );
+    }
     return result;
   } finally {
     try {

@@ -11,7 +11,14 @@ import 'package:novelty/read_aloud/voice_cast.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// 読み上げを手動で進めるテスト用エンジン。
-class FakeEngine implements SpeechEngine {
+class FakeEngine implements SpeechEngine, PrefetchControl {
+  int cancelled = 0;
+
+  @override
+  void cancelPrefetch() {
+    cancelled++;
+  }
+
   final spoken = <String>[];
   Completer<void>? _current;
   int stopCount = 0;
@@ -264,6 +271,29 @@ void main() {
   test('会話が複数の文に分かれても声を維持する', () {
     final doc = SpeechDocument.fromElements([PlainText('花子「こんにちは。元気？」')]);
     expect(VoiceCast.resolve(doc.segments, 2, {'花子': 'voice'}), 'voice');
+  });
+
+  test('速度変更は再生を止めず、先読みだけを一度取り消す', () async {
+    unawaited(controller.playFrom(0));
+    await pumpEventQueue();
+    final stops = engine.stopCount;
+    controller
+      ..changeSpeed(1.5)
+      ..changeSpeed(1.5);
+    expect(engine.cancelled, 1);
+    expect(engine.stopCount, stops);
+    expect(controller.isPlaying, isTrue);
+    await engine.finish();
+    expect(engine.applied.last.$1.rate, 0.75);
+  });
+
+  testWidgets('待機中も予約時刻に表示を更新する', (tester) async {
+    var label = '';
+    controller
+      ..addListener(() => label = controller.sleepLabel)
+      ..setSleepMinutes(1);
+    await tester.pump(const Duration(minutes: 1));
+    expect(label, 'スリープタイマー');
   });
 
   test('朗読速度とタイマーを変更・解除できる', () {

@@ -263,9 +263,24 @@ String describeVoicevoxError(Object error) {
 }
 
 /// VOICEVOX で声を作って読むエンジン。
-class VoicevoxEngine implements SpeechEngine {
+class VoicevoxEngine implements SpeechEngine, PrefetchControl {
   VoicevoxRequest? _next;
   int _generation = 0;
+  int _prefetchEpoch = 0;
+
+  @override
+  void cancelPrefetch() {
+    _prefetchEpoch++;
+    unawaited(_cancelPending());
+  }
+
+  Future<void> _cancelPending() async {
+    try {
+      await VoicevoxBridge.cancelPending();
+    } on Object catch (e) {
+      debugPrint('先読みを取り消せませんでした: $e');
+    }
+  }
 
   // 今読む文の「声を作って」を Android へ送ったら完了する。
   // 先読みはこれを待ってから送る（先読みが先に始まって今読む文を待たせないため）。
@@ -396,6 +411,7 @@ class VoicevoxEngine implements SpeechEngine {
   }) async {
     try {
       final generation = _generation;
+      final epoch = _prefetchEpoch;
       // 今読む文を先に送る。来なくても少し待ったら先読みを始める
       await _dispatched?.future.timeout(
         const Duration(seconds: 3),
@@ -404,7 +420,7 @@ class VoicevoxEngine implements SpeechEngine {
       // 長い文は分けて作るので、先読みも最初の一切れだけ作っておく
       // （英単語は読む時と同じくカタカナにしておかないと、先読みが無駄になる）
       final spoken = await VoicevoxBridge.readEnglish(text);
-      if (generation != _generation) return;
+      if (generation != _generation || epoch != _prefetchEpoch) return;
       await VoicevoxBridge.prefetch(
         VoicevoxRequest.of(
           splitForVoicevox(spoken).first,
@@ -498,7 +514,7 @@ class VoicevoxEngine implements SpeechEngine {
 ///
 /// 地の文は端末の声、台詞は VOICEVOX、のように混ぜることもできる。
 /// VOICEVOX が使えない（部品が無い・準備に失敗した）ときは端末の声で読む。
-class CompositeSpeechEngine implements SpeechEngine {
+class CompositeSpeechEngine implements SpeechEngine, PrefetchControl {
   /// コンストラクタ。
   CompositeSpeechEngine({SpeechEngine? system, SpeechEngine? voicevox})
     : _system = system ?? FlutterTtsEngine(),
@@ -512,6 +528,15 @@ class CompositeSpeechEngine implements SpeechEngine {
   // （毎文やり直して一瞬で読み飛ばすのを防ぐ）
   bool _voicevoxBroken = false;
   int _session = 0;
+  int _prefetchEpoch = 0;
+
+  @override
+  void cancelPrefetch() {
+    _prefetchEpoch++;
+    if (_voicevox case final PrefetchControl engine) {
+      engine.cancelPrefetch();
+    }
+  }
 
   // 端末の声へ切り替えるときに設定し直すため、最後の値を覚えておく
   SpeechProsody? _lastProsody;
@@ -554,7 +579,10 @@ class CompositeSpeechEngine implements SpeechEngine {
     int ahead = 1,
   }) async {
     final session = _session;
-    if (await _useVoicevox(voice) && session == _session) {
+    final epoch = _prefetchEpoch;
+    if (await _useVoicevox(voice) &&
+        session == _session &&
+        epoch == _prefetchEpoch) {
       await _voicevox.prefetch(
         text,
         prosody,

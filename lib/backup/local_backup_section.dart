@@ -77,6 +77,7 @@ class LocalDataBackupSection extends ConsumerWidget {
               '${summary.files} 個のデータを戻しました',
               if (summary.mergedWorks > 0)
                 '（作品名などの手直し ${summary.mergedWorks} 件）',
+              if (summary.castFailed) '。配役だけ保存できず、以前の設定を維持しました。',
             ].join(),
           ),
         ),

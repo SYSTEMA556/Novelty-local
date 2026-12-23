@@ -22,6 +22,12 @@ import 'package:novelty/read_aloud/voice_cast.dart';
 import 'package:novelty/read_aloud/voicevox/voicevox_engine.dart';
 import 'package:novelty/read_aloud/voicevox/voicevox_models.dart';
 
+/// 現在の発話を止めずに先読みを破棄できるエンジン。
+abstract interface class PrefetchControl {
+  /// 未処理の先読みを取り消す。
+  void cancelPrefetch();
+}
+
 /// 読み上げエンジン（端末の音声合成）の抽象。
 ///
 /// テストで差し替えられるよう、使う機能だけを切り出している。
@@ -321,7 +327,13 @@ class ReadAloudController extends ChangeNotifier {
 
   /// 次の文から速度を変える。
   void changeSpeed(double value) {
-    _rate = (value / 2).clamp(0.1, 1.0);
+    final nextRate = (value / 2).clamp(0.1, 1.0);
+    if (_rate == nextRate) return;
+    _rate = nextRate;
+    if (_engine case final PrefetchControl engine
+        when identical(_active, this)) {
+      engine.cancelPrefetch();
+    }
     notifyListeners();
   }
 
@@ -347,10 +359,21 @@ class ReadAloudController extends ChangeNotifier {
     _deadline = null;
     if (minutes > 0) {
       final duration = Duration(minutes: minutes);
+      final owner = WeakReference(this);
       _deadline = DateTime.now().add(duration);
       _sleep = Timer(duration, () {
         _deadline = null;
-        unawaited(_active?.pause());
+        _sleep = null;
+        final active = _active;
+        if (active != null && active.isPlaying) {
+          unawaited(active.pause());
+        } else {
+          active?.notifyListeners();
+        }
+        final source = owner.target;
+        if (source != null && source != active && !source.isClosed) {
+          source.notifyListeners();
+        }
       });
     }
     notifyListeners();

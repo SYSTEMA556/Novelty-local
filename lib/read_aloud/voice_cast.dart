@@ -8,6 +8,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 class VoiceCast {
   VoiceCast._();
 
+  static final _opening = RegExp('^[「『]');
+  static final _closing = RegExp(r'[」』]$');
+
   static const _key = 'reader.cast.v1';
   static final _works = <String, Map<String, String>>{};
 
@@ -92,8 +95,8 @@ class VoiceCast {
     if (cast.isEmpty || index < 0 || index >= lines.length) return null;
     var start = index;
     var end = index;
-    bool opens(int i) => RegExp('^[「『]').hasMatch(lines[i].text);
-    bool closes(int i) => RegExp(r'[」』]$').hasMatch(lines[i].text);
+    bool opens(int i) => _opening.hasMatch(lines[i].text);
+    bool closes(int i) => _closing.hasMatch(lines[i].text);
     while (start > 0 && !opens(start) && !closes(start - 1)) {
       if (lines[start].start - lines[start - 1].end > 1) break;
       start--;
