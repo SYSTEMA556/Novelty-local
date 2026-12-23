@@ -26,6 +26,7 @@ class AppSettings {
     this.ttsDialogueVoice = '',
     this.ttsPerformance = 1,
     this.ttsCacheMb = 300,
+    this.downloadIntervalSec = 1,
     this.colorTheme = ReaderColorTheme.system,
     this.tapZoneEnabled = false,
     this.tapZoneLayout = TapZoneLayout.sides,
@@ -98,6 +99,9 @@ class AppSettings {
   /// 作った声を端末に残しておく上限（MB）。
   final int ttsCacheMb;
 
+  /// 一括ダウンロードで、1話ごとにあける間隔（秒）。
+  final int downloadIntervalSec;
+
   /// 本文の色調。
   final ReaderColorTheme colorTheme;
 
@@ -169,6 +173,7 @@ class AppSettings {
     String? ttsDialogueVoice,
     int? ttsPerformance,
     int? ttsCacheMb,
+    int? downloadIntervalSec,
     ReaderColorTheme? colorTheme,
     bool? tapZoneEnabled,
     TapZoneLayout? tapZoneLayout,
@@ -200,6 +205,7 @@ class AppSettings {
       ttsDialogueVoice: ttsDialogueVoice ?? this.ttsDialogueVoice,
       ttsPerformance: ttsPerformance ?? this.ttsPerformance,
       ttsCacheMb: ttsCacheMb ?? this.ttsCacheMb,
+      downloadIntervalSec: downloadIntervalSec ?? this.downloadIntervalSec,
       colorTheme: colorTheme ?? this.colorTheme,
       tapZoneEnabled: tapZoneEnabled ?? this.tapZoneEnabled,
       tapZoneLayout: tapZoneLayout ?? this.tapZoneLayout,
@@ -237,6 +243,7 @@ class Settings extends _$Settings {
   static const _ttsDialogueVoiceKey = 'tts_dialogue_voice';
   static const _ttsPerformanceKey = 'tts_performance';
   static const _ttsCacheMbKey = 'tts_cache_mb';
+  static const _downloadIntervalSecKey = 'download_interval_sec';
   static const _colorThemeKey = 'reader_color_theme';
   static const _tapZoneEnabledKey = 'tap_zone_enabled';
   static const _tapZoneLayoutKey = 'tap_zone_layout';
@@ -296,6 +303,8 @@ class Settings extends _$Settings {
     final ttsDialogueVoice = await repo.getString(_ttsDialogueVoiceKey) ?? '';
     final ttsPerformance = await repo.getInt(_ttsPerformanceKey) ?? 1;
     final ttsCacheMb = await repo.getInt(_ttsCacheMbKey) ?? 300;
+    final downloadIntervalSec =
+        (await repo.getInt(_downloadIntervalSecKey) ?? 1).clamp(1, 10);
     final colorTheme = ReaderColorTheme.fromName(
       await repo.getString(_colorThemeKey),
     );
@@ -334,6 +343,7 @@ class Settings extends _$Settings {
       ttsDialogueVoice: ttsDialogueVoice,
       ttsPerformance: ttsPerformance,
       ttsCacheMb: ttsCacheMb,
+      downloadIntervalSec: downloadIntervalSec,
       colorTheme: colorTheme,
       tapZoneEnabled: tapZoneEnabled,
       tapZoneLayout: tapZoneLayout,
@@ -404,6 +414,13 @@ class Settings extends _$Settings {
     'tts cache',
     (repo) => repo.setInt(_ttsCacheMbKey, mb),
     (s) => s.copyWith(ttsCacheMb: mb),
+  );
+
+  /// 一括ダウンロードで、1話ごとにあける間隔（秒）を保存する。
+  Future<void> setDownloadIntervalSec(int seconds) => _save(
+    'download interval',
+    (repo) => repo.setInt(_downloadIntervalSecKey, seconds),
+    (s) => s.copyWith(downloadIntervalSec: seconds),
   );
 
   /// 本文の色調を設定する。

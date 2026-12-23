@@ -6,7 +6,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [feat/local-text-file, feature/phase7-editorial-design]
+    branches: [feat/local-text-file, 'review/**']
   workflow_dispatch:
 
 concurrency:

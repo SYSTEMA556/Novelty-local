@@ -182,10 +182,10 @@ class NovelListTile extends HookWidget {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      // ライブラリ登録状態のハートアイコン
+                      // ライブラリに入れた印（ハートはサイトの評価に見えるので使わない）
                       if (enrichedData?.isInLibrary ?? false) ...[
                         Icon(
-                          Icons.favorite,
+                          Icons.library_add_check,
                           size: 16,
                           color: Theme.of(context).colorScheme.primary,
                         ),

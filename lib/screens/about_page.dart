@@ -48,11 +48,26 @@ class _AboutPageState extends State<AboutPage> {
           const SizedBox(height: 32),
           ListTile(
             title: const Text('更新情報'),
-            onTap: () => _launchUrl('https://github.com/L4Ph/Novelty/releases'),
+            onTap: () => _launchUrl(
+              'https://github.com/SYSTEMA556/Novelty-local/releases/tag/apk-latest',
+            ),
           ),
           ListTile(
             title: const Text('ソースコード'),
+            onTap: () =>
+                _launchUrl('https://github.com/SYSTEMA556/Novelty-local'),
+          ),
+          ListTile(
+            title: const Text('元のアプリ Novelty（L4Ph 氏）'),
+            subtitle: const Text('このアプリは、これに機能を足した非公式の改造版です'),
             onTap: () => _launchUrl('https://github.com/L4Ph/Novelty'),
+          ),
+          ListTile(
+            title: const Text('読み上げの声・同梱物の表記'),
+            subtitle: const Text('VOICEVOX ほか'),
+            onTap: () => _launchUrl(
+              'https://github.com/SYSTEMA556/Novelty-local/blob/feat/local-text-file/THIRD_PARTY_NOTICES.md',
+            ),
           ),
           ListTile(
             title: const Text('ライセンス'),

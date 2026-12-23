@@ -4,8 +4,7 @@
 /// 決まりを先に作り、画面ごとにばらばらな数字を書かないようにする。
 /// - 余白: [NoveltySpace]（4・8・12・16・24）
 /// - 角の丸み: [NoveltyRadius]（小 8・中 12・大 16）
-/// - 作品カードの色: [NoveltyCardPalette]（ジャンルや作者で色の系統、作品で少しずらす）
-/// - 本の表紙の色: [NoveltyBookPalette]（文庫本のように、作者ごとの和の色）
+/// - 本の表紙・作品カードの色: [NoveltyBookPalette]（作者やジャンルごとの和の色）
 /// - テーマ: [noveltyTheme]（カード・メニュー・通知・入力欄などをまとめて整える）
 library;
 
@@ -42,12 +41,12 @@ abstract final class NoveltyRadius {
   static const double l = 16;
 }
 
-/// 作品カードの色。
+/// 本の表紙の色（ローカル本棚の表紙・一覧の背表紙で使う）。
 ///
-/// 小説には表紙の絵が無いので、色で見分けられるようにする。
-/// ジャンル（ローカルは作者）で色の系統を決め、題名で少しだけずらす。
-/// 同じジャンルが並ぶランキングでも、カードが一色に塗りつぶされない。
-abstract final class NoveltyCardPalette {
+/// 新潮文庫が作家ごとに背の色を決めているのにならい、作者ごとに
+/// 和の色を1つ割り当てる。ランダムな色相だと黄緑や赤紫のような
+/// 落ち着かない色が出るので、あらかじめ選んだ12色から選ぶ。
+abstract final class NoveltyBookPalette {
   static int _hash(String text) {
     // FNV-1a（同じ文字列なら毎回同じ値）
     var hash = 0x811c9dc5;
@@ -57,50 +56,6 @@ abstract final class NoveltyCardPalette {
     return hash;
   }
 
-  /// カードの地の色（白い文字が読める暗さ）。
-  ///
-  /// 色の系統は本の表紙と同じ和の12色から選び（[NoveltyBookPalette]）、
-  /// 色相を少しだけずらす。ランダムな色相だと黄緑や赤紫が混ざって落ち着かない。
-  static Color base(String seed, {String? variant}) {
-    final h = _hash(seed);
-    final accent = NoveltyBookPalette
-        .accents[h % NoveltyBookPalette.accents.length];
-    final hsl = HSLColor.fromColor(accent);
-    final v = variant == null || variant.isEmpty ? h >> 8 : _hash(variant);
-    // 色相を ±8°、明るさを少しずらす
-    final shift = (v % 17) - 8;
-    final light = 0.27 + (v ~/ 17 % 7) * 0.012;
-    return HSLColor.fromAHSL(
-      1,
-      (hsl.hue + shift) % 360,
-      hsl.saturation.clamp(0.25, 0.5),
-      light,
-    ).toColor();
-  }
-
-  /// カードの背景（左上から右下へ、少し暗くなる）。
-  static Gradient gradient(String seed, {String? variant}) {
-    final color = base(seed, variant: variant);
-    final hsl = HSLColor.fromColor(color);
-    return LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: [
-        hsl.withLightness((hsl.lightness + 0.06).clamp(0, 1)).toColor(),
-        color,
-        hsl.withLightness(0.14).withHue((hsl.hue + 18) % 360).toColor(),
-      ],
-      stops: const [0, 0.45, 1],
-    );
-  }
-}
-
-/// 本の表紙の色（ローカル本棚の表紙・一覧の背表紙で使う）。
-///
-/// 新潮文庫が作家ごとに背の色を決めているのにならい、作者ごとに
-/// 和の色を1つ割り当てる。ランダムな色相だと黄緑や赤紫のような
-/// 落ち着かない色が出るので、あらかじめ選んだ12色から選ぶ。
-abstract final class NoveltyBookPalette {
   /// 選んだ12色（藍・臙脂・深緑・黄土・鼠・紫紺・焦茶・浅葱・柿・鶯・葡萄・青磁）。
   static const accents = [
     Color(0xFF2E4B71),
@@ -119,7 +74,7 @@ abstract final class NoveltyBookPalette {
 
   /// 作者（[seed]）ごとの色。同じ作者なら毎回同じ色。
   static Color accent(String seed) =>
-      accents[NoveltyCardPalette._hash(seed) % accents.length];
+      accents[_hash(seed) % accents.length];
 
   /// 作者の色を保ちながら、作品名ごとに紙の濃さを変える。
   static Color paper(
@@ -127,14 +82,14 @@ abstract final class NoveltyBookPalette {
     Brightness brightness, {
     String title = '',
   }) {
-    final variant = NoveltyCardPalette._hash(title) % 7;
+    final variant = _hash(title) % 7;
     return brightness == Brightness.light
         ? Color.lerp(const Color(0xFFFBF4E6), accent, 0.05 + variant * 0.02)!
         : Color.lerp(const Color(0xFF191918), accent, 0.20 + variant * 0.03)!;
   }
 
   /// 題名で決まる装丁模様。表示し直しても変わらない。
-  static int motif(String title) => NoveltyCardPalette._hash(title) % 4;
+  static int motif(String title) => _hash(title) % 4;
 
   /// 表紙の題名の色（紙の上で読める濃さ）。
   static Color ink(Color accent, Brightness brightness) =>

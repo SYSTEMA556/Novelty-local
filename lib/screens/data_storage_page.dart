@@ -41,7 +41,61 @@ class _DataStoragePageState extends ConsumerState<DataStoragePage> {
           // フォークで足したデータ（記録・しおり・辞書など）のバックアップ
           const LocalDataBackupSection(),
           const Divider(),
+          _buildDownloadSection(),
+          const Divider(),
           _buildStorageSection(),
+        ],
+      ),
+    );
+  }
+
+  /// 一括ダウンロードの間隔（フォークで追加）
+  Widget _buildDownloadSection() {
+    final theme = Theme.of(context);
+    final settings = ref.watch(settingsProvider).value;
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'ダウンロードの間隔',
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            [
+              '一括ダウンロードのとき、1話ごとにこの時間をあけます。',
+              '長くするほどサイトにやさしく、終わるまでに時間がかかります。',
+            ].join(),
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 12),
+          SegmentedButton<int>(
+            segments: const [
+              ButtonSegment(value: 1, label: Text('1秒')),
+              ButtonSegment(value: 2, label: Text('2秒')),
+              ButtonSegment(value: 3, label: Text('3秒')),
+              ButtonSegment(value: 5, label: Text('5秒')),
+            ],
+            selected: {settings?.downloadIntervalSec ?? 1},
+            emptySelectionAllowed: true,
+            showSelectedIcon: false,
+            onSelectionChanged: settings == null
+                ? null
+                : (value) {
+                    if (value.isEmpty) return;
+                    unawaited(
+                      ref
+                          .read(settingsProvider.notifier)
+                          .setDownloadIntervalSec(value.first),
+                    );
+                  },
+          ),
         ],
       ),
     );

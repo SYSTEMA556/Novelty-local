@@ -183,10 +183,16 @@ class _MorePageState extends ConsumerState<MorePage> {
           icon: Icons.help_outline,
           color: const Color(0xFFA0722A),
           title: 'ヘルプ',
+          subtitle: '使い方と、読み上げ・配役の説明',
           onTap: () async {
-            const url = 'https://novelty.l4ph.moe/help';
+            final messenger = ScaffoldMessenger.of(context);
+            // このフォークの解説書（元のアプリのヘルプには、足した機能の説明が無い）
+            const url =
+                'https://github.com/SYSTEMA556/Novelty-local/blob/feat/local-text-file/docs/novelty-local/README.md';
             if (!await launchUrl(Uri.parse(url))) {
-              throw Exception('Could not launch $url');
+              messenger.showSnackBar(
+                const SnackBar(content: Text('ヘルプを開けませんでした')),
+              );
             }
           },
         ),

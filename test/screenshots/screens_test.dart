@@ -32,11 +32,13 @@ import 'package:novelty/read_aloud/voicevox/voicevox_engine.dart';
 import 'package:novelty/read_aloud/voicevox/voicevox_models.dart';
 import 'package:novelty/reading_records/reading_journal.dart';
 import 'package:novelty/reading_records/ui/reading_record_tab.dart';
+import 'package:novelty/screens/data_storage_page.dart';
 import 'package:novelty/screens/library_page.dart';
 import 'package:novelty/screens/more_page.dart';
 import 'package:novelty/screens/settings/reader_settings_page.dart';
 import 'package:novelty/theme/novelty_design.dart';
 import 'package:novelty/utils/font_family.dart';
+import 'package:novelty/widgets/novel_card.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
@@ -547,6 +549,21 @@ void main() {
     );
   });
 
+  for (final brightness in Brightness.values) {
+    screen('ランキングのカード（${brightness.name}）', (tester) async {
+      await shoot(
+        tester,
+        '19_ranking_cards_${brightness.name}',
+        const _RankingCards(),
+        brightness: brightness,
+      );
+    });
+  }
+
+  screen('データとストレージ', (tester) async {
+    await shoot(tester, '20_data_storage', const DataStoragePage());
+  });
+
   screen('Web小説タブ（空）', (tester) async {
     await shoot(tester, '09_library_web_empty', const LibraryPage());
   });
@@ -613,6 +630,46 @@ class _PlayerHost extends StatelessWidget {
         ),
         child: const Text('開く'),
       ),
+    ),
+  );
+}
+
+/// ランキングのカードの見本（題名・あらすじは書き下ろし）。
+class _RankingCards extends StatelessWidget {
+  const _RankingCards();
+
+  static const _items = [
+    ('雨の日だけ開く古書店', '201', '異世界〔恋愛〕', '傘を忘れた日に、その店は見つかる。'),
+    ('最果ての灯台守は眠れない', '202', 'ハイファンタジー', '海の底から、毎晩だれかが灯りを数えている。'),
+    ('経理部のドラゴン', '301', 'ヒューマンドラマ', '領収書のない財宝は、認められません。'),
+    ('月面郵便局の午後', '401', '宇宙〔SF〕', '最後の一通は、百年前の消印だった。'),
+    ('名探偵は推理をしない', '304', '推理〔文芸〕', '犯人のほうから、いつも電話がかかってくる。'),
+    ('転生したら町内会長でした', '102', '現実世界〔恋愛〕', '回覧板を止めた者から、順に消えていく。'),
+  ];
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('見つける')),
+    body: GridView.count(
+      padding: const EdgeInsets.all(8),
+      crossAxisCount: 2,
+      mainAxisSpacing: 8,
+      crossAxisSpacing: 8,
+      childAspectRatio: 0.86,
+      children: [
+        for (final (i, (title, genre, label, blurb)) in _items.indexed)
+          NovelCard(
+            title: title,
+            colorSeed: 'narou:$genre',
+            colorVariant: title,
+            rank: i + 1,
+            label: label,
+            blurb: blurb,
+            badge: i.isEven ? '連載' : '完結',
+            meta: '全${(i + 2) * 17}話',
+            onTap: () {},
+          ),
+      ],
     ),
   );
 }

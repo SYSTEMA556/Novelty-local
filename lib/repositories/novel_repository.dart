@@ -16,6 +16,7 @@ import 'package:novelty/services/api_service.dart';
 import 'package:novelty/sites/novel_site.dart';
 import 'package:novelty/sites/novel_site_registry.dart';
 import 'package:novelty/sites/novel_source.dart';
+import 'package:novelty/utils/request_pacer.dart';
 import 'package:novelty/utils/settings_provider.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -246,6 +247,15 @@ class NovelRepository {
     String workId,
     int episode, {
     String? revised,
+  }) => _downloadEpisode(source, workId, episode, revised: revised);
+
+  // [beforeFetch] は、サイトへ取りに行く直前に呼ぶ（保存済みなら呼ばない）
+  Future<bool> _downloadEpisode(
+    NovelSource source,
+    String workId,
+    int episode, {
+    String? revised,
+    Future<void> Function()? beforeFetch,
   }) async {
     final now = DateTime.now().millisecondsSinceEpoch;
 
@@ -259,6 +269,8 @@ class NovelRepository {
         return true;
       }
     }
+
+    if (beforeFetch != null) await beforeFetch();
 
     try {
       // エピソードをフェッチ (Metadata + Content)
@@ -424,14 +436,20 @@ class NovelRepository {
         // ただし、キャッシュが古くてもスキップされてしまう可能性がある
       }
 
+      // サイトに負担をかけないよう、1話ごとに間をあける（フォークで追加）
+      final pacer = RequestPacer(
+        Duration(seconds: settings.value?.downloadIntervalSec ?? 1),
+      );
+
       // 各エピソードをダウンロード
       for (var i = 1; i <= totalEpisodes; i++) {
         final revised = revisedMap[i];
-        final success = await downloadSingleEpisode(
+        final success = await _downloadEpisode(
           source,
           workId,
           i,
           revised: revised,
+          beforeFetch: pacer.wait,
         );
 
         if (success) {

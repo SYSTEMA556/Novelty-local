@@ -525,7 +525,7 @@ class _NovelDetailPageState extends ConsumerState<NovelDetailPage> {
                                       .toggle(novelInfo),
                                 );
                               },
-                              icon: const Icon(Icons.favorite),
+                              icon: const Icon(Icons.library_add_check),
                               label: const Text('ライブラリ登録済み'),
                               style: FilledButton.styleFrom(
                                 backgroundColor: colorScheme.secondaryContainer,
@@ -546,9 +546,18 @@ class _NovelDetailPageState extends ConsumerState<NovelDetailPage> {
                                       .toggle(novelInfo),
                                 );
                               },
-                              icon: const Icon(Icons.favorite_border),
+                              icon: const Icon(Icons.library_add_outlined),
                               label: const Text('ライブラリに追加'),
                             ),
+                    ),
+                    // サイトの評価・ブックマークと取り違えないように（フォークで追加）
+                    const SizedBox(height: 8),
+                    Text(
+                      'このアプリの本棚に入れるだけです。サイトの評価やブックマークは付きません。',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                      ),
                     ),
                     const SizedBox(height: 32),
                     // Keywords (Tags)

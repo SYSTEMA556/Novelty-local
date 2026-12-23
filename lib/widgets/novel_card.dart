@@ -2,21 +2,22 @@
 ///
 /// 動画アプリのサムネイルのように、作品を2列のカードで並べるための部品。
 /// 小説にはサムネイルが無いので、絵の代わりに次の3つでカードの「顔」を作る。
-/// - 背景の色：ジャンル（ローカルの作品は作者）ごとに決まった色
+/// - 紙と背の色：ジャンルごとに決まった和の色を、本棚の表紙と同じ紙にうすく混ぜる
+///   （濃い色で塗りつぶすと、並べたときに虹色になりテーマから浮く）
 /// - 大きな題名
 /// - ひとこと：あらすじの最初の一文など
 ///
-/// ランキング（なろう・カクヨム）とローカル本棚のグリッドの両方で使う。
+/// ランキング（なろう・カクヨム）で使う。ローカル本棚は `BookCover`。
 library;
 
 import 'package:flutter/material.dart';
 import 'package:novelty/theme/novelty_design.dart';
+import 'package:novelty/utils/font_family.dart';
 
-/// [seed]（ジャンルや作者）ごとに決まった、カードの背景色。
+/// [seed]（ジャンルなど）ごとに決まった、カードの背の色。
 ///
-/// 同じ [seed] なら毎回同じ色になる。白い文字が読めるよう暗めにする。
-Color novelCardColor(String seed, {String? variant}) =>
-    NoveltyCardPalette.base(seed, variant: variant);
+/// 同じ [seed] なら毎回同じ色になる。
+Color novelCardColor(String seed) => NoveltyBookPalette.accent(seed);
 
 /// あらすじから、カードに載せるひとこと（最初の一文）を作る。
 ///
@@ -53,7 +54,7 @@ class NovelCard extends StatelessWidget {
   /// 題名。
   final String title;
 
-  /// 背景色を決める文字列（ジャンルや作者）。
+  /// 色を決める文字列（ジャンルなど）。
   final String colorSeed;
 
   /// 色を少しずらす文字列（題名など。同じジャンルのカードを見分けるため）。
@@ -83,18 +84,19 @@ class NovelCard extends StatelessWidget {
   /// 長押ししたとき。
   final VoidCallback? onLongPress;
 
-  // 1〜3位の数字の色（金・銀・銅）
-  static const _medals = [
-    Color(0xFFFFD54F),
-    Color(0xFFE0E0E0),
-    Color(0xFFFFB47A),
-  ];
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    const onCard = Colors.white;
-    final dim = onCard.withValues(alpha: 0.78);
+    final accent = novelCardColor(colorSeed);
+    final paper = NoveltyBookPalette.paper(
+      accent,
+      theme.brightness,
+      title: colorVariant ?? '',
+    );
+    final onCard = NoveltyBookPalette.ink(accent, theme.brightness);
+    final band = NoveltyBookPalette.band(accent, theme.brightness);
+    final dim = onCard.withValues(alpha: 0.82);
+    final pill = onCard.withValues(alpha: 0.1);
     final rankValue = rank;
     final labelText = label;
     final blurbText = blurb;
@@ -105,17 +107,14 @@ class NovelCard extends StatelessWidget {
     return Card(
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
-      elevation: 1,
-      shadowColor: Colors.black54,
+      color: paper,
       child: InkWell(
         onTap: onTap,
         onLongPress: onLongPress,
         child: Ink(
+          // 左端に、本の背の色を1本
           decoration: BoxDecoration(
-            gradient: NoveltyCardPalette.gradient(
-              colorSeed,
-              variant: colorVariant,
-            ),
+            border: Border(left: BorderSide(color: band, width: 5)),
           ),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(
@@ -134,18 +133,23 @@ class NovelCard extends StatelessWidget {
                       Text(
                         '$rankValue',
                         style: theme.textTheme.headlineSmall?.copyWith(
-                          color: rankValue <= 3
-                              ? _medals[rankValue - 1]
-                              : onCard,
-                          fontWeight: FontWeight.w900,
-                          fontStyle: FontStyle.italic,
+                          fontFamily: novelBodyFontFamily,
+                          // 1〜3位だけ濃く、ほかは控えめに
+                          color: rankValue <= 3 ? onCard : dim,
+                          fontSize: rankValue <= 3 ? 28 : 20,
                           height: 1,
                         ),
                       ),
                       const SizedBox(width: NoveltySpace.s),
                     ],
                     if (labelText != null)
-                      Flexible(child: NoveltyPill(labelText)),
+                      Flexible(
+                        child: NoveltyPill(
+                          labelText,
+                          color: pill,
+                          textColor: onCard,
+                        ),
+                      ),
                   ],
                 ),
                 const SizedBox(height: NoveltySpace.s),
@@ -154,10 +158,10 @@ class NovelCard extends StatelessWidget {
                   title,
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleSmall?.copyWith(
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontFamily: novelBodyFontFamily,
                     color: onCard,
-                    fontWeight: FontWeight.w800,
-                    height: 1.3,
+                    height: 1.35,
                   ),
                 ),
                 if (blurbText != null) ...[
@@ -176,7 +180,8 @@ class NovelCard extends StatelessWidget {
                 const Spacer(),
                 Row(
                   children: [
-                    if (badgeText != null) NoveltyPill(badgeText),
+                    if (badgeText != null)
+                      NoveltyPill(badgeText, color: pill, textColor: onCard),
                     const SizedBox(width: NoveltySpace.s),
                     if (metaText != null)
                       Expanded(
@@ -200,8 +205,8 @@ class NovelCard extends StatelessWidget {
                     child: LinearProgressIndicator(
                       value: progressValue,
                       minHeight: 3,
-                      color: onCard,
-                      backgroundColor: onCard.withValues(alpha: 0.2),
+                      color: band,
+                      backgroundColor: pill,
                     ),
                   ),
                 ],

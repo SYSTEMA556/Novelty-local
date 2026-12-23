@@ -6,7 +6,7 @@ import 'package:novelty/widgets/novel_list_tile.dart';
 
 void main() {
   group('NovelListTile Tests', () {
-    testWidgets('ライブラリ登録済みの小説にはハートアイコンが表示される', (tester) async {
+    testWidgets('ライブラリ登録済みの小説には本棚の印が表示される', (tester) async {
       // Arrange
       const testNovel = NovelInfo(
         ncode: 'n1234test',
@@ -33,10 +33,10 @@ void main() {
 
       // Assert
       expect(find.text('Test Novel'), findsOneWidget);
-      expect(find.byIcon(Icons.favorite), findsOneWidget);
+      expect(find.byIcon(Icons.library_add_check), findsOneWidget);
     });
 
-    testWidgets('ライブラリ未登録の小説にはハートアイコンが表示されない', (tester) async {
+    testWidgets('ライブラリ未登録の小説には本棚の印が表示されない', (tester) async {
       // Arrange
       const testNovel = NovelInfo(
         ncode: 'n1234test',
@@ -63,10 +63,10 @@ void main() {
 
       // Assert
       expect(find.text('Test Novel'), findsOneWidget);
-      expect(find.byIcon(Icons.favorite), findsNothing);
+      expect(find.byIcon(Icons.library_add_check), findsNothing);
     });
 
-    testWidgets('enriched data が null の場合はハートアイコンが表示されない', (tester) async {
+    testWidgets('enriched data が null の場合は本棚の印が表示されない', (tester) async {
       // Arrange
       const testNovel = NovelInfo(
         ncode: 'n1234test',
@@ -87,7 +87,7 @@ void main() {
 
       // Assert
       expect(find.text('Test Novel'), findsOneWidget);
-      expect(find.byIcon(Icons.favorite), findsNothing);
+      expect(find.byIcon(Icons.library_add_check), findsNothing);
     });
   });
 }
