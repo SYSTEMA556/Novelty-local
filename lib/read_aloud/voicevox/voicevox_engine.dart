@@ -481,7 +481,10 @@ class VoicevoxEngine implements SpeechEngine {
     invalidate();
     try {
       // 移動・停止したら、古い先読みはもう要らない
-      await Future.wait([VoicevoxBridge.stop(), VoicevoxBridge.cancelPending()]);
+      await Future.wait([
+        VoicevoxBridge.stop(),
+        VoicevoxBridge.cancelPending(),
+      ]);
     } on Object catch (e) {
       debugPrint('VOICEVOX を止められませんでした: $e');
     }
