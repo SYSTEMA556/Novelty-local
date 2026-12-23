@@ -23,6 +23,7 @@ import 'dart:io';
 
 import 'package:archive/archive.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:novelty/read_aloud/voice_cast.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -41,10 +42,14 @@ class LocalBackupSummary {
     required this.mergedWorks,
     required this.createdAt,
     this.cast,
+    this.castFailed = false,
   });
 
   /// 配役のJSON。旧形式では null。
   final String? cast;
+
+  /// 本棚などは戻せたが、配役だけ保存できなかったか。
+  final bool castFailed;
 
   /// 戻したファイルの数。
   final int files;
@@ -229,7 +234,19 @@ Future<LocalBackupSummary?> importLocalBackup() async {
   try {
     final bytes = await File(path).readAsBytes();
     final result = restoreLocalBackup(documents, bytes);
-    await VoiceCast.restore(result.cast);
+    try {
+      await VoiceCast.restore(result.cast);
+    } on Object catch (e) {
+      // ファイルはもう戻してあるので、配役だけ戻せなかったことを伝える
+      debugPrint('配役を戻せませんでした: $e');
+      return LocalBackupSummary(
+        files: result.files,
+        mergedWorks: result.mergedWorks,
+        createdAt: result.createdAt,
+        cast: result.cast,
+        castFailed: true,
+      );
+    }
     return result;
   } finally {
     try {

@@ -322,6 +322,8 @@ class ReadAloudController extends ChangeNotifier {
   /// 次の文から速度を変える。
   void changeSpeed(double value) {
     _rate = (value / 2).clamp(0.1, 1.0);
+    // 古い速さで作り溜めた先読みは使わないので取り消す（作り直しを待たせない）
+    VoicevoxBridge.cancelPending().ignore();
     notifyListeners();
   }
 
@@ -350,11 +352,19 @@ class ReadAloudController extends ChangeNotifier {
       _deadline = DateTime.now().add(duration);
       _sleep = Timer(duration, () {
         _deadline = null;
-        unawaited(_active?.pause());
+        final active = _active;
+        unawaited(active?.pause());
+        // 「○:○○ に一時停止」の表示を消す（予約した画面と、いま読んでいる画面）
+        if (!isClosed) notifyListeners();
+        if (active != null && !identical(active, this) && !active.isClosed) {
+          active._refreshListeners();
+        }
       });
     }
     notifyListeners();
   }
+
+  void _refreshListeners() => notifyListeners();
 
   /// 現在の状態。
   ReadAloudStatus get status => _status;

@@ -83,6 +83,10 @@ class VoiceCast {
     await prefs.setString(_key, jsonEncode(_works));
   }
 
+  // 台詞の始まり・終わり（毎回作らないよう、ここで1回だけ作る）
+  static final _opening = RegExp('^[「『]');
+  static final _closing = RegExp(r'[」』]$');
+
   /// 「名前＋台詞」と「台詞＋と名前が」の両方を認識する。
   static String? resolve(
     List<SpeechSegment> lines,
@@ -92,8 +96,8 @@ class VoiceCast {
     if (cast.isEmpty || index < 0 || index >= lines.length) return null;
     var start = index;
     var end = index;
-    bool opens(int i) => RegExp('^[「『]').hasMatch(lines[i].text);
-    bool closes(int i) => RegExp(r'[」』]$').hasMatch(lines[i].text);
+    bool opens(int i) => _opening.hasMatch(lines[i].text);
+    bool closes(int i) => _closing.hasMatch(lines[i].text);
     while (start > 0 && !opens(start) && !closes(start - 1)) {
       if (lines[start].start - lines[start - 1].end > 1) break;
       start--;
