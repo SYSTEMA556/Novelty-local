@@ -283,6 +283,9 @@ void main() {
       expect(find.byTooltip('Web小説を検索'), findsNothing);
       expect(find.byTooltip('Web小説を絞り込む'), findsNothing);
       expect(find.byTooltip('テキストファイルを取り込む'), findsOneWidget);
+      if (logicalSize.width < 480 && textScale > 1.3) {
+        expect(tester.widget<TabBar>(find.byType(TabBar)).isScrollable, isTrue);
+      }
     }
     addTearDown(db.close);
     debugPrint('[$name] 画像にする');

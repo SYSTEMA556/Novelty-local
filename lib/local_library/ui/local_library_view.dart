@@ -1696,6 +1696,42 @@ class _ShelfHome extends HookWidget {
           .toList(),
       [heads],
     );
+    final continueCard = current == null
+        ? null
+        : _ContinueCard(
+            work: current.work,
+            position: current.pos,
+            author: authorOf(current.work),
+            onOpen: () => onOpen(current.work),
+            onPlay: () => onPlay(current.work),
+          );
+    final recentShelf = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const NoveltySectionTitle('最近追加した作品'),
+        SizedBox(
+          height: 120,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.only(bottom: NoveltySpace.s),
+            itemCount: recent.length,
+            separatorBuilder: (_, _) => const SizedBox(width: NoveltySpace.s),
+            itemBuilder: (context, i) {
+              final work = recent[i];
+              final author = authorOf(work);
+              return BookCover(
+                dense: true,
+                title: displayTitleOf(work.title),
+                author: author,
+                colorSeed: 'local:${author ?? ''}',
+                progress: positions[work.id]?.progress,
+                onTap: () => onOpen(work),
+              );
+            },
+          ),
+        ),
+      ],
+    );
     return Padding(
       padding: EdgeInsets.fromLTRB(
         NoveltySpace.l,
@@ -1703,44 +1739,34 @@ class _ShelfHome extends HookWidget {
         besideIndex ? NoveltySpace.xs : NoveltySpace.l,
         0,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (current != null) ...[
-            _ContinueCard(
-              work: current.work,
-              position: current.pos,
-              author: authorOf(current.work),
-              onOpen: () => onOpen(current.work),
-              onPlay: () => onPlay(current.work),
-            ),
-            const SizedBox(height: NoveltySpace.l),
-          ],
-          const NoveltySectionTitle('最近追加した作品'),
-          SizedBox(
-            height: 120,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.only(bottom: NoveltySpace.s),
-              itemCount: recent.length,
-              separatorBuilder: (_, _) => const SizedBox(width: NoveltySpace.s),
-              itemBuilder: (context, i) {
-                final work = recent[i];
-                final author = authorOf(work);
-                return BookCover(
-                  dense: true,
-                  title: displayTitleOf(work.title),
-                  author: author,
-                  colorSeed: 'local:${author ?? ''}',
-                  progress: positions[work.id]?.progress,
-                  onTap: () => onOpen(work),
-                );
-              },
-            ),
-          ),
-          const SizedBox(height: NoveltySpace.m),
-          const NoveltySectionTitle('すべての本'),
-        ],
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final sideBySide = constraints.maxWidth >= 820 &&
+              MediaQuery.textScalerOf(context).scale(14) <= 18;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (sideBySide && continueCard != null)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Expanded(flex: 4, child: continueCard),
+                    const SizedBox(width: NoveltySpace.xl),
+                    Expanded(flex: 6, child: recentShelf),
+                  ],
+                )
+              else ...[
+                if (continueCard != null) ...[
+                  continueCard,
+                  const SizedBox(height: NoveltySpace.l),
+                ],
+                recentShelf,
+              ],
+              const SizedBox(height: NoveltySpace.m),
+              const NoveltySectionTitle('すべての本'),
+            ],
+          );
+        },
       ),
     );
   }

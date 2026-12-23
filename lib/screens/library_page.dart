@@ -204,11 +204,17 @@ class LibraryPage extends ConsumerWidget {
               final showSiteText = webTab &&
                   MediaQuery.sizeOf(context).width >= 480 &&
                   MediaQuery.textScalerOf(context).scale(14) <= 18;
+              final scrollTabs = MediaQuery.sizeOf(context).width < 480 &&
+                  MediaQuery.textScalerOf(context).scale(14) > 18;
               return Scaffold(
                 appBar: AppBar(
-                  // Web小説とローカル作品をタブで切り替える
-                  bottom: const TabBar(
-                    tabs: [
+                  // 拡大文字でもタブの名前は省略せず、横にスクロールする。
+                  bottom: TabBar(
+                    isScrollable: scrollTabs,
+                    tabAlignment: scrollTabs
+                        ? TabAlignment.start
+                        : TabAlignment.fill,
+                    tabs: const [
                       Tab(text: 'Web小説'),
                       Tab(text: 'ローカル'),
                       // 長押しで挟んだしおり（フォークで追加）
