@@ -278,14 +278,17 @@ class BookCover extends StatelessWidget {
                                     : LinearProgressIndicator(
                                         value: progressValue.clamp(0, 1),
                                         color: const Color(0xFFF0D5A1),
-                                        backgroundColor: const Color(0x33000000),
+                                        backgroundColor:
+                                            const Color(0x33000000),
                                       ),
                               ),
                               if (compact || !hasDetails)
                                 SizedBox(height: width < 60 ? 5 : 8)
                               else
                                 Padding(
-                                  padding: const EdgeInsets.fromLTRB(8, 5, 8, 6),
+                                  padding: const EdgeInsets.fromLTRB(
+                                    8, 5, 8, 6,
+                                  ),
                                   child: _BandText(
                                     status: statusText,
                                     rating: ratingValue,
@@ -336,7 +339,7 @@ class _CoverFace extends StatelessWidget {
         final width = constraints.maxWidth;
         final height = constraints.maxHeight;
         final inset = (width * 0.075).clamp(3.0, 17.0);
-        final contentWidth = math.max(0.0, width - inset * 2);
+        final contentWidth = math.max(0, width - inset * 2);
         final columns = width < 64 ? 1 : 2;
         final titleWidth = contentWidth * 0.62;
         final titleSize = math.min(
@@ -440,23 +443,26 @@ class _CoverOrnament extends CustomPainter {
     final pale = Paint()..color = accent.withValues(alpha: 0.18);
 
     final margin = w * 0.045;
-    canvas.drawRect(
-      Rect.fromLTRB(margin, margin, w - margin, h - margin),
-      fine,
-    );
-    // 細い綴じ目と、題名を邪魔しない左側の図案。
-    canvas.drawLine(Offset(w * 0.028, 0), Offset(w * 0.028, h), fine);
+    canvas
+      ..drawRect(
+        Rect.fromLTRB(margin, margin, w - margin, h - margin),
+        fine,
+      )
+      // 細い綴じ目と、題名を邪魔しない左側の図案。
+      ..drawLine(Offset(w * 0.028, 0), Offset(w * 0.028, h), fine);
     final area = Rect.fromLTWH(w * 0.09, h * 0.10, w * 0.28, h * 0.34);
     if (area.width < 10 || area.height < 10) return;
-    canvas.save();
-    canvas.clipRect(area);
+    canvas
+      ..save()
+      ..clipRect(area);
     final center = area.center;
     final unit = math.min(area.width, area.height);
     switch (motif) {
       case 0:
         // 月と水平線。
-        canvas.drawCircle(center, unit * 0.34, pale);
-        canvas.drawCircle(center, unit * 0.34, mark);
+        canvas
+          ..drawCircle(center, unit * 0.34, pale)
+          ..drawCircle(center, unit * 0.34, mark);
         for (var i = 0; i < 4; i++) {
           final y = center.dy + unit * (0.15 + i * 0.12);
           canvas.drawLine(
@@ -475,8 +481,9 @@ class _CoverOrnament extends CustomPainter {
           ..lineTo(area.right, center.dy - unit * 0.18)
           ..lineTo(area.right, area.bottom)
           ..close();
-        canvas.drawPath(ridge, pale);
-        canvas.drawPath(ridge, mark);
+        canvas
+          ..drawPath(ridge, pale)
+          ..drawPath(ridge, mark);
       case 2:
         // 水紋。
         for (var i = 0; i < 5; i++) {
@@ -496,8 +503,9 @@ class _CoverOrnament extends CustomPainter {
             ..lineTo(center.dx, y + unit * 0.34)
             ..lineTo(center.dx - unit * 0.34, y)
             ..close();
-          canvas.drawPath(diamond, i == 1 ? pale : fine);
-          canvas.drawPath(diamond, mark);
+          canvas
+            ..drawPath(diamond, i == 1 ? pale : fine)
+            ..drawPath(diamond, mark);
         }
     }
     canvas.restore();

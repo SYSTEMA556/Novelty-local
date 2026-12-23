@@ -227,6 +227,7 @@ void main() {
     Brightness brightness = Brightness.light,
     Map<String, Object> prefs = const {},
     double textScale = 1,
+    bool verifyLocalTab = false,
     Size logicalSize = const Size(393, 852),
     Future<void> Function(WidgetTester tester)? then,
   }) async {
@@ -278,6 +279,11 @@ void main() {
     }
     // アニメーション（グラフの伸びなど）を終わらせる
     await tester.pump(const Duration(seconds: 1));
+    if (verifyLocalTab) {
+      expect(find.byTooltip('Web小説を検索'), findsNothing);
+      expect(find.byTooltip('Web小説を絞り込む'), findsNothing);
+      expect(find.byTooltip('テキストファイルを取り込む'), findsOneWidget);
+    }
     addTearDown(db.close);
     debugPrint('[$name] 画像にする');
     try {
@@ -296,12 +302,8 @@ void main() {
 
   Future<void> tab(WidgetTester tester, String label) async {
     await tester.tap(find.text(label).first);
+    await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    if (label == 'ローカル') {
-      expect(find.byTooltip('Web小説を検索'), findsNothing);
-      expect(find.byTooltip('Web小説を絞り込む'), findsNothing);
-      expect(find.byTooltip('テキストファイルを取り込む'), findsOneWidget);
-    }
   }
 
   const grid = {'local_grid_enabled': true, 'local_grid_columns': 2};
@@ -320,6 +322,7 @@ void main() {
       '01_library_grid',
       const LibraryPage(),
       prefs: grid,
+      verifyLocalTab: true,
       then: (t) => tab(t, 'ローカル'),
     );
   });
@@ -331,6 +334,7 @@ void main() {
       const LibraryPage(),
       prefs: grid,
       brightness: Brightness.dark,
+      verifyLocalTab: true,
       then: (t) => tab(t, 'ローカル'),
     );
   });
@@ -340,6 +344,7 @@ void main() {
       tester,
       '03_library_list',
       const LibraryPage(),
+      verifyLocalTab: true,
       then: (t) => tab(t, 'ローカル'),
     );
   });
@@ -354,6 +359,7 @@ void main() {
         'local_grid_columns': 6,
       },
       logicalSize: const Size(360, 800),
+      verifyLocalTab: true,
       then: (t) => tab(t, 'ローカル'),
     );
   });
@@ -366,6 +372,7 @@ void main() {
       prefs: grid,
       logicalSize: const Size(360, 800),
       textScale: 1.6,
+      verifyLocalTab: true,
       then: (t) => tab(t, 'ローカル'),
     );
   });
@@ -380,6 +387,7 @@ void main() {
         'local_grid_columns': 5,
       },
       logicalSize: const Size(1100, 760),
+      verifyLocalTab: true,
       then: (t) => tab(t, 'ローカル'),
     );
   });

@@ -106,7 +106,8 @@ class LibraryPage extends ConsumerWidget {
                             // フィルタ適用中の場合はメッセージを変えるなどの配慮も可能だが、
                             // シンプルに「見つかりません」でも良い。
                             // ここでは元のメッセージを維持しつつ、フィルタ時は「条件に一致する小説がありません」とするのが親切。
-                            if (libraryNovelsAsync.asData?.value.isNotEmpty ?? false) {
+                            if (libraryNovelsAsync.asData?.value.isNotEmpty ??
+                                false) {
                               return const NoveltyEmptyState(
                                 icon: Icons.filter_alt_off_outlined,
                                 title: '条件に一致する小説がありません',
@@ -121,7 +122,8 @@ class LibraryPage extends ConsumerWidget {
                               action: FilledButton.icon(
                                 icon: const Icon(Icons.explore_outlined),
                                 label: const Text('見つけるで探す'),
-                                onPressed: () => const ExploreRoute().go(context),
+                                onPressed: () =>
+                                    const ExploreRoute().go(context),
                               ),
                             );
                           }
@@ -141,10 +143,13 @@ class LibraryPage extends ConsumerWidget {
                                       context: context,
                                       builder: (context) => AlertDialog(
                                         title: const Text('削除の確認'),
-                                        content: Text('"${novel.title}"をライブラリから削除しますか？'),
+                                        content: Text(
+                                          '"${novel.title}"をライブラリから削除しますか？',
+                                        ),
                                         actions: [
                                           TextButton(
-                                            onPressed: () => Navigator.pop(context),
+                                            onPressed: () =>
+                                                Navigator.pop(context),
                                             child: const Text('キャンセル'),
                                           ),
                                           TextButton(
@@ -161,7 +166,9 @@ class LibraryPage extends ConsumerWidget {
                                                   context,
                                                 ).showSnackBar(
                                                   const SnackBar(
-                                                    content: Text('ライブラリから削除しました'),
+                                                    content: Text(
+                                                      'ライブラリから削除しました',
+                                                    ),
                                                   ),
                                                 );
                                               }
@@ -177,8 +184,10 @@ class LibraryPage extends ConsumerWidget {
                             },
                           );
                         },
-                        loading: () => const Center(child: CircularProgressIndicator()),
-                        error: (err, stack) => Center(child: Text('Error: $err')),
+                        loading: () =>
+                            const Center(child: CircularProgressIndicator()),
+                        error: (err, stack) =>
+                            Center(child: Text('Error: $err')),
                       ),
                     ),
                   ],
@@ -192,6 +201,9 @@ class LibraryPage extends ConsumerWidget {
               // Web 検索・絞り込みは Web タブにだけ置く。
               // ローカルには専用の検索欄があるので二重にしない。
               final webTab = tabs.index == 0;
+              final showSiteText = webTab &&
+                  MediaQuery.sizeOf(context).width >= 480 &&
+                  MediaQuery.textScalerOf(context).scale(14) <= 18;
               return Scaffold(
                 appBar: AppBar(
                   // Web小説とローカル作品をタブで切り替える
@@ -205,7 +217,7 @@ class LibraryPage extends ConsumerWidget {
                       Tab(text: '記録'),
                     ],
                   ),
-                  title: webTab ? Row(
+                  title: showSiteText ? Row(
                     children: [
                       const Text('ライブラリ'),
                       // プロバイダ絞り込み（探索画面と同一のAppBarドロップダウン）
@@ -225,8 +237,40 @@ class LibraryPage extends ConsumerWidget {
                         ),
                       ),
                     ],
-                  ) : const Text('ライブラリ'),
+                  ) : const Text(
+                    'ライブラリ',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                   actions: webTab ? [
+                    if (!showSiteText)
+                      PopupMenuButton<String>(
+                        tooltip: 'サイトを選択（'
+                            '${filter.source?.label ?? 'すべて'}）',
+                        icon: const Icon(Icons.language),
+                        onSelected: (value) {
+                          ref
+                              .read(libraryFilterStateProvider.notifier)
+                              .setSource(
+                                value == 'all'
+                                    ? null
+                                    : NovelSource.values.byName(value),
+                              );
+                        },
+                        itemBuilder: (_) => [
+                          CheckedPopupMenuItem(
+                            value: 'all',
+                            checked: filter.source == null,
+                            child: const Text('すべて'),
+                          ),
+                          for (final source in NovelSource.values)
+                            CheckedPopupMenuItem(
+                              value: source.name,
+                              checked: filter.source == source,
+                              child: Text(source.label),
+                            ),
+                        ],
+                      ),
                     IconButton(
                       icon: const Icon(Icons.search),
                       tooltip: 'Web小説を検索',
