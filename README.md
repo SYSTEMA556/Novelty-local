@@ -48,8 +48,8 @@
   </tr>
   <tr>
     <td width="50%" align="center" valign="top">
-      <img src="docs/novelty-local/images/bookmarks.png" alt="しおりの画面。本ごとに、挟んだ場所と本文の抜き書きが並ぶ" width="270"><br>
-      <b>🔖 しおり</b><br>本文を長押しで挟み、そこから読む・聴く。
+      <img src="docs/novelty-local/images/ranking.png" alt="見つけるの画面。ランキングの作品が、本棚と同じ紙の色のカードで並ぶ" width="270"><br>
+      <b>🔎 見つける</b><br>なろう・カクヨムのランキングと検索。あらすじの一文が載ったカードで選べます。
     </td>
     <td width="50%" align="center" valign="top">
       <img src="docs/novelty-local/images/settings.png" alt="閲覧設定の画面。上に見本があり、文字の大きさ・行間・色調を変えられる" width="270"><br>
@@ -62,7 +62,7 @@
 
 <p align="center"><img src="docs/novelty-local/images/mini-player.png" alt="小さな再生バー。題名、いま読んでいる文、30秒戻す、再生、終える" width="420"></p>
 
-<sub>画面は、青空文庫の作品名などを使った見本のデータです。</sub>
+<sub>画面は、青空文庫の作品名や、書き下ろしの架空の作品を使った見本のデータです。</sub>
 
 ## はじめかた
 
@@ -111,6 +111,7 @@
   - 「記録」タブ：読了冊数のスタンプカード・月ごとの冊数・タグの一覧。
 - **一覧**
   - ランキングのカード表示。
+  - 一括ダウンロードは1話ごとに間をあけ、サイトに負担をかけない（1〜5秒から選べる）。
   - 使っていないデータの整理。読書のデータ（記録・しおり・辞書など）の zip バックアップ。
 - **Windows 版**
   - インストーラー付き。VOICEVOX と英単語の読みも同梱。

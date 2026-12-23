@@ -166,7 +166,8 @@ class NovelCard extends StatelessWidget {
                 ),
                 if (blurbText != null) ...[
                   const SizedBox(height: NoveltySpace.xs + 2),
-                  Flexible(
+                  // 余りの高さを全部使い、下の札の位置をどのカードでもそろえる
+                  Expanded(
                     child: Text(
                       blurbText,
                       overflow: TextOverflow.fade,
@@ -176,8 +177,8 @@ class NovelCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                ],
-                const Spacer(),
+                ] else
+                  const Spacer(),
                 Row(
                   children: [
                     if (badgeText != null)
