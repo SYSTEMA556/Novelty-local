@@ -161,8 +161,8 @@ class PlaylistPlayer extends Notifier<PlaylistNowPlaying?> {
     try {
       switch (entry) {
         case LocalPlaylistEntry(:final workId):
-          final works = await ref.read(localWorksProvider.future);
-          return works.where((w) => w.id == workId).firstOrNull?.title;
+          final store = await ref.read(localLibraryStoreProvider.future);
+          return (await store.findWork(workId))?.title;
         case WebPlaylistEntry(:final source, :final workId):
           final info = await ref.read(
             novelInfoWithCacheProvider(source, workId).future,
@@ -180,10 +180,9 @@ class PlaylistPlayer extends Notifier<PlaylistNowPlaying?> {
     LocalPlaylistEntry entry,
     String? announcement,
   ) async {
-    final works = await ref.read(localWorksProvider.future);
-    final work = works.where((w) => w.id == entry.workId).firstOrNull;
-    if (work == null) return null;
     final store = await ref.read(localLibraryStoreProvider.future);
+    final work = await store.findWork(entry.workId);
+    if (work == null) return null;
     final saved = await ref.read(readingPositionsProvider.future);
     final options = await ref.read(localTextOptionsProvider.future);
     final text = await store.readText(work.id);

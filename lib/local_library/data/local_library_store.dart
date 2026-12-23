@@ -24,6 +24,7 @@ import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
 import 'package:novelty/local_library/data/local_library_models.dart';
+import 'package:novelty/local_library/data/shelf_index.dart';
 import 'package:novelty/local_library/import/folder_scan.dart';
 import 'package:novelty/local_library/meta/author_profiles.dart';
 import 'package:novelty/local_library/meta/meta_rules.dart';
@@ -213,6 +214,16 @@ class LocalLibraryStore {
   Future<String?> _sourcePathOf(String id) async {
     if (_sourceOf == null) await loadWorks();
     return _sourceOf?[id];
+  }
+
+  /// 連続再生用に1件だけ取得する。索引がない場合は旧形式から読み込む。
+  Future<LocalWork?> findWork(String id) async {
+    final raw = await indexedWork(_indexFile.path, id);
+    if (raw != null) {
+      final work = LocalWork.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+      if (work.metaVersion >= LocalWork.currentMetaVersion) return work;
+    }
+    return (await loadWorks()).where((w) => w.id == id).firstOrNull;
   }
 
   /// 作品一覧を保存する。

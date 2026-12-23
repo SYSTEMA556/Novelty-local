@@ -422,7 +422,7 @@ class LocalLibraryView extends HookConsumerWidget {
     }
 
     final groups = useMemoized(
-      () => allWorks == null
+      () => allWorks == null || viewMode.value != LocalViewMode.authors
           ? const <AuthorGroup>[]
           : groupByAuthor(
               allWorks,
@@ -430,7 +430,7 @@ class LocalLibraryView extends HookConsumerWidget {
               profiles: profiles,
               reader: reader,
             ),
-      [allWorks, debouncedQuery, profiles, reader],
+      [allWorks, debouncedQuery, profiles, reader, viewMode.value],
     );
     final isAuthorMode = viewMode.value == LocalViewMode.authors;
     final appSettings = ref.watch(settingsProvider).value;
