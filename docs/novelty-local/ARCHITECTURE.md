@@ -82,6 +82,8 @@ lib/
 | 純粋ロジック | `text/plain_text_novel_parser.dart` | 文字コード判別・本文の掃除・ルビ解析 | なし |
 | 純粋ロジック | `reading_records/book_tags.dart` | 自動のタグ（文字数・作者名・ファイル名・本文の言葉） | なし |
 | 純粋ロジック | `read_aloud/speech_document.dart`・`speech_direction.dart` | 文への分割、演技（役割・感情・間）の推定 | なし |
+| 純粋ロジック＋保存 | `read_aloud/voice_cast.dart` | 作品ごとの配役。地の文から話し手を見分ける（当てられない台詞は台詞用の声） | SharedPreferences（`reader.cast.v1`） |
+| 索引 | `local_library/data/shelf_index.dart` | 連続再生で1冊だけ引くための SQLite 索引（`works.json` から作り直せる） | SQLite・Isolate |
 | 状態機械 | `read_aloud/read_aloud_controller.dart` | 再生・一時停止・移動、先読み、世代管理 | 静的フック経由のみ |
 | 純粋ロジック | `read_aloud/read_aloud_remote.dart` | ボタン・割り込みを操作に置き換える規則 | なし |
 | 端末連携 | `read_aloud/read_aloud_media.dart` | メディアセッション・音のフォーカス | audio_service / audio_session |
