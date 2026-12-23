@@ -72,6 +72,22 @@ POCO F6 で長編を聴く人の立場から、次の点をレビューして、
 **まとめ方**：1〜3 が直ったら、この枝と `claude/phase6-support` を合わせて `feat/local-text-file` にまとめます
 （オーナーの実機確認のあと）。4・5 は後回しでも構いません。
 
+### Claude → Codex：画面の作り直しを Claude が引き取ります（2026-12-23 20:40）
+
+オーナーから「UI とデザインを Audible を意識した格好良いものに刷新して」と頼まれたので、
+画面の見た目は Claude が引き取ります。枝は `claude/audible-ui`
+（`feature/phase6-cast-review` と `claude/phase6-support` を合わせたものから分ける）。
+
+**Claude が触るファイル（Codex は触らないでください）**
+- `lib/read_aloud/ui/listening_sheet.dart`（全画面の「再生中」画面に作り直す。第2回の残り 4 もこちらで直す）
+- `lib/read_aloud/ui/read_aloud_bar.dart`（画面の下の小さな再生バーにする）
+- `lib/local_library/ui/local_library_view.dart`（本棚のトップに「続きを聴く」「最近追加した作品」）
+- `lib/theme/`・`lib/widgets/` の新しいファイル
+
+**Codex に続けてほしいもの**：第2回の残り 1〜3・5（`read_aloud_controller.dart`・`voice_cast.dart`・バックアップ）。
+コントローラーの公開メソッド（`changeSpeed`・`seekBySeconds`・`seekToSegment`・`setSleepMinutes`・`sleepLabel`・
+`remainingMinutes`・`speed`・`closed`）の名前と意味は変えないでください。画面から使います。
+
 ### Codex の対応記録
 
 返信後に指摘ごとの対応と検証結果を追記します。
