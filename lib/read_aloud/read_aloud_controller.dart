@@ -481,6 +481,14 @@ class ReadAloudController extends ChangeNotifier {
     notifyListeners();
     await _engine.stop();
     if (generation != _generation) return;
+    // 配役を選ぶ前に、端末に残っている声を確定する。
+    final scope = dictionaryScope;
+    if (scope != null &&
+        VoiceCast.forWork(scope).isNotEmpty &&
+        VoicevoxModels.installed.value == null) {
+      await VoicevoxModels.refresh();
+      if (generation != _generation) return;
+    }
     await _loop(generation);
   }
 

@@ -278,6 +278,14 @@ void main() {
   test('消した配役は台詞用の声、次に地の文へ戻す', () {
     expect(VoiceCast.available('voicevox:missing', '端末', '地', {}), '端末');
     expect(VoiceCast.available('voicevox:missing', null, '地', {}), '地');
+    expect(
+      VoiceCast.available('voicevox:yuka', 'voicevox:metan', '地', {'0.vvm'}),
+      'voicevox:metan',
+    );
+    expect(
+      VoiceCast.available('voicevox:yuka', '台詞', '地', {'24.vvm'}),
+      'voicevox:yuka',
+    );
   });
 
   testWidgets('シークは指を離したときだけ確定する', (tester) async {
