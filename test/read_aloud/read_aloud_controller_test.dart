@@ -322,6 +322,12 @@ void main() {
     );
     addTearDown(player.dispose);
     await openPlayer(tester, player);
+    // 配役は再生中の画面の「配役」から開く
+    final castButton = find.text('配役');
+    await tester.ensureVisible(castButton);
+    await tester.pumpAndSettle();
+    await tester.tap(castButton);
+    await tester.pumpAndSettle();
     expect(find.text('花子'), findsOneWidget);
     expect(find.textContaining('代替音声'), findsOneWidget);
     final remove = find.byTooltip('解除');

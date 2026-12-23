@@ -5,9 +5,10 @@ import 'package:novelty/read_aloud/read_aloud_controller.dart';
 import 'package:novelty/read_aloud/speech_direction.dart';
 import 'package:novelty/read_aloud/speech_document.dart';
 import 'package:novelty/read_aloud/ui/listening_sheet.dart';
-import 'package:novelty/read_aloud/ui/reading_dictionary_sheet.dart';
 import 'package:novelty/read_aloud/voicevox/voicevox_engine.dart';
+import 'package:novelty/theme/novelty_design.dart';
 import 'package:novelty/utils/settings_provider.dart';
+import 'package:novelty/widgets/book_cover.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 /// 画面を消さない設定を切り替える（失敗しても読書は続けられるため無視する）。
@@ -43,7 +44,10 @@ void applyReadAloudSettings(
   );
 }
 
-/// 読み上げ中に画面下に出す操作ボタン。
+/// 読み上げ中に画面下に出す、小さな再生バー（Audible のミニプレイヤー）。
+///
+/// 表紙・題名・いま読んでいる文・30秒戻す・再生を1行に並べる。
+/// バーを押すと、全画面の「再生中」画面が開く。
 class ReadAloudBar extends StatelessWidget {
   /// コンストラクタ。
   const ReadAloudBar({required this.controller, super.key});
@@ -54,142 +58,148 @@ class ReadAloudBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final total = controller.document.segments.length;
-    final position = total == 0 ? 0.0 : (controller.index + 1) / total;
-    final direction = controller.acting > 0
-        ? controller.currentDirection
-        : null;
-    return Material(
-      elevation: 6,
-      shadowColor: Colors.black38,
-      borderRadius: BorderRadius.circular(24),
-      color: scheme.surfaceContainerHigh,
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // 本全体のうち、どこまで読み上げたか
-          LinearProgressIndicator(
-            value: position,
-            minHeight: 3,
-            backgroundColor: scheme.primary.withValues(alpha: 0.12),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
-            child: Row(
-              children: [
-                // 今の文をどう演じているか（演技を切っているときは出さない）
-                if (direction != null) ...[
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 2,
+    final c = controller;
+    final total = c.document.segments.length;
+    final position = total == 0 ? 0.0 : (c.index + 1) / total;
+    final direction = c.acting > 0 ? c.currentDirection : null;
+    final scope = c.dictionaryScope ?? '';
+    final seed = scope.startsWith('local')
+        ? 'local:${c.mediaSubtitle ?? ''}'
+        : (c.mediaTitle ?? scope);
+    return Theme(
+      data: NoveltyStage.theme(
+        fontFamily: theme.textTheme.bodyMedium?.fontFamily,
+      ),
+      child: Material(
+        elevation: 8,
+        shadowColor: Colors.black54,
+        borderRadius: BorderRadius.circular(NoveltyRadius.m),
+        color: NoveltyStage.surface,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => unawaited(showListeningSheet(context, c)),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // 本全体のうち、どこまで読み上げたか
+              LinearProgressIndicator(
+                value: position,
+                minHeight: 3,
+                color: NoveltyStage.accent,
+                backgroundColor: NoveltyStage.surfaceHigh,
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(10, 8, 4, 8),
+                child: Row(
+                  children: [
+                    BookSpine(
+                      title: c.mediaTitle ?? '朗読',
+                      colorSeed: seed,
                     ),
-                    decoration: BoxDecoration(
-                      color: scheme.secondaryContainer,
-                      borderRadius: BorderRadius.circular(999),
+                    const SizedBox(width: NoveltySpace.m),
+                    Expanded(child: _BarTitle(controller: c, role: direction)),
+                    IconButton(
+                      icon: const Icon(Icons.replay_30),
+                      color: NoveltyStage.text,
+                      tooltip: '約30秒戻る',
+                      onPressed: () => unawaited(c.seekBySeconds(-30)),
                     ),
-                    child: Text(
-                      direction.emotion == SpeechEmotion.neutral
-                          ? direction.role.label
-                          : '${direction.role.label}・'
-                                '${direction.emotion.label}',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: scheme.onSecondaryContainer,
-                        fontWeight: FontWeight.w600,
+                    SizedBox.square(
+                      dimension: 48,
+                      child: IconButton.filled(
+                        iconSize: 28,
+                        style: IconButton.styleFrom(
+                          backgroundColor: NoveltyStage.accent,
+                          foregroundColor: NoveltyStage.onAccent,
+                        ),
+                        icon: Icon(
+                          c.isPlaying
+                              ? Icons.pause_rounded
+                              : Icons.play_arrow_rounded,
+                        ),
+                        tooltip: c.isPlaying ? '一時停止' : '再開',
+                        onPressed: () => unawaited(
+                          c.isPlaying ? c.pause() : c.resume(),
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                ],
-                // VOICEVOX が使えず端末の声で読んでいるときは知らせる
-                Expanded(
-                  child: ValueListenableBuilder<String?>(
-                    valueListenable: VoicevoxEngine.lastError,
-                    builder: (context, error, _) => error == null
-                        ? const SizedBox.shrink()
-                        : Text(
-                            'VOICEVOX 失敗→端末の声',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: scheme.error,
-                            ),
-                          ),
-                  ),
-                ),
-                TextButton.icon(
-                  onPressed: () => unawaited(
-                    showListeningSheet(context, controller),
-                  ),
-                  icon: const Icon(Icons.expand_less),
-                  label: Text(
-                    '朗読 ${controller.index + 1}/$total',
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-                ),
-                const SizedBox(width: 8),
-              ],
-            ),
-          ),
-          // 操作は親指の届く真ん中に、再生を大きく
-          Padding(
-            padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                // 読み間違いを直す辞書（今の文を見ながら登録できる）
-                IconButton(
-                  icon: const Icon(Icons.spellcheck),
-                  tooltip: '読み方の辞書',
-                  onPressed: () => unawaited(
-                    showReadingDictionarySheet(context, controller: controller),
-                  ),
-                ),
-                IconButton(
-                  iconSize: 30,
-                  icon: const Icon(Icons.skip_previous_rounded),
-                  tooltip: '前の文',
-                  onPressed: () => unawaited(controller.previous()),
-                ),
-                SizedBox(
-                  width: 56,
-                  height: 56,
-                  child: IconButton.filled(
-                    iconSize: 32,
-                    icon: Icon(
-                      controller.isPlaying
-                          ? Icons.pause_rounded
-                          : Icons.play_arrow_rounded,
+                    IconButton(
+                      icon: const Icon(Icons.close_rounded),
+                      color: NoveltyStage.textDim,
+                      tooltip: '読み上げを終える',
+                      onPressed: () => unawaited(c.stop()),
                     ),
-                    tooltip: controller.isPlaying ? '一時停止' : '再開',
-                    onPressed: () => unawaited(
-                      controller.isPlaying
-                          ? controller.pause()
-                          : controller.resume(),
-                    ),
-                  ),
+                  ],
                 ),
-                IconButton(
-                  iconSize: 30,
-                  icon: const Icon(Icons.skip_next_rounded),
-                  tooltip: '次の文',
-                  onPressed: () => unawaited(controller.next()),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.stop_rounded),
-                  tooltip: '停止',
-                  onPressed: () => unawaited(controller.stop()),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
+    );
+  }
+}
+
+/// 小さな再生バーの文字（題名と、いま読んでいる文・役）。
+class _BarTitle extends StatelessWidget {
+  const _BarTitle({required this.controller, this.role});
+
+  final ReadAloudController controller;
+  final SpeechDirection? role;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final direction = role;
+    final now = controller.currentSegment?.text.trim() ?? '';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          controller.mediaTitle ?? '朗読',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.labelLarge?.copyWith(
+            color: NoveltyStage.text,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Row(
+          children: [
+            // 今の文をどう演じているか（演技を切っているときは出さない）
+            if (direction != null) ...[
+              Text(
+                direction.emotion == SpeechEmotion.neutral
+                    ? direction.role.label
+                    : '${direction.role.label}・${direction.emotion.label}',
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: NoveltyStage.accent,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(width: 6),
+            ],
+            Expanded(
+              // VOICEVOX が使えず端末の声で読んでいるときは知らせる
+              child: ValueListenableBuilder<String?>(
+                valueListenable: VoicevoxEngine.lastError,
+                builder: (context, error, _) => Text(
+                  error == null ? now : 'VOICEVOX 失敗→端末の声',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: error == null
+                        ? NoveltyStage.textDim
+                        : theme.colorScheme.error,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

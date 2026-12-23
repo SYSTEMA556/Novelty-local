@@ -174,6 +174,55 @@ class NoveltyPill extends StatelessWidget {
   }
 }
 
+/// 聴く画面（再生中・続きを聴く）の色。
+///
+/// Audible のように、聴くための画面は明るいテーマでも暗い舞台にする。
+/// 主役の色は琥珀色（オレンジ寄りの金色）にそろえる。
+abstract final class NoveltyStage {
+  /// 舞台の地（ほぼ黒）。
+  static const background = Color(0xFF0F1013);
+
+  /// 舞台の上の札。
+  static const surface = Color(0xFF1B1D22);
+
+  /// 札の上の、さらに一段明るい面。
+  static const surfaceHigh = Color(0xFF262930);
+
+  /// 主役の色（再生ボタン・進み具合）。
+  static const accent = Color(0xFFF5A623);
+
+  /// 主役の色の上の文字。
+  static const onAccent = Color(0xFF1C1405);
+
+  /// 文字（白より少し落とす）。
+  static const text = Color(0xFFF2F2F4);
+
+  /// 控えめな文字。
+  static const textDim = Color(0xFFA4A7B0);
+
+  /// 舞台用の暗いテーマ（[fontFamily] はアプリの文字）。
+  static ThemeData theme({String? fontFamily}) => noveltyTheme(
+    ColorScheme.fromSeed(
+      seedColor: accent,
+      brightness: Brightness.dark,
+    ).copyWith(
+      primary: accent,
+      onPrimary: onAccent,
+      surface: background,
+      onSurface: text,
+      onSurfaceVariant: textDim,
+      surfaceContainerLow: surface,
+      surfaceContainer: surface,
+      surfaceContainerHigh: surfaceHigh,
+    ),
+    fontFamily: fontFamily,
+  );
+
+  /// 本の色を混ぜた、舞台の上のほうのにじみ。
+  static Color glow(String colorSeed) =>
+      Color.lerp(NoveltyBookPalette.accent(colorSeed), background, 0.35)!;
+}
+
 /// 画面の中の見出し（「タグ」「最近読み終えた本」など）。
 ///
 /// どの画面でも同じ大きさ・太さ・余白にそろえる。

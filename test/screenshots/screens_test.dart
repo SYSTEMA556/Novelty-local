@@ -7,6 +7,7 @@
 // 本物のフォント（Noto Sans JP・Material Icons）を読み込み、
 // 架空の本棚（青空文庫の作品名）を一時フォルダに作って描く。
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -14,12 +15,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:narou_parser/narou_parser.dart';
 import 'package:novelty/bookmarks/ui/pins_tab.dart';
 import 'package:novelty/database/database.dart';
 import 'package:novelty/local_library/data/local_library_models.dart';
 import 'package:novelty/local_library/data/local_library_store.dart';
 import 'package:novelty/local_library/meta/kanji_reader.dart';
 import 'package:novelty/local_library/ui/local_work_reader_page.dart';
+import 'package:novelty/read_aloud/read_aloud_controller.dart';
+import 'package:novelty/read_aloud/speech_direction.dart';
+import 'package:novelty/read_aloud/speech_document.dart';
+import 'package:novelty/read_aloud/ui/listening_sheet.dart';
+import 'package:novelty/read_aloud/ui/read_aloud_bar.dart';
 import 'package:novelty/reading_records/reading_journal.dart';
 import 'package:novelty/reading_records/ui/reading_record_tab.dart';
 import 'package:novelty/screens/library_page.dart';
@@ -396,7 +403,102 @@ void main() {
     );
   });
 
+  screen('再生中の画面', (tester) async {
+    final controller = _listeningController();
+    addTearDown(controller.dispose);
+    await shoot(
+      tester,
+      '12_player',
+      _PlayerHost(controller: controller),
+      then: (t) async {
+        await t.tap(find.text('開く'));
+        await t.pumpAndSettle();
+      },
+    );
+  });
+
+  screen('小さな再生バー', (tester) async {
+    final controller = _listeningController();
+    addTearDown(controller.dispose);
+    await shoot(
+      tester,
+      '13_mini_player',
+      Scaffold(
+        body: const Center(child: Text('（本文）')),
+        bottomNavigationBar: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: ReadAloudBar(controller: controller),
+          ),
+        ),
+      ),
+    );
+  });
+
   screen('Web小説タブ（空）', (tester) async {
     await shoot(tester, '09_library_web_empty', const LibraryPage());
   });
+}
+
+/// 画面の書き出し用の、声を出さないエンジン。
+class _SilentEngine implements SpeechEngine {
+  @override
+  Future<void> apply(
+    SpeechProsody prosody, {
+    String? voice,
+    SpeechDirection? direction,
+  }) async {}
+
+  @override
+  Future<void> prefetch(
+    String text,
+    SpeechProsody prosody, {
+    String? voice,
+    SpeechDirection? direction,
+    int ahead = 1,
+  }) async {}
+
+  @override
+  Future<void> speak(String text) async {}
+
+  @override
+  Future<void> stop() async {}
+
+  @override
+  Future<void> dispose() async {}
+}
+
+/// 書き出し用の読み上げ（書き下ろしの文を60文。40文目まで読んだところ）。
+ReadAloudController _listeningController() {
+  const sentence = [
+    '雨あがりの坂道を、ゆっくりと上っていく。',
+    'ふと見上げた空に、名前のない雲がひとつ浮かんでいた。',
+  ];
+  final text = [for (var i = 0; i < 60; i++) ...sentence].join();
+  return ReadAloudController(
+    document: SpeechDocument.fromElements([PlainText(text)]),
+    engine: _SilentEngine(),
+    mediaTitle: '吾輩は猫である',
+    mediaSubtitle: '夏目漱石',
+    dictionaryScope: 'local:sample',
+  )..seekToSegment(80);
+}
+
+/// 再生中の画面を開くためのボタンだけの画面。
+class _PlayerHost extends StatelessWidget {
+  const _PlayerHost({required this.controller});
+
+  final ReadAloudController controller;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: Center(
+      child: TextButton(
+        onPressed: () => unawaited(
+          showListeningSheet(context, controller, refresh: () async {}),
+        ),
+        child: const Text('開く'),
+      ),
+    ),
+  );
 }
