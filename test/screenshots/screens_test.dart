@@ -447,7 +447,7 @@ void main() {
 
   screen('配役のシート', (tester) async {
     VoicevoxModels.installed.value = {
-      for (final v in voicevoxCharacters.take(6)) v.model,
+      for (final v in voicevoxCharacters.take(6)) ?v.model,
     };
     addTearDown(() => VoicevoxModels.installed.value = null);
     final controller = _listeningController();

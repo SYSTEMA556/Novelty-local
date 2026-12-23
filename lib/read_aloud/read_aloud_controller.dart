@@ -23,6 +23,8 @@ import 'package:novelty/read_aloud/voicevox/voicevox_engine.dart';
 import 'package:novelty/read_aloud/voicevox/voicevox_models.dart';
 
 /// 現在の発話を止めずに先読みを破棄できるエンジン。
+// エンジンに「できること」を足す印として使うので、関数1つでも型にする
+// ignore: one_member_abstracts
 abstract interface class PrefetchControl {
   /// 未処理の先読みを取り消す。
   void cancelPrefetch();
