@@ -42,6 +42,8 @@ Future<void> showListeningSheet(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
+    // 閉じるボタンがあるので、テーマの「つまみ」は出さない（上に黒い帯ができる）
+    showDragHandle: false,
     backgroundColor: NoveltyStage.background,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(
@@ -206,7 +208,11 @@ class _PlayerState extends State<_Player> {
                   // 大きな表紙
                   Center(
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 230),
+                      // 低い画面でも下の操作が切れないよう、高さから決める
+                      constraints: BoxConstraints(
+                        maxWidth: (MediaQuery.sizeOf(context).height * 0.23)
+                            .clamp(120, 260),
+                      ),
                       child: BookCover(
                         title: c.mediaTitle ?? '朗読',
                         author: c.mediaSubtitle,

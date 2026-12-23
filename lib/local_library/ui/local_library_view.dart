@@ -568,8 +568,11 @@ class LocalLibraryView extends HookConsumerWidget {
                   if (showHome)
                     _ShelfHome(
                       works: all,
+                      heads: shown,
                       positions: positions,
                       journal: journal,
+                      // 右端に索引が出ているときは、その分の余白がもうある
+                      besideIndex: sort.value == LocalSort.title,
                       authorOf: (work) => profiles.effectiveName(work.author),
                       onOpen: (work) => unawaited(openLocalWork(context, work)),
                       onPlay: (work) => unawaited(
@@ -1649,9 +1652,11 @@ Future<LocalWork?> showWorkVersionsSheet(
 }
 
 /// 本棚のトップ（Audible のホームのように「続きを聴く」と「最近追加した作品」）。
-class _ShelfHome extends StatelessWidget {
+class _ShelfHome extends HookWidget {
   const _ShelfHome({
     required this.works,
+    required this.heads,
+    required this.besideIndex,
     required this.positions,
     required this.journal,
     required this.authorOf,
@@ -1660,6 +1665,10 @@ class _ShelfHome extends StatelessWidget {
   });
 
   final List<LocalWork> works;
+
+  // 版違いを1つにまとめた一覧（「最近追加した作品」に同じ本を並べない）
+  final List<LocalWork> heads;
+  final bool besideIndex;
   final Map<String, ReadingPosition> positions;
   final Map<String, JournalEntry> journal;
   final String? Function(LocalWork work) authorOf;
@@ -1669,20 +1678,30 @@ class _ShelfHome extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // 続き：最後に読んだ・聴いた本（読み終えた印のもの・最後まで行ったものは除く）
-    final reading = [
-      for (final w in works)
-        if (positions[w.id] case final pos?
-            when pos.progress < 0.97 && !(journal[w.id]?.finished ?? false))
-          (work: w, pos: pos),
-    ]..sort((a, b) => b.pos.updatedAt.compareTo(a.pos.updatedAt));
-    final recent = [...works]
-      ..sort((a, b) => b.addedAt.compareTo(a.addedAt));
-    final current = reading.firstOrNull;
+    final current = useMemoized(() {
+      ({LocalWork work, ReadingPosition pos})? latest;
+      for (final work in works) {
+        final pos = positions[work.id];
+        if (pos == null || pos.progress >= 0.97) continue;
+        if (journal[work.id]?.finished ?? false) continue;
+        if (latest == null || pos.updatedAt.isAfter(latest.pos.updatedAt)) {
+          latest = (work: work, pos: pos);
+        }
+      }
+      return latest;
+    }, [works, positions, journal]);
+    // 本が多いと並べ替えが重いので、本棚が変わったときだけ並べ直す
+    final recent = useMemoized(
+      () => ([...heads]..sort((a, b) => b.addedAt.compareTo(a.addedAt)))
+          .take(12)
+          .toList(),
+      [heads],
+    );
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
+      padding: EdgeInsets.fromLTRB(
         NoveltySpace.l,
         NoveltySpace.m,
-        NoveltySpace.l,
+        besideIndex ? NoveltySpace.xs : NoveltySpace.l,
         0,
       ),
       child: Column(
@@ -1703,7 +1722,7 @@ class _ShelfHome extends StatelessWidget {
             height: 168,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
-              itemCount: recent.length.clamp(0, 12),
+              itemCount: recent.length,
               separatorBuilder: (_, _) => const SizedBox(width: NoveltySpace.m),
               itemBuilder: (context, i) {
                 final work = recent[i];
