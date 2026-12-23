@@ -237,7 +237,7 @@ class VoicevoxDesktop implements VoicevoxNative {
     if (total <= _limitBytes) return;
     final files = await _savedVoices();
     final dated = [
-      for (final f in files) (file: f, stat: await f.stat()),
+      for (final f in files) (file: f, stat: f.statSync()),
     ]..sort((a, b) => a.stat.modified.compareTo(b.stat.modified));
     var size = dated.fold<int>(0, (sum, e) => sum + e.stat.size);
     final target = _limitBytes ~/ 10 * 9;
