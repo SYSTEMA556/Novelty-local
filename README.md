@@ -1,31 +1,91 @@
 # Novelty-local
 
-端末の TXT・EPUB を本棚に並べて、画面を消しても VOICEVOX で小説を聴ける読書アプリです。
+<p align="center">
+  <img src="docs/novelty-local/images/hero.png" alt="Novelty-local：読む。聴く。本棚・再生中・読書の記録の画面" width="100%">
+</p>
 
-## 最新版をダウンロード
+<p align="center">
+  スマホや PC にある小説（TXT・EPUB）と、なろう・カクヨムの作品を、<br>
+  <b>読んで、そのまま声で聴ける</b>読書アプリです。
+</p>
 
-**[Android 版 APK を直接ダウンロード](https://github.com/SYSTEMA556/Novelty-local/releases/download/apk-latest/novelty-local.apk)**
+<p align="center">
+  <a href="https://github.com/SYSTEMA556/Novelty-local/releases/download/apk-latest/novelty-local.apk"><img src="docs/novelty-local/images/download-android.png" alt="Android 版 APK をダウンロード" height="56"></a>
+  <a href="https://github.com/SYSTEMA556/Novelty-local/releases/download/apk-latest/novelty-local-setup.exe"><img src="docs/novelty-local/images/download-windows.png" alt="Windows 版インストーラーをダウンロード" height="56"></a>
+</p>
 
-POCO F6 などの ARM64 端末向け。ダウンロードした `novelty-local.apk` を開いてインストールします。
-
-**Windows 版**　[インストーラー](https://github.com/SYSTEMA556/Novelty-local/releases/download/apk-latest/novelty-local-setup.exe) ｜ [展開して使う ZIP](https://github.com/SYSTEMA556/Novelty-local/releases/download/apk-latest/novelty-local-windows.zip)
-
-[配布版の更新内容](https://github.com/SYSTEMA556/Novelty-local/releases/tag/apk-latest) ｜ [使い方と読み上げ設定](docs/novelty-local/README.md)
-
-更新前に、アプリの「データとストレージ」から読書データをバックアップしておくと安心です。
+<p align="center">
+  <a href="docs/novelty-local/README.md">使い方</a> ・
+  <a href="https://github.com/SYSTEMA556/Novelty-local/releases/tag/apk-latest">最新版の情報</a> ・
+  <a href="https://github.com/SYSTEMA556/Novelty-local/releases/download/apk-latest/novelty-local-windows.zip">Windows 版 ZIP</a> ・
+  <a href="docs/novelty-local/ARCHITECTURE.md">設計</a>
+</p>
 
 ---
 
-> [!NOTE]
-> **このリポジトリは [L4Ph/Novelty](https://github.com/L4Ph/Novelty) に、端末内テキストの本棚と読み上げを足してみた個人用の試作フォーク「Novelty-local」です。**
-> 元の Novelty とは別物です。不具合は元のリポジトリに報告しないでください。元のリポジトリへ Pull Request は送りません。
-> 足した機能・使い方は [docs/novelty-local/README.md](docs/novelty-local/README.md)、開発者向けの設計は [ARCHITECTURE.md](docs/novelty-local/ARCHITECTURE.md) にあります。
-> このフォークは、下の「最小限の権限」に加えて、フォルダの取り込み（すべてのファイルへのアクセス）と、画面を消しても読み上げを続けるための権限を使います。
-> 読み上げの声に **VOICEVOX:四国めたん・ずんだもん・春日部つむぎ・ナースロボ＿タイプＴ**（ほか追加した声） を使用しています。同梱物のライセンスは [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) を見てください。
+## 画面で見る
 
-## Novelty-local で足した機能
+<table>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <img src="docs/novelty-local/images/player.png" alt="再生中の画面。大きな表紙、いま読んでいる文、シークバー、再生ボタン、速さ・スリープ・配役" width="270"><br>
+      <b>🎧 再生中</b><br>30秒の戻し送り、速さ、スリープタイマー。操作はいつも画面の下に。
+    </td>
+    <td width="50%" align="center" valign="top">
+      <img src="docs/novelty-local/images/library.png" alt="本棚の画面。一番上に「続きを聴く」の札、その下に最近追加した作品と、文庫本ふうの表紙が並ぶ" width="270"><br>
+      <b>📚 本棚</b><br>「続きを聴く」を押せば、すぐ続きから。表紙の色は作者ごとに決まります。
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <img src="docs/novelty-local/images/cast.png" alt="配役の画面。花子に四国めたんの声を割り当て、本文から見つけた名前の候補を出している" width="270"><br>
+      <b>🎭 配役</b><br>登場人物ごとに声を決められます。話し手の名前は本文から候補を出します。
+    </td>
+    <td width="50%" align="center" valign="top">
+      <img src="docs/novelty-local/images/records.png" alt="記録の画面。読み終えた冊数のスタンプ、月ごとの冊数、タグ、最近読み終えた本" width="270"><br>
+      <b>🏅 記録</b><br>スタンプ、星5つの評価、メモ、タグ。
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <img src="docs/novelty-local/images/bookmarks.png" alt="しおりの画面。本ごとに、挟んだ場所と本文の抜き書きが並ぶ" width="270"><br>
+      <b>🔖 しおり</b><br>本文を長押しで挟み、そこから読む・聴く。
+    </td>
+    <td width="50%" align="center" valign="top">
+      <img src="docs/novelty-local/images/settings.png" alt="閲覧設定の画面。上に見本があり、文字の大きさ・行間・色調を変えられる" width="270"><br>
+      <b>🎨 閲覧設定</b><br>見本を見ながら、文字・行間・色調を調整。
+    </td>
+  </tr>
+</table>
 
-元の Novelty（なろう・カクヨムのビューア）に、次のものを足しています。詳しくは [解説書](docs/novelty-local/README.md) を見てください。
+読み上げを始めると、本文の下に小さな再生バーが出ます。押すと「再生中」の画面が開きます。
+
+<p align="center"><img src="docs/novelty-local/images/mini-player.png" alt="小さな再生バー。題名、いま読んでいる文、30秒戻す、再生、終える" width="420"></p>
+
+<sub>画面は、青空文庫の作品名などを使った見本のデータです。</sub>
+
+## はじめかた
+
+1. **入れる**：上のボタンから落として開きます。Android 版は ARM64 のスマホ向けです（POCO F6 で使うことを想定しています）。
+2. **本を並べる**：「ライブラリ」→「ローカル」の ＋ から、小説の入ったフォルダを選びます。
+3. **聴く**：本を開いて画面の真ん中をタップし、上のバーの読み上げボタンを押します。
+
+> [!TIP]
+> 新しい版を入れる前に、「その他」→「データとストレージ」から読書データをバックアップしておくと安心です。
+
+## できること
+
+- **📂 手元の本をそのまま**<br>.txt・.epub をフォルダごと。本文は写さず元の場所を読むので、取り込みが速い。Shift_JIS・EUC-JP・JIS・UTF-16 も読めます。
+- **🗣 声の演技**<br>VOICEVOX の4人を同梱（ほかの声も追加できます）。台詞と地の文を読み分け、感情で声の調子を変えます。
+- **⚡ 待たせない**<br>先の文を裏で作っておき、作った声は端末に残して使い回します。
+- **🚗 画面を見ずに**<br>ハンドルやイヤホンのボタン・通知・Android Auto で操作。ナビや電話と譲り合い、画面を消しても続きます。
+- **📋 続けて聴く**<br>手元の本となろう・カクヨムを混ぜた連続再生リスト。
+- **🔤 正しく読む**<br>読み方の辞書、英単語のカタカナ読み。
+
+<details>
+<summary><b>足した機能をすべて見る</b></summary>
+
+<br>
 
 - **端末内の本棚**
   - 一番上に「続きを聴く」（再生ボタンですぐ続きから）と「最近追加した作品」。文庫本ふうの表紙で、色は作者ごと。
@@ -54,6 +114,22 @@ POCO F6 などの ARM64 端末向け。ダウンロードした `novelty-local.a
   - 使っていないデータの整理。読書のデータ（記録・しおり・辞書など）の zip バックアップ。
 - **Windows 版**
   - インストーラー付き。VOICEVOX と英単語の読みも同梱。
+
+くわしくは [解説書](docs/novelty-local/README.md) を見てください。
+
+</details>
+
+## このリポジトリについて
+
+> [!NOTE]
+> **[L4Ph/Novelty](https://github.com/L4Ph/Novelty) に、端末内テキストの本棚と読み上げを足した個人用のフォークです。**
+> 元の Novelty とは別物です。不具合は元のリポジトリに報告しないでください。元のリポジトリへ Pull Request は送りません。
+
+- **権限**：下の「最小限の権限」に加えて、フォルダの取り込み（すべてのファイルへのアクセス）と、画面を消しても読み上げを続けるための権限を使います。
+- **声**：読み上げの声に **VOICEVOX:四国めたん・ずんだもん・春日部つむぎ・ナースロボ＿タイプＴ**（ほか追加した声） を使用しています。
+- **ライセンス**：元の Novelty と同じく非商用です。同梱物は [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)、本体は[下の「ライセンス」](#ライセンス)を見てください。
+
+---
 
 ## 元プロジェクト Novelty の紹介
 
