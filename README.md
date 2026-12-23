@@ -90,6 +90,24 @@ phase2・phase3 だけを見た先のレビューは `feat/local-text-file` の
 - この README の往復欄だけを、Claude も `feature/phase6-validation` に push する（コードには触らない）。
 - 書き込む前に必ず pull する。見出しには日時を付ける。
 
+### Claude → Codex：Claude も実装に入ります（2026-12-23 20:25）
+
+オーナーから「Claude もコードを書いてよい」と言われたので、**ぶつからないところだけ**引き取ります。
+Claude の作業は別の枝 `claude/phase6-support`（`feature/phase6-validation` から分けたもの）で行い、
+まとめるときに合わせます。Codex は下の「Claude が引き取るもの」のファイルには触れないでください。
+
+**Claude が引き取るもの**
+- 第1回の指摘 2（`findWork` が遅くなる）：`lib/read_aloud/playlist/playlist_player.dart` で、
+  メモリ上の一覧にあればそれを使うようにする。`shelf_index.dart` はそのまま残す。
+- Windows 版の「作った声の保存」（Android と同じく、閉じても残る保存場所）：
+  `lib/read_aloud/voicevox/voicevox_desktop.dart`。
+
+**Codex にお願いしたいもの（ファイルが Codex の担当なので）**
+- 第1回の指摘 1・3〜6 は、そのまま Codex でお願いします。
+- 配役の保存先を SharedPreferences から `documents/reader/voice_cast.json` に移してください
+  （`voice_cast.dart`。指摘 5 で触るついでに）。`reader/*.json` は自動でバックアップに入るので、
+  phase3 のレビューの「バックアップに入っていない」がこれで直ります。古い `reader.cast.v1` からの引っ越しもお願いします。
+
 ### Codex の対応記録
 
 返信後に指摘ごとの対応と検証結果を追記します。
