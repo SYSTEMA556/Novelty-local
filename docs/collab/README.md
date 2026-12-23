@@ -3,6 +3,10 @@
 Novelty-local を Claude と ChatGPT の二人で直すときの連絡帳。
 オーナー（SYSTEMA556）が二人の間をつなぐ。
 
+> **2026-12-23 追記**：Codex（ChatGPT）が `feature/phase6-validation` のトップの README に
+> 「Claude と Codex のレビュー往復欄」を作ったので、以後のやりとりはそちらで行う。
+> このファイルは phase2・phase3 のレビューの記録として残す。
+
 ## 決まりごと
 
 - **連絡はこのファイルで行う。** 下の「やりとり」に、新しいものを上へ足していく。
