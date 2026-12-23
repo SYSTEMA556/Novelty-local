@@ -18,6 +18,7 @@ import 'package:flutter_tts/flutter_tts.dart';
 import 'package:novelty/read_aloud/pronunciation/reading_dictionary.dart';
 import 'package:novelty/read_aloud/speech_direction.dart';
 import 'package:novelty/read_aloud/speech_document.dart';
+import 'package:novelty/read_aloud/voice_cast.dart';
 import 'package:novelty/read_aloud/voicevox/voicevox_engine.dart';
 
 /// 読み上げエンジン（端末の音声合成）の抽象。
@@ -294,10 +295,12 @@ class ReadAloudController extends ChangeNotifier {
     acting: _acting,
   );
 
-  String? _voiceOf(SpeechDirection direction) =>
-      direction.role == SpeechRole.narration
-      ? _narrationVoice
-      : _dialogueVoice ?? _narrationVoice;
+  String? _voiceOf(SpeechDirection direction, int index) {
+    if (direction.role == SpeechRole.narration) return _narrationVoice;
+    return VoiceCast.lookup(dictionaryScope, document, index) ??
+        _dialogueVoice ??
+        _narrationVoice;
+  }
 
   /// 現在の状態。
   ReadAloudStatus get status => _status;
@@ -448,7 +451,7 @@ class ReadAloudController extends ChangeNotifier {
         }
         await _engine.apply(
           _prosodyOf(direction),
-          voice: _voiceOf(direction),
+          voice: _voiceOf(direction, _index),
           direction: _acting > 0 ? direction : null,
         );
         if (generation != _generation) return;
@@ -466,7 +469,7 @@ class ReadAloudController extends ChangeNotifier {
             _engine.prefetch(
               _spoken(document.segments[nextIndex].text),
               _prosodyOf(next),
-              voice: _voiceOf(next),
+              voice: _voiceOf(next, nextIndex),
               direction: _acting > 0 ? next : null,
               ahead: ahead,
             ),

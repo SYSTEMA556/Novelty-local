@@ -11,6 +11,7 @@ import 'package:novelty/database/database_maintenance.dart';
 import 'package:novelty/local_library/meta/kanji_reader.dart';
 import 'package:novelty/read_aloud/pronunciation/reading_dictionary.dart';
 import 'package:novelty/read_aloud/read_aloud_media.dart';
+import 'package:novelty/read_aloud/voice_cast.dart';
 import 'package:novelty/read_aloud/voicevox/voicevox_engine.dart';
 import 'package:novelty/router/router.dart';
 import 'package:novelty/screens/database_maintenance_screen.dart';
@@ -32,6 +33,12 @@ Future<void> main() async {
   unawaited(ReadAloudMedia.init());
   // 読み上げの読み間違いを直す辞書
   unawaited(ReadingDictionary.shared.loadShared());
+
+  try {
+    await VoiceCast.load();
+  } on Object catch (error) {
+    debugPrint('配役を読み込めませんでした: $error');
+  }
 
   runApp(
     const ProviderScope(
