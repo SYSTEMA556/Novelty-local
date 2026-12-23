@@ -18,6 +18,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:novelty/local_library/data/local_library_models.dart';
 import 'package:novelty/local_library/data/local_library_providers.dart';
 import 'package:novelty/local_library/ui/local_text_reader_page.dart';
 import 'package:novelty/local_library/ui/local_work_reader_page.dart';
@@ -161,8 +162,7 @@ class PlaylistPlayer extends Notifier<PlaylistNowPlaying?> {
     try {
       switch (entry) {
         case LocalPlaylistEntry(:final workId):
-          final store = await ref.read(localLibraryStoreProvider.future);
-          return (await store.findWork(workId))?.title;
+          return (await _findLocalWork(workId))?.title;
         case WebPlaylistEntry(:final source, :final workId):
           final info = await ref.read(
             novelInfoWithCacheProvider(source, workId).future,
@@ -176,12 +176,25 @@ class PlaylistPlayer extends Notifier<PlaylistNowPlaying?> {
 
   // ---- ローカル本棚の作品 ----
 
+  // 作品を1件探す。本棚の一覧がもうメモリにあれば、そこから引く
+  // （ディスクも Isolate も使わないので一番速い）。まだ読み込んでいないときだけ、
+  // 保存場所の索引（findWork）を使う。
+  Future<LocalWork?> _findLocalWork(String workId) async {
+    final loaded = ref.read(localWorksProvider).value;
+    if (loaded != null) {
+      final hit = loaded.where((w) => w.id == workId).firstOrNull;
+      if (hit != null) return hit;
+    }
+    final store = await ref.read(localLibraryStoreProvider.future);
+    return store.findWork(workId);
+  }
+
   Future<PlaylistNowPlaying?> _prepareLocal(
     LocalPlaylistEntry entry,
     String? announcement,
   ) async {
     final store = await ref.read(localLibraryStoreProvider.future);
-    final work = await store.findWork(entry.workId);
+    final work = await _findLocalWork(entry.workId);
     if (work == null) return null;
     final saved = await ref.read(readingPositionsProvider.future);
     final options = await ref.read(localTextOptionsProvider.future);
