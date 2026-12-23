@@ -22,6 +22,12 @@ import 'package:novelty/read_aloud/voice_cast.dart';
 import 'package:novelty/read_aloud/voicevox/voicevox_engine.dart';
 import 'package:novelty/read_aloud/voicevox/voicevox_models.dart';
 
+/// 現在の発話を止めずに先読みを破棄できるエンジン。
+abstract interface class PrefetchControl {
+  /// 未処理の先読みを取り消す。
+  void cancelPrefetch();
+}
+
 /// 読み上げエンジン（端末の音声合成）の抽象。
 ///
 /// テストで差し替えられるよう、使う機能だけを切り出している。
@@ -321,9 +327,15 @@ class ReadAloudController extends ChangeNotifier {
 
   /// 次の文から速度を変える。
   void changeSpeed(double value) {
-    _rate = (value / 2).clamp(0.1, 1.0);
-    // 古い速さで作り溜めた先読みは使わないので取り消す（作り直しを待たせない）
-    VoicevoxBridge.cancelPending().ignore();
+    final nextRate = (value / 2).clamp(0.1, 1.0);
+    if (_rate == nextRate) return;
+    _rate = nextRate;
+    if (_engine case final PrefetchControl engine
+        when identical(_active, this)) {
+      engine.cancelPrefetch();
+      // 新しい速さで先読みし直す（次の文で待たせない）
+      if (isPlaying) _prefetchNext();
+    }
     notifyListeners();
   }
 
@@ -349,22 +361,25 @@ class ReadAloudController extends ChangeNotifier {
     _deadline = null;
     if (minutes > 0) {
       final duration = Duration(minutes: minutes);
+      final owner = WeakReference(this);
       _deadline = DateTime.now().add(duration);
       _sleep = Timer(duration, () {
         _deadline = null;
+        _sleep = null;
         final active = _active;
-        unawaited(active?.pause());
-        // 「○:○○ に一時停止」の表示を消す（予約した画面と、いま読んでいる画面）
-        if (!isClosed) notifyListeners();
-        if (active != null && !identical(active, this) && !active.isClosed) {
-          active._refreshListeners();
+        if (active != null && active.isPlaying) {
+          unawaited(active.pause());
+        } else {
+          active?.notifyListeners();
+        }
+        final source = owner.target;
+        if (source != null && source != active && !source.isClosed) {
+          source.notifyListeners();
         }
       });
     }
     notifyListeners();
   }
-
-  void _refreshListeners() => notifyListeners();
 
   /// 現在の状態。
   ReadAloudStatus get status => _status;
@@ -502,6 +517,30 @@ class ReadAloudController extends ChangeNotifier {
     await _loop(generation);
   }
 
+  // 声を作るエンジンでは、読んでいる間に先の文の声を作っておく。
+  // 短い会話では多めに、長い地の文では合成待ちの列を短くする。
+  void _prefetchNext() {
+    var buffered = 0;
+    final budget = (charsPerSecondAt(_rate) * 24).ceil();
+    for (var ahead = 1; ahead <= _prefetchAhead; ahead++) {
+      final nextIndex = _index + ahead;
+      if (nextIndex >= document.segments.length) break;
+      if (ahead > 2 && buffered >= budget) break;
+      final spoken = _spoken(document.segments[nextIndex].text);
+      buffered += spoken.length;
+      final next = directions[nextIndex];
+      unawaited(
+        _engine.prefetch(
+          spoken,
+          _prosodyOf(next),
+          voice: _voiceOf(next, nextIndex),
+          direction: _acting > 0 ? next : null,
+          ahead: ahead,
+        ),
+      );
+    }
+  }
+
   Future<void> _loop(int generation) async {
     while (generation == _generation && _index < document.segments.length) {
       _reportPosition();
@@ -527,27 +566,7 @@ class ReadAloudController extends ChangeNotifier {
           direction: _acting > 0 ? direction : null,
         );
         if (generation != _generation) return;
-        // 声を作るエンジンでは、読んでいる間に先の文の声を作っておく
-        // 短い会話では多めに、長い地の文では合成待ちの列を短くする。
-        var buffered = 0;
-        final budget = (charsPerSecondAt(_rate) * 24).ceil();
-        for (var ahead = 1; ahead <= _prefetchAhead; ahead++) {
-          final nextIndex = _index + ahead;
-          if (nextIndex >= document.segments.length) break;
-          if (ahead > 2 && buffered >= budget) break;
-          final spoken = _spoken(document.segments[nextIndex].text);
-          buffered += spoken.length;
-          final next = directions[nextIndex];
-          unawaited(
-            _engine.prefetch(
-              spoken,
-              _prosodyOf(next),
-              voice: _voiceOf(next, nextIndex),
-              direction: _acting > 0 ? next : null,
-              ahead: ahead,
-            ),
-          );
-        }
+        _prefetchNext();
         await _engine.speak(_spoken(document.segments[_index].text));
       } on Object catch (e) {
         debugPrint('Read aloud failed: $e');

@@ -27,6 +27,9 @@ import 'package:novelty/read_aloud/speech_direction.dart';
 import 'package:novelty/read_aloud/speech_document.dart';
 import 'package:novelty/read_aloud/ui/listening_sheet.dart';
 import 'package:novelty/read_aloud/ui/read_aloud_bar.dart';
+import 'package:novelty/read_aloud/voice_cast.dart';
+import 'package:novelty/read_aloud/voicevox/voicevox_engine.dart';
+import 'package:novelty/read_aloud/voicevox/voicevox_models.dart';
 import 'package:novelty/reading_records/reading_journal.dart';
 import 'package:novelty/reading_records/ui/reading_record_tab.dart';
 import 'package:novelty/screens/library_page.dart';
@@ -223,8 +226,12 @@ void main() {
     Widget page, {
     Brightness brightness = Brightness.light,
     Map<String, Object> prefs = const {},
+    double textScale = 1,
     Future<void> Function(WidgetTester tester)? then,
   }) async {
+    // 端末の「文字の大きさ」
+    tester.platformDispatcher.textScaleFactorTestValue = textScale;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     SharedPreferences.setMockInitialValues(prefs);
     debugPrint('[$name] 本棚を用意');
     await tester.runAsync(() => _writeLibrary(docs));
@@ -240,6 +247,8 @@ void main() {
       seedColor: const Color.fromARGB(255, 179, 220, 226),
       brightness: brightness,
     );
+    // 影を本物と同じようにぼかして描く（テストでは黒い枠になる）
+    debugDisableShadows = false;
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -273,10 +282,14 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     addTearDown(db.close);
     debugPrint('[$name] 画像にする');
-    await expectLater(
-      find.byType(MaterialApp),
-      matchesGoldenFile('goldens/$name.png'),
-    );
+    try {
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/$name.png'),
+      );
+    } finally {
+      debugDisableShadows = true;
+    }
     debugPrint('[$name] 後片付け');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));
@@ -417,6 +430,47 @@ void main() {
     );
   });
 
+  screen('再生中の画面（文字を大きくしたとき）', (tester) async {
+    final controller = _listeningController();
+    addTearDown(controller.dispose);
+    await shoot(
+      tester,
+      '14_player_large_text',
+      _PlayerHost(controller: controller),
+      textScale: 1.6,
+      then: (t) async {
+        await t.tap(find.text('開く'));
+        await t.pumpAndSettle();
+      },
+    );
+  });
+
+  screen('配役のシート', (tester) async {
+    VoicevoxModels.installed.value = {
+      for (final v in voicevoxCharacters.take(6)) v.model,
+    };
+    addTearDown(() => VoicevoxModels.installed.value = null);
+    final controller = _listeningController();
+    addTearDown(controller.dispose);
+    addTearDown(() => VoiceCast.restore('{}'));
+    await shoot(
+      tester,
+      '15_cast',
+      _PlayerHost(controller: controller),
+      then: (t) async {
+        await VoiceCast.assign(
+          'local:sample',
+          '花子',
+          voicevoxCharacters.first.voice,
+        );
+        await t.tap(find.text('開く'));
+        await t.pumpAndSettle();
+        await t.tap(find.text('配役'));
+        await t.pumpAndSettle();
+      },
+    );
+  });
+
   screen('小さな再生バー', (tester) async {
     final controller = _listeningController();
     addTearDown(controller.dispose);
@@ -474,7 +528,9 @@ ReadAloudController _listeningController() {
     '雨あがりの坂道を、ゆっくりと上っていく。',
     'ふと見上げた空に、名前のない雲がひとつ浮かんでいた。',
   ];
-  final text = [for (var i = 0; i < 60; i++) ...sentence].join();
+  // 話し手の候補が出るよう、はじめのほうに会話を少し入れる
+  const talk = '花子「行こう」太郎「うん」花子「早く」太郎「待って」';
+  final text = [talk, for (var i = 0; i < 60; i++) ...sentence].join();
   return ReadAloudController(
     document: SpeechDocument.fromElements([PlainText(text)]),
     engine: _SilentEngine(),

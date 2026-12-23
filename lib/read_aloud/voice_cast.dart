@@ -123,7 +123,14 @@ class VoiceCast {
         return cast[name];
       }
     }
-    // 「花子は言った。」のすぐ後の台詞
+    // 「花子は言った。」のすぐ後の台詞。
+    // ただし前の台詞の話し手を説明している文なら、改行のあとの台詞は返事なので
+    // （「行くよ」↵花子は言った。↵「うん」）、花子の声にはしない
+    final explainsPrevious =
+        start >= 2 &&
+        closes(start - 2) &&
+        lines[start].start - lines[start - 1].end > 0;
+    if (explainsPrevious) return null;
     for (final name in names) {
       if (_isSaidBy(before, name, needsVerb: true)) return cast[name];
     }
@@ -131,7 +138,9 @@ class VoiceCast {
   }
 
   // 話したことを表す言葉
-  static final _saying = RegExp('言|云|話し|答え|叫|尋ね|訊|聞い|問|呟|つぶや|囁|怒鳴|笑');
+  static final _saying = RegExp(
+    '言(?!葉)|云|話し|答え|叫|尋ね|訊|問(?!題)|呟|つぶや|囁|怒鳴',
+  );
 
   // 名前の後ろに付く呼び方
   static const _honorifics = ['', 'さん', 'ちゃん', 'くん', '君', '様', 'さま'];

@@ -1792,7 +1792,7 @@ class _ContinueCard extends StatelessWidget {
           child: Row(
             children: [
               SizedBox(
-                width: 84,
+                width: 90,
                 child: BookCover(
                   dense: true,
                   title: displayTitleOf(work.title),
@@ -1820,7 +1820,7 @@ class _ContinueCard extends StatelessWidget {
                       displayTitleOf(work.title),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleLarge?.copyWith(
+                      style: theme.textTheme.titleMedium?.copyWith(
                         color: NoveltyStage.text,
                         fontWeight: FontWeight.w800,
                         height: 1.25,

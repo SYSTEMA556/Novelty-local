@@ -158,7 +158,6 @@ class _PlayerState extends State<_Player> {
   Widget build(BuildContext context) {
     final c = widget.controller;
     if (c.isClosed) return const SizedBox.shrink();
-    final theme = Theme.of(context);
     final seed = _colorSeedOf(c);
     return DecoratedBox(
       // 上のほうに本の色をうっすらにじませる
@@ -191,148 +190,220 @@ class _PlayerState extends State<_Player> {
                       ? c.currentSegment?.text
                       : segments[shownIndex].text) ??
                   '';
-            final percent = total <= 1
-                ? 0
-                : (shownIndex * 100 / (total - 1)).round();
-            return SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(
-                NoveltySpace.xl,
-                NoveltySpace.s,
-                NoveltySpace.xl,
-                NoveltySpace.xl,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _TopBar(controller: c),
-                  const SizedBox(height: NoveltySpace.l),
-                  // 大きな表紙
-                  Center(
-                    child: ConstrainedBox(
-                      // 低い画面でも下の操作が切れないよう、高さから決める
-                      constraints: BoxConstraints(
-                        maxWidth: (MediaQuery.sizeOf(context).height * 0.23)
-                            .clamp(120, 260),
-                      ),
-                      child: BookCover(
-                        title: c.mediaTitle ?? '朗読',
-                        author: c.mediaSubtitle,
-                        colorSeed: seed,
-                        onTap: () => _tap(
-                          () => unawaited(c.isPlaying ? c.pause() : c.resume()),
-                        ),
-                      ),
-                    ),
+            return LayoutBuilder(
+              builder: (context, constraints) {
+                final height = constraints.maxHeight;
+                // 上：表紙・題名・いま読んでいる文
+                final about = _About(
+                  controller: c,
+                  colorSeed: seed,
+                  coverWidth: (height * 0.23).clamp(96, 260),
+                  text: shownText,
+                  previewing: _preview != null,
+                  onTapCover: () => _tap(
+                    () => unawaited(c.isPlaying ? c.pause() : c.resume()),
                   ),
-                  const SizedBox(height: NoveltySpace.xl),
-                  Text(
-                    c.mediaTitle ?? '朗読',
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      color: NoveltyStage.text,
-                      height: 1.25,
+                );
+                // 下：シークバーと操作。いつも同じ場所にあるよう、画面の下に固定する
+                final controls = _controls(
+                  context,
+                  position: position,
+                  last: last,
+                  shownIndex: shownIndex,
+                );
+                const side = EdgeInsets.symmetric(horizontal: NoveltySpace.xl);
+                // 横向きなど低い画面では固定する余裕がないので、全体を流す
+                if (height < 620) {
+                  return SingleChildScrollView(
+                    padding: side.copyWith(
+                      top: NoveltySpace.s,
+                      bottom: NoveltySpace.xl,
                     ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [_TopBar(controller: c), about, controls],
+                    ),
+                  );
+                }
+                return Padding(
+                  padding: side.copyWith(
+                    top: NoveltySpace.s,
+                    bottom: NoveltySpace.xl,
                   ),
-                  if (c.mediaSubtitle case final subtitle?) ...[
-                    const SizedBox(height: NoveltySpace.xs),
-                    Text(
-                      subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        color: NoveltyStage.textDim,
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: NoveltySpace.l),
-                  // いま読んでいる文（動かしている間は、その位置の文）
-                  _NowReading(text: shownText, previewing: _preview != null),
-                  const SizedBox(height: NoveltySpace.m),
-                  // 文の位置（指を離したときだけ移る）
-                  SliderTheme(
-                    data: SliderTheme.of(context).copyWith(
-                      trackHeight: 4,
-                      activeTrackColor: NoveltyStage.accent,
-                      inactiveTrackColor: NoveltyStage.surfaceHigh,
-                      thumbColor: NoveltyStage.accent,
-                      overlayColor: NoveltyStage.accent.withValues(
-                        alpha: 0.16,
-                      ),
-                      thumbShape: const RoundSliderThumbShape(
-                        enabledThumbRadius: 8,
-                      ),
-                    ),
-                    child: Slider(
-                      value: position,
-                      max: last,
-                      onChanged: total < 2
-                          ? null
-                          : (v) => setState(() => _preview = v),
-                      onChangeEnd: (v) {
-                        setState(() => _preview = null);
-                        if (!c.isClosed) c.seekToSegment(v.round());
-                      },
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: NoveltySpace.s,
-                    ),
-                    child: DefaultTextStyle.merge(
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: NoveltyStage.textDim,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                      child: Row(
-                        children: [
-                          Text('$percent%'),
-                          const Spacer(),
-                          Text('${shownIndex + 1} / $total 文'),
-                          const Spacer(),
-                          Text('残り ${_durationLabel(c.remainingMinutes)}'),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: NoveltySpace.l),
-                  _Transport(controller: c, onTap: _tap),
-                  const SizedBox(height: NoveltySpace.xl),
-                  // 速さ・スリープタイマー・配役
-                  Wrap(
-                    alignment: WrapAlignment.center,
-                    spacing: NoveltySpace.s,
-                    runSpacing: NoveltySpace.s,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      _Pill(
-                        icon: Icons.speed,
-                        label: _speedLabel(c.speed),
-                        tooltip: '読む速さ',
-                        onPressed: () => unawaited(_chooseSpeed(c)),
-                      ),
-                      _SleepPill(controller: c),
-                      if (c.dictionaryScope case final scope?)
-                        _Pill(
-                          icon: Icons.theater_comedy_outlined,
-                          label: '配役',
-                          tooltip: 'この作品の配役',
-                          onPressed: () => unawaited(
-                            showVoiceCastSheet(
-                              context,
-                              scope,
-                              document: c.document,
-                            ),
-                          ),
+                      _TopBar(controller: c),
+                      Expanded(
+                        child: Center(
+                          child: SingleChildScrollView(child: about),
                         ),
+                      ),
+                      controls,
                     ],
                   ),
-                ],
-              ),
+                );
+              },
             );
           },
         ),
       ),
+    );
+  }
+
+  Widget _controls(
+    BuildContext context, {
+    required double position,
+    required double last,
+    required int shownIndex,
+  }) {
+    final c = widget.controller;
+    final theme = Theme.of(context);
+    final total = c.document.segments.length;
+    final percent = total <= 1 ? 0 : (shownIndex * 100 / (total - 1)).round();
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // 文の位置（指を離したときだけ移る）
+        SliderTheme(
+          data: SliderTheme.of(context).copyWith(
+            trackHeight: 4,
+            activeTrackColor: NoveltyStage.accent,
+            inactiveTrackColor: NoveltyStage.surfaceHigh,
+            thumbColor: NoveltyStage.accent,
+            overlayColor: NoveltyStage.accent.withValues(alpha: 0.16),
+            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 8),
+          ),
+          child: Slider(
+            value: position,
+            max: last,
+            onChanged: total < 2 ? null : (v) => setState(() => _preview = v),
+            onChangeEnd: (v) {
+              setState(() => _preview = null);
+              if (!c.isClosed) c.seekToSegment(v.round());
+            },
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: NoveltySpace.s),
+          child: DefaultTextStyle.merge(
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: NoveltyStage.textDim,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+            // 文字を大きくしても1行に収める
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                children: [
+                  Text('$percent%'),
+                  const SizedBox(width: NoveltySpace.xl * 2),
+                  Text('${shownIndex + 1} / $total 文'),
+                  const SizedBox(width: NoveltySpace.xl * 2),
+                  Text('残り ${_durationLabel(c.remainingMinutes)}'),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: NoveltySpace.l),
+        _Transport(controller: c, onTap: _tap),
+        const SizedBox(height: NoveltySpace.xl),
+        // 速さ・スリープタイマー・配役
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: NoveltySpace.s,
+          runSpacing: NoveltySpace.s,
+          children: [
+            _Pill(
+              icon: Icons.speed,
+              label: _speedLabel(c.speed),
+              tooltip: '読む速さ',
+              onPressed: () => unawaited(_chooseSpeed(c)),
+            ),
+            _SleepPill(controller: c),
+            if (c.dictionaryScope case final scope?)
+              _Pill(
+                icon: Icons.theater_comedy_outlined,
+                label: '配役',
+                tooltip: 'この作品の配役',
+                onPressed: () => unawaited(
+                  showVoiceCastSheet(context, scope, document: c.document),
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// 表紙・題名・作者・いま読んでいる文。
+class _About extends StatelessWidget {
+  const _About({
+    required this.controller,
+    required this.colorSeed,
+    required this.coverWidth,
+    required this.text,
+    required this.previewing,
+    required this.onTapCover,
+  });
+
+  final ReadAloudController controller;
+  final String colorSeed;
+  final double coverWidth;
+  final String text;
+  final bool previewing;
+  final VoidCallback onTapCover;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final c = controller;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: NoveltySpace.l),
+        Center(
+          child: SizedBox(
+            width: coverWidth,
+            child: BookCover(
+              title: c.mediaTitle ?? '朗読',
+              author: c.mediaSubtitle,
+              colorSeed: colorSeed,
+              onTap: onTapCover,
+            ),
+          ),
+        ),
+        const SizedBox(height: NoveltySpace.xl),
+        Text(
+          c.mediaTitle ?? '朗読',
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.headlineSmall?.copyWith(
+            fontWeight: FontWeight.w800,
+            color: NoveltyStage.text,
+            height: 1.25,
+          ),
+        ),
+        if (c.mediaSubtitle case final subtitle?) ...[
+          const SizedBox(height: NoveltySpace.xs),
+          Text(
+            subtitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.titleMedium?.copyWith(
+              color: NoveltyStage.textDim,
+            ),
+          ),
+        ],
+        const SizedBox(height: NoveltySpace.l),
+        // いま読んでいる文（シークバーを動かしている間は、その位置の文）
+        _NowReading(text: text, previewing: previewing),
+        const SizedBox(height: NoveltySpace.m),
+      ],
     );
   }
 }
@@ -456,55 +527,63 @@ class _Transport extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = controller;
     const side = NoveltyStage.text;
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        IconButton(
-          iconSize: 30,
-          color: side,
-          icon: const Icon(Icons.skip_previous_rounded),
-          tooltip: '前の文',
-          onPressed: () => onTap(() => unawaited(c.previous())),
-        ),
-        IconButton(
-          iconSize: 36,
-          color: side,
-          icon: const Icon(Icons.replay_30),
-          tooltip: '約30秒戻る',
-          onPressed: () => onTap(() => unawaited(c.seekBySeconds(-30))),
-        ),
-        SizedBox(
-          width: 80,
-          height: 80,
-          child: IconButton.filled(
-            iconSize: 44,
-            style: IconButton.styleFrom(
-              backgroundColor: NoveltyStage.accent,
-              foregroundColor: NoveltyStage.onAccent,
+    // 狭い画面では全体を縮め、広い画面でも親指の届く幅にとどめる
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: SizedBox(
+        width: 345,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            IconButton(
+              iconSize: 30,
+              color: side,
+              icon: const Icon(Icons.skip_previous_rounded),
+              tooltip: '前の文',
+              onPressed: () => onTap(() => unawaited(c.previous())),
             ),
-            tooltip: c.isPlaying ? '一時停止' : '再開',
-            icon: Icon(
-              c.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+            IconButton(
+              iconSize: 36,
+              color: side,
+              icon: const Icon(Icons.replay_30),
+              tooltip: '約30秒戻る',
+              onPressed: () => onTap(() => unawaited(c.seekBySeconds(-30))),
             ),
-            onPressed: () =>
-                onTap(() => unawaited(c.isPlaying ? c.pause() : c.resume())),
-          ),
+            SizedBox(
+              width: 80,
+              height: 80,
+              child: IconButton.filled(
+                iconSize: 44,
+                style: IconButton.styleFrom(
+                  backgroundColor: NoveltyStage.accent,
+                  foregroundColor: NoveltyStage.onAccent,
+                ),
+                tooltip: c.isPlaying ? '一時停止' : '再開',
+                icon: Icon(
+                  c.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                ),
+                onPressed: () => onTap(
+                  () => unawaited(c.isPlaying ? c.pause() : c.resume()),
+                ),
+              ),
+            ),
+            IconButton(
+              iconSize: 36,
+              color: side,
+              icon: const Icon(Icons.forward_30),
+              tooltip: '約30秒進む',
+              onPressed: () => onTap(() => unawaited(c.seekBySeconds(30))),
+            ),
+            IconButton(
+              iconSize: 30,
+              color: side,
+              icon: const Icon(Icons.skip_next_rounded),
+              tooltip: '次の文',
+              onPressed: () => onTap(() => unawaited(c.next())),
+            ),
+          ],
         ),
-        IconButton(
-          iconSize: 36,
-          color: side,
-          icon: const Icon(Icons.forward_30),
-          tooltip: '約30秒進む',
-          onPressed: () => onTap(() => unawaited(c.seekBySeconds(30))),
-        ),
-        IconButton(
-          iconSize: 30,
-          color: side,
-          icon: const Icon(Icons.skip_next_rounded),
-          tooltip: '次の文',
-          onPressed: () => onTap(() => unawaited(c.next())),
-        ),
-      ],
+      ),
     );
   }
 }
