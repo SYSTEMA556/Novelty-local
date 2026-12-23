@@ -15,6 +15,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:novelty/read_aloud/read_aloud_controller.dart';
+import 'package:novelty/read_aloud/speech_document.dart';
 import 'package:novelty/read_aloud/ui/reading_dictionary_sheet.dart';
 import 'package:novelty/read_aloud/voice_cast.dart';
 import 'package:novelty/read_aloud/voicevox/voicevox_engine.dart';
@@ -316,8 +317,13 @@ class _PlayerState extends State<_Player> {
                           icon: Icons.theater_comedy_outlined,
                           label: '配役',
                           tooltip: 'この作品の配役',
-                          onPressed: () =>
-                              unawaited(showVoiceCastSheet(context, scope)),
+                          onPressed: () => unawaited(
+                            showVoiceCastSheet(
+                              context,
+                              scope,
+                              document: c.document,
+                            ),
+                          ),
                         ),
                     ],
                   ),
@@ -574,19 +580,30 @@ class _SleepPill extends StatelessWidget {
 ///
 /// 本文で「花子「こんにちは」」のように名前のはっきりした台詞を、
 /// 決めた声で読む。名前を入れて、右のアイコンで声を選ぶ。
-Future<void> showVoiceCastSheet(BuildContext context, String scope) =>
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      builder: (_) => _CastSheet(scope: scope),
-    );
+///
+/// [document] があれば、本文から見つけた話し手の名前を候補に出す。
+Future<void> showVoiceCastSheet(
+  BuildContext context,
+  String scope, {
+  SpeechDocument? document,
+}) {
+  final candidates = document == null
+      ? const <String>[]
+      : VoiceCast.candidates(document);
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: true,
+    builder: (_) => _CastSheet(scope: scope, candidates: candidates),
+  );
+}
 
 class _CastSheet extends StatefulWidget {
-  const _CastSheet({required this.scope});
+  const _CastSheet({required this.scope, required this.candidates});
 
   final String scope;
+  final List<String> candidates;
 
   @override
   State<_CastSheet> createState() => _CastSheetState();
@@ -664,6 +681,27 @@ class _CastSheetState extends State<_CastSheet> {
                 onPressed: () => unawaited(_assign(entry.key, null)),
               ),
             ),
+          if (voices.isNotEmpty && widget.candidates.isNotEmpty) ...[
+            Text(
+              '本文から見つけた名前',
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: NoveltySpace.xs),
+            Wrap(
+              spacing: NoveltySpace.s,
+              children: [
+                for (final name in widget.candidates)
+                  if (!cast.containsKey(name))
+                    ActionChip(
+                      label: Text(name),
+                      onPressed: () => _name.text = name,
+                    ),
+              ],
+            ),
+            const SizedBox(height: NoveltySpace.s),
+          ],
           if (voices.isNotEmpty)
             TextField(
               controller: _name,

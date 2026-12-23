@@ -109,15 +109,74 @@ class VoiceCast {
     }
     final before = start == 0 ? '' : lines[start - 1].text.trim();
     final after = end + 1 == lines.length ? '' : lines[end + 1].text.trim();
-    for (final entry in cast.entries) {
-      final name = entry.key;
-      if (name.isEmpty) continue;
-      if (before == name || before == '$name：' || before == '$name:' ||
-          after.startsWith('と$nameが') || after.startsWith('と$nameは')) {
-        return entry.value;
+    // 「花」と「花子」のように重なる名前は、長いほうを先に見る
+    final names = cast.keys.where((n) => n.isNotEmpty).toList()
+      ..sort((a, b) => b.length.compareTo(a.length));
+    // 台本の形（花子「……」）と「……」と花子が、を先に見る（いちばん確か）
+    for (final name in names) {
+      if (before == name || before == '$name：' || before == '$name:') {
+        return cast[name];
       }
     }
+    for (final name in names) {
+      if (_isSaidBy(after, name, needsVerb: !after.startsWith('と'))) {
+        return cast[name];
+      }
+    }
+    // 「花子は言った。」のすぐ後の台詞
+    for (final name in names) {
+      if (_isSaidBy(before, name, needsVerb: true)) return cast[name];
+    }
     return null;
+  }
+
+  // 話したことを表す言葉
+  static final _saying = RegExp('言|云|話し|答え|叫|尋ね|訊|聞い|問|呟|つぶや|囁|怒鳴|笑');
+
+  // 名前の後ろに付く呼び方
+  static const _honorifics = ['', 'さん', 'ちゃん', 'くん', '君', '様', 'さま'];
+
+  /// 地の文 [text] が「（と、）花子が（は・も）……言った」の形か。
+  static bool _isSaidBy(String text, String name, {required bool needsVerb}) {
+    var rest = text;
+    if (rest.startsWith('と')) rest = rest.substring(1);
+    if (rest.startsWith('、')) rest = rest.substring(1);
+    if (!rest.startsWith(name)) return false;
+    rest = rest.substring(name.length);
+    final named = _honorifics.any(
+      (h) => ['が', 'は', 'も'].any((p) => rest.startsWith('$h$p')),
+    );
+    return named && (!needsVerb || _saying.hasMatch(rest));
+  }
+
+  static final _speakerBefore = RegExp(r'^([^\s、。！？…「」『』（）]{1,8})[：:]?$');
+  static final _speakerAfter = RegExp(
+    '^と、?([一-龠々ァ-ヶー]{1,8})(?:さん|ちゃん|くん|君|様)?[がは]',
+  );
+
+  /// 本文から、話し手らしい名前を多い順に拾う（配役を決めるときの候補）。
+  ///
+  /// 2回以上出たものだけ。機械的に拾うので、名前でないものも混ざる。
+  static List<String> candidates(SpeechDocument document, {int limit = 12}) {
+    final counts = <String, int>{};
+    final lines = document.segments;
+    void add(String? name) {
+      if (name != null) counts[name] = (counts[name] ?? 0) + 1;
+    }
+
+    for (var i = 0; i < lines.length; i++) {
+      if (i + 1 < lines.length &&
+          _opening.hasMatch(lines[i + 1].text) &&
+          lines[i + 1].start - lines[i].end <= 1) {
+        add(_speakerBefore.firstMatch(lines[i].text.trim())?.group(1));
+      }
+      if (i > 0 && _closing.hasMatch(lines[i - 1].text)) {
+        add(_speakerAfter.firstMatch(lines[i].text.trim())?.group(1));
+      }
+    }
+    final names = counts.keys.where((n) => counts[n]! >= 2).toList()
+      ..sort((a, b) => counts[b]!.compareTo(counts[a]!));
+    return names.take(limit).toList();
   }
 
   /// 本文の位置を変えずに配役を引く。

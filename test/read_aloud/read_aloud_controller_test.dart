@@ -261,6 +261,28 @@ void main() {
     expect(VoiceCast.resolve(doc.segments, 1, {'太郎': 'voice'}), isNull);
   });
 
+  test('よくある書き方からも話し手を拾う', () {
+    String? voiceOf(String text) {
+      final lines = SpeechDocument.fromElements([PlainText(text)]).segments;
+      final index = lines.indexWhere((s) => s.text.startsWith('「'));
+      return VoiceCast.resolve(lines, index, {'花': 'A', '花子': 'B'});
+    }
+
+    expect(voiceOf('「行こう」と、花子さんは言った。'), 'B');
+    expect(voiceOf('「行こう」花子が笑った。'), 'B');
+    expect(voiceOf('花子は言った。「行こう」'), 'B');
+    // 話したと分からない地の文では、声を変えない
+    expect(voiceOf('花子は立ち上がった。「行こう」'), isNull);
+    expect(voiceOf('「行こう」花子は席を立った。'), isNull);
+  });
+
+  test('本文から話し手の候補を多い順に拾う', () {
+    final document = SpeechDocument.fromElements([
+      PlainText('花子「やあ」花子「行こう」「待って」と太郎が言った。「うん」と太郎は答えた。次郎「え」花子「早く」'),
+    ]);
+    expect(VoiceCast.candidates(document), ['花子', '太郎']);
+  });
+
   test('会話が複数の文に分かれても声を維持する', () {
     final doc = SpeechDocument.fromElements([PlainText('花子「こんにちは。元気？」')]);
     expect(VoiceCast.resolve(doc.segments, 2, {'花子': 'voice'}), 'voice');
