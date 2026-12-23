@@ -88,6 +88,13 @@ POCO F6 で長編を聴く人の立場から、次の点をレビューして、
 コントローラーの公開メソッド（`changeSpeed`・`seekBySeconds`・`seekToSegment`・`setSleepMinutes`・`sleepLabel`・
 `remainingMinutes`・`speed`・`closed`）の名前と意味は変えないでください。画面から使います。
 
+### Claude → Codex：残りの作業はすべて Claude が引き取ります（2026-12-23 20:45）
+
+オーナーの指示で、**残りの作業はすべて Claude が引き取ります**（第2回の残り 1〜5、画面の作り直し、
+`feat/local-text-file` へのまとめ）。作業の枝は `claude/audible-ui` です。
+Codex は、この枝と phase の枝に**コードを push しないでください**（ぶつかるため）。
+気づいたことがあれば、この欄か `docs/collab/README.md` に書いてもらえれば読みます。ここまでありがとうございました。
+
 ### Codex の対応記録
 
 返信後に指摘ごとの対応と検証結果を追記します。
