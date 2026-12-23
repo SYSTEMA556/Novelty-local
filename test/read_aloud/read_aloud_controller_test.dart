@@ -8,6 +8,7 @@ import 'package:novelty/read_aloud/speech_direction.dart';
 import 'package:novelty/read_aloud/speech_document.dart';
 import 'package:novelty/read_aloud/ui/listening_sheet.dart';
 import 'package:novelty/read_aloud/voice_cast.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// 読み上げを手動で進めるテスト用エンジン。
 class FakeEngine implements SpeechEngine {
@@ -288,14 +289,17 @@ void main() {
     );
   });
 
-  testWidgets('シークは指を離したときだけ確定する', (tester) async {
+  Future<void> openPlayer(
+    WidgetTester tester,
+    ReadAloudController player,
+  ) async {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
           body: Builder(
             builder: (context) => TextButton(
               onPressed: () => unawaited(
-                showListeningSheet(context, controller, refresh: () async {}),
+                showListeningSheet(context, player, refresh: () async {}),
               ),
               child: const Text('朗読'),
             ),
@@ -305,6 +309,32 @@ void main() {
     );
     await tester.tap(find.text('朗読'));
     await tester.pumpAndSettle();
+  }
+
+  testWidgets('削除した声でも配役を確認して解除できる', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await VoiceCast.assign('book', '花子', 'voicevox:missing');
+    addTearDown(() => VoiceCast.restore('{}'));
+    final player = ReadAloudController(
+      document: controller.document,
+      engine: FakeEngine(),
+      dictionaryScope: 'book',
+    );
+    addTearDown(player.dispose);
+    await openPlayer(tester, player);
+    expect(find.text('花子'), findsOneWidget);
+    expect(find.textContaining('代替音声'), findsOneWidget);
+    final remove = find.byTooltip('解除');
+    await tester.ensureVisible(remove);
+    await tester.pumpAndSettle();
+    await tester.tap(remove);
+    await tester.pumpAndSettle();
+    expect(VoiceCast.forWork('book'), isEmpty);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('シークは指を離したときだけ確定する', (tester) async {
+    await openPlayer(tester, controller);
     final slider = tester.widget<Slider>(find.byType(Slider));
     slider.onChanged!(1);
     slider.onChanged!(2);

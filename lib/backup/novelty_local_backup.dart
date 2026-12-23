@@ -116,6 +116,18 @@ LocalBackupSummary restoreLocalBackup(Directory documents, List<int> bytes) {
     );
   }
 
+  // 壊れた配役で復元が途中まで進まないよう、書き込み前に検証する。
+  final cast = manifest['voiceCast'];
+  if (cast != null &&
+      (cast is! Map<String, dynamic> ||
+          cast.values.any(
+            (work) =>
+                work is! Map<String, dynamic> ||
+                work.values.any((voice) => voice is! String),
+          ))) {
+    throw const FormatException('作品別の配役の形式が正しくありません');
+  }
+
   var files = 0;
   var merged = 0;
   for (final entry in archive) {
@@ -140,9 +152,7 @@ LocalBackupSummary restoreLocalBackup(Directory documents, List<int> bytes) {
     files++;
   }
   return LocalBackupSummary(
-    cast: manifest['voiceCast'] == null
-        ? null
-        : jsonEncode(manifest['voiceCast']),
+    cast: cast == null ? null : jsonEncode(cast),
     files: files,
     mergedWorks: merged,
     createdAt: DateTime.tryParse(manifest['createdAt'] as String? ?? ''),

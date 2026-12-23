@@ -6,7 +6,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [feat/local-text-file, feature/phase6-validation, feature/phase6-review]
+    branches: [feat/local-text-file, feature/phase6-validation, feature/phase6-review, feature/phase6-cast-review]
   workflow_dispatch:
 
 concurrency:

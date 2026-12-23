@@ -4,7 +4,9 @@ import 'dart:io';
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novelty/backup/novelty_local_backup.dart';
+import 'package:novelty/read_aloud/voice_cast.dart';
 import 'package:path/path.dart' as p;
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   late Directory from;
@@ -36,6 +38,30 @@ void main() {
     final bytes = buildLocalBackup(from, cast: cast);
     expect(restoreLocalBackup(to, bytes).cast, cast);
     expect(restoreLocalBackup(to, buildLocalBackup(from)).cast, isNull);
+  });
+
+  test('配役の形式が壊れていたら読書位置を上書きする前に止める', () {
+    const path = 'local_library/positions.json';
+    write(from, path, {'book': 1});
+    write(to, path, {'book': 99});
+    for (final cast in ['[]', '{"book":1}', '{"book":{"霊夢":false}}']) {
+      final bytes = buildLocalBackup(from, cast: cast);
+      expect(() => restoreLocalBackup(to, bytes), throwsFormatException);
+      expect(read(to, path), {'book': 99});
+    }
+  });
+
+  test('復元した配役を永続化し旧版の復元では維持する', () async {
+    SharedPreferences.setMockInitialValues({});
+    addTearDown(() => VoiceCast.restore('{}'));
+    const raw = '{"book":{"霊夢":"voicevox:metan"}}';
+    final bytes = buildLocalBackup(from, cast: raw);
+    await VoiceCast.restore(restoreLocalBackup(to, bytes).cast);
+    final legacy = restoreLocalBackup(to, buildLocalBackup(from));
+    await VoiceCast.restore(legacy.cast);
+    expect(VoiceCast.forWork('book')['霊夢'], 'voicevox:metan');
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('reader.cast.v1'), raw);
   });
 
   test('記録・しおり・設定を保存して戻せる。本文と端末の許可は入れない', () {

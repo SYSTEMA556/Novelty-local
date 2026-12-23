@@ -70,9 +70,14 @@ class _PlayerState extends State<_Player> {
     if (c.isClosed) return const SizedBox.shrink();
     final scope = c.dictionaryScope;
     final theme = Theme.of(context);
-    final voices = voicevoxCharacters.where(
-      (v) => VoicevoxModels.installed.value?.contains(v.model) ?? false,
-    );
+    final cast = scope == null
+        ? const <String, String>{}
+        : VoiceCast.forWork(scope);
+    final installed = VoicevoxModels.installed.value;
+    final voices = {
+      for (final v in voicevoxCharacters)
+        if (installed?.contains(v.model) ?? false) v.voice: v.name,
+    };
     return SafeArea(
       child: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(
@@ -170,37 +175,45 @@ class _PlayerState extends State<_Player> {
                 ],
               ),
             ),
-            if (scope != null && voices.isNotEmpty) ...[
+            if (scope != null && (voices.isNotEmpty || cast.isNotEmpty)) ...[
               const Divider(),
               Text('この作品の配役', style: theme.textTheme.titleMedium),
-              const Text('例　花子「こんにちは」　名前の入力後、右のアイコンで声を選択。'),
-              for (final entry in VoiceCast.forWork(scope).entries)
+              if (voices.isNotEmpty)
+                const Text('名前の入力後、右のアイコンで声を選択。登録済みの名前をタップすると入力欄に入ります。')
+              else
+                const Text('音声を利用できません。設定で音声モデルを確認してください。'),
+              for (final entry in cast.entries)
                 ListTile(
                   title: Text(entry.key),
                   subtitle: Text(
-                    voicevoxCharacterOf(entry.value)?.name ?? '未設定',
+                    voices[entry.value] ?? '利用できない声のため代替音声を使用',
                   ),
+                  onTap: voices.isEmpty
+                      ? null
+                      : () => _name.text = entry.key,
                   trailing: IconButton(
                     tooltip: '解除',
                     icon: const Icon(Icons.close),
                     onPressed: () => unawaited(_assign(scope, entry.key, null)),
                   ),
                 ),
-              TextField(
-                controller: _name,
-                decoration: InputDecoration(
-                  labelText: '本文の登場人物名',
-                  suffixIcon: PopupMenuButton<String>(
-                    tooltip: '声を選んで登録',
-                    icon: const Icon(Icons.record_voice_over),
-                    onSelected: (v) => unawaited(_assign(scope, _name.text, v)),
-                    itemBuilder: (_) => [
-                      for (final v in voices)
-                        PopupMenuItem(value: v.voice, child: Text(v.name)),
-                    ],
+              if (voices.isNotEmpty)
+                TextField(
+                  controller: _name,
+                  decoration: InputDecoration(
+                    labelText: '本文の登場人物名',
+                    suffixIcon: PopupMenuButton<String>(
+                      tooltip: '声を選んで登録',
+                      icon: const Icon(Icons.record_voice_over),
+                      onSelected: (v) =>
+                          unawaited(_assign(scope, _name.text, v)),
+                      itemBuilder: (_) => [
+                        for (final v in voices.entries)
+                          PopupMenuItem(value: v.key, child: Text(v.value)),
+                      ],
+                    ),
                   ),
                 ),
-              ),
             ],
           ],
         ),
