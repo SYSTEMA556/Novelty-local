@@ -14,7 +14,9 @@ POCO F6 などの ARM64 端末向け。ダウンロードした `novelty-local.a
 
 ### 開発中の読み上げ機能を試す
 
-[検証版のビルド一覧](https://github.com/SYSTEMA556/Novelty-local/actions/workflows/ci.yml?query=branch%3Afeature%2Fphase6-cast-review) ｜ [成功したビルドだけ表示](https://github.com/SYSTEMA556/Novelty-local/actions/workflows/ci.yml?query=branch%3Afeature%2Fphase6-cast-review+is%3Asuccess)
+[検証版のビルド一覧](https://github.com/SYSTEMA556/Novelty-local/actions/workflows/ci.yml?query=branch%3Afeature%2Fphase6-playback-review) ｜ [最新の枝で成功したビルド](https://github.com/SYSTEMA556/Novelty-local/actions/workflows/ci.yml?query=branch%3Afeature%2Fphase6-playback-review+is%3Asuccess)
+
+最新の枝がビルド中の場合は、[テスト済みの前版（07f39bf）](https://github.com/SYSTEMA556/Novelty-local/actions/runs/51319345489) も利用できます。
 
 1. GitHub にログインし、緑のチェックが付いた最新の実行を開きます。
 2. ページ下部の **Artifacts** で `novelty-local-apk` または `novelty-local-windows` を選びます。
