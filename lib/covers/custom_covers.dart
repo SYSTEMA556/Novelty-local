@@ -52,7 +52,7 @@ abstract final class CustomCovers {
   static final RegExp fileNamePattern = RegExp(r'^([0-9a-f]{40})_(\d+)\.img$');
 
   // これより大きい絵は、縮めてから保存する
-  static const _maxBytes = 1500 * 1024;
+  static const int _maxBytes = 1500 * 1024;
   static const _maxWidth = 900;
 
   // 探しに行ってから、共有された絵を受け付ける長さ
