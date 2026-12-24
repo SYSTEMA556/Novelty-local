@@ -206,6 +206,14 @@ void main() {
     expect(KoneriSecrets.texts, KoneriSecrets.builtIn);
   });
 
+  test('配っている写しが、アプリで読める形になっている', () {
+    expect(koneriSecretsUrl, endsWith('/docs/koneri/secrets.csv'));
+    expect(
+      parseKoneriCsv(File('docs/koneri/secrets.csv').readAsStringSync()),
+      isNotEmpty,
+    );
+  });
+
   test('最初の分は、引き継ぎの表と同じ', () {
     expect(
       parseKoneriCsv(

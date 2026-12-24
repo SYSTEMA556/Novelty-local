@@ -15,10 +15,13 @@ import 'package:novelty/koneri_secrets/koneri_secrets.dart';
 import 'package:novelty/utils/settings_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// 読み取り専用で公開された CSV の場所（空なら取りに行かない）。
+/// 新しい文の置き場所（空なら取りに行かない）。
 ///
-/// 編集用の URL は入れないこと。
-const koneriSecretsUrl = '';
+/// 元の表は非公開なので、その写し（docs/koneri/secrets.csv）を読む。
+/// 写しを新しくすれば、アプリを作り直さなくても届く。
+/// 編集用のスプレッドシートの URL は入れないこと。
+const koneriSecretsUrl =
+    'https://raw.githubusercontent.com/SYSTEMA556/shoon-koneri/feat/local-text-file/docs/koneri/secrets.csv';
 
 /// 新しい文を取ってくる係。
 class KoneriSync {
