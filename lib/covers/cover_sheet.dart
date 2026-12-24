@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:novelty/covers/cover_batch.dart';
 import 'package:novelty/covers/cover_errors.dart';
+import 'package:novelty/covers/cover_paste.dart';
 import 'package:novelty/covers/custom_covers.dart';
 import 'package:novelty/theme/novelty_design.dart';
 import 'package:novelty/widgets/book_cover.dart';
@@ -51,34 +52,48 @@ class _CoverSheetState extends State<_CoverSheet> {
   // うまくいかなかったときの知らせ
   String? _message;
 
-  // アプリの中で画像検索を開き、押された絵（おまかせなら1枚目）を表紙にする
-  Future<void> _pickFromWeb({bool auto = false}) async {
+  // アプリの中で画像検索を開き、押された絵を表紙にする
+  Future<void> _pickFromWeb() async {
     setState(() => _message = null);
-    final run = await _runOne(auto: auto);
-    final code = run == null
-        ? null
-        : run.stopped ?? run.failed.keys.firstOrNull;
-    if (!mounted || (run != null && code == null)) return;
-    setState(
-      () => _message = code == null
-          ? '画像検索を開けませんでした。'
-          : '${coverErrorMessage(code)}。',
-    );
-  }
-
-  Future<CoverRun?> _runOne({required bool auto}) async {
+    String? message;
     try {
-      return await CoverBatch.run([
-        CoverJob(
-          query: (title: widget.title, author: widget.author),
-          coverKeys: [widget.coverKey],
-        ),
-      ], auto: auto);
+      final run = await CoverBatch.run([_job]);
+      message = _failureOf(run);
     } on Object catch (e) {
       debugPrint('画像検索から表紙を選べませんでした: $e');
-      return null;
+      message = '画像検索を開けませんでした。';
     }
+    if (mounted && message != null) setState(() => _message = message);
   }
+
+  // ブラウザーでコピーした絵を表紙にする（Windows）
+  Future<void> _paste() async {
+    setState(() => _message = null);
+    String? message;
+    try {
+      final bytes = await copiedImage();
+      if (bytes == null) {
+        message = 'コピーされた絵がありません。';
+      } else {
+        final run = CoverRun();
+        await CoverBatch.apply(run, _job, () async => bytes);
+        message = _failureOf(run);
+      }
+    } on Object catch (e) {
+      debugPrint('コピーされた絵を読めませんでした: $e');
+      message = 'コピーされた絵を読めませんでした。';
+    }
+    if (mounted && message != null) setState(() => _message = message);
+  }
+
+  CoverJob get _job => CoverJob(
+    query: (title: widget.title, author: widget.author),
+    coverKeys: [widget.coverKey],
+  );
+
+  String? _failureOf(CoverRun run) => run.failed.isEmpty
+      ? null
+      : '${coverErrorMessage(run.failed.keys.first)}。';
 
   Future<void> _search() async {
     setState(() => _message = null);
@@ -117,7 +132,8 @@ class _CoverSheetState extends State<_CoverSheet> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isAndroid = defaultTargetPlatform == TargetPlatform.android;
-    return SafeArea(
+    final isWindows = defaultTargetPlatform == TargetPlatform.windows;
+    final page = SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.only(bottom: NoveltySpace.l),
         child: Column(
@@ -175,20 +191,23 @@ class _CoverSheetState extends State<_CoverSheet> {
                 title: const Text('ネットで探す'),
                 subtitle: const Text('絵を1回押すだけで表紙になります'),
                 onTap: () => unawaited(_pickFromWeb()),
-              ),
-            if (isAndroid)
-              ListTile(
-                leading: const Icon(Icons.auto_awesome_outlined),
-                title: const Text('おまかせ'),
-                subtitle: const Text('検索の1枚目を表紙にします'),
-                onTap: () => unawaited(_pickFromWeb(auto: true)),
               )
             else
               ListTile(
                 leading: const Icon(Icons.travel_explore),
                 title: const Text('ネットで探す'),
-                subtitle: const Text('気に入った画像を保存して、下から選んでください'),
+                subtitle: Text(
+                  isWindows
+                      ? '絵を右クリック →「画像をコピー」→ 下の貼り付け'
+                      : '気に入った画像を保存して、下から選んでください',
+                ),
                 onTap: () => unawaited(_search()),
+              ),
+            if (isWindows)
+              ListTile(
+                leading: const Icon(Icons.content_paste),
+                title: const Text('コピーした絵を貼り付け（Ctrl+V）'),
+                onTap: () => unawaited(_paste()),
               ),
             ListTile(
               leading: const Icon(Icons.photo_library_outlined),
@@ -242,6 +261,11 @@ class _CoverSheetState extends State<_CoverSheet> {
           ],
         ),
       ),
+    );
+    if (!isWindows) return page;
+    return CallbackShortcuts(
+      bindings: {coverPasteKey: () => unawaited(_paste())},
+      child: Focus(autofocus: true, child: page),
     );
   }
 }

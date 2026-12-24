@@ -17,7 +17,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:narou_parser/narou_parser.dart';
 import 'package:novelty/bookmarks/ui/pins_tab.dart';
+import 'package:novelty/covers/cover_batch.dart';
 import 'package:novelty/covers/cover_batch_sheet.dart';
+import 'package:novelty/covers/cover_paste.dart';
 import 'package:novelty/covers/cover_sheet.dart';
 import 'package:novelty/covers/custom_covers.dart';
 import 'package:novelty/database/database.dart';
@@ -680,25 +682,34 @@ void main() {
     );
   });
 
-  screen('表紙をまとめて選ぶ（おまかせ）', (tester) async {
+  screen('絵を貼り付ける（Windows）', (tester) async {
     await shoot(
       tester,
-      '26_cover_auto',
+      '26_cover_paste',
       Builder(
         builder: (context) => Scaffold(
           body: Center(
             child: TextButton(
-              onPressed: () => unawaited(showCoverBatchSheet(context)),
+              onPressed: () => unawaited(
+                showCoverPasteDialog(context, const [
+                  CoverJob(
+                    query: (title: '銀河鉄道の夜', author: '宮沢賢治'),
+                    coverKeys: ['local:a'],
+                  ),
+                  CoverJob(
+                    query: (title: 'こころ', author: '夏目漱石'),
+                    coverKeys: ['local:b'],
+                  ),
+                ], open: (_) async => true),
+              ),
               child: const Text('開く'),
             ),
           ),
         ),
       ),
+      logicalSize: const Size(1000, 640),
       then: (t) async {
         await t.tap(find.text('開く'));
-        await t.pump(const Duration(milliseconds: 500));
-        await t.pump(const Duration(milliseconds: 500));
-        await t.tap(find.text('おまかせ'));
         await t.pump(const Duration(milliseconds: 500));
       },
     );

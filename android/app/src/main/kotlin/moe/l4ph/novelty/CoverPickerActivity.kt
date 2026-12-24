@@ -9,9 +9,6 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
-import android.os.SystemClock
 import android.text.TextUtils
 import android.util.Base64
 import android.util.Log
@@ -19,12 +16,9 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
-import android.view.WindowManager
 import android.webkit.JavascriptInterface
 import android.webkit.RenderProcessGoneDetail
-import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
-import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
@@ -40,16 +34,15 @@ import java.net.SocketTimeoutException
 import java.net.URL
 import kotlin.concurrent.thread
 import org.json.JSONArray
-import org.json.JSONTokener
 
 /**
  * 表紙の絵を選ぶ画面（フォークで追加）。
  *
  * 画像検索のページをそのまま出し、押された絵だけを受け取って
- * 端末の一時的な場所に置く。
+ * 端末の一時的な場所に置く。選ぶのは毎回本人で、アプリが勝手に集めはしない
+ * （Bing は、機械だけで検索を使うことを認めていない）。
  *
  * 何冊かまとめて頼まれたときは、1冊選ぶ（とばす）たびに次の本の検索を開く。
- * 「おまかせ」で頼まれたときは、検索の1枚目を、間をあけながら順に受け取る。
  *
  * 押した絵には、縮小した絵と、元の大きな絵の場所の両方が付いていることが多い。
  * 元の絵から順に試し、取れなければ縮小した絵を使う。
@@ -63,11 +56,9 @@ class CoverPickerActivity : Activity() {
     class Session(
         val pages: List<Uri>,
         val titles: List<String>,
-        val auto: Boolean,
         private val onOutcome: (Map<String, Any?>) -> Unit,
     ) {
         var index = 0
-        var stopped: String? = null
         private val outcomes = ArrayList<Map<String, Any?>>()
 
         // 1冊の結果。その場でも知らせる（途中で落ちても、済んだ分は残るように）
@@ -86,7 +77,7 @@ class CoverPickerActivity : Activity() {
             }
         }
 
-        fun result() = mapOf("outcomes" to outcomes, "stopped" to stopped)
+        fun result() = mapOf("outcomes" to outcomes)
     }
 
     private lateinit var session: Session
@@ -94,7 +85,6 @@ class CoverPickerActivity : Activity() {
     private lateinit var body: FrameLayout
     private lateinit var busy: View
     private lateinit var caption: TextView
-    private val handler = Handler(Looper.getMainLooper())
 
     // 絵を取りに行っている間は、次の絵を押しても受け付けない
     private var loading = false
@@ -107,14 +97,6 @@ class CoverPickerActivity : Activity() {
 
     // 検索のたびに増える番号。遅れて届いた返事を見分ける
     private var step = 0
-    private var openedAt = 0L
-
-    // おまかせで、最初の絵を探し始めた時刻（まだなら0）
-    private var lookingSince = 0L
-
-    // 続けて断られた回数と、続けて絵が無かった回数
-    private var refusals = 0
-    private var empties = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -127,7 +109,6 @@ class CoverPickerActivity : Activity() {
             return
         }
         session = current
-        if (session.auto) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         busy = FrameLayout(this).apply {
             setBackgroundColor(0x66000000)
             isClickable = true
@@ -163,22 +144,6 @@ class CoverPickerActivity : Activity() {
 
         override fun onPageFinished(view: WebView, url: String?) = ready(view)
 
-        override fun onReceivedError(
-            view: WebView,
-            request: WebResourceRequest,
-            error: WebResourceError,
-        ) {
-            if (session.auto && request.isForMainFrame) fail("net_${error.errorCode}")
-        }
-
-        override fun onReceivedHttpError(
-            view: WebView,
-            request: WebResourceRequest,
-            response: WebResourceResponse,
-        ) {
-            if (session.auto && request.isForMainFrame) fail("http_${response.statusCode}")
-        }
-
         // ページを描く部分だけが落ちた。作り直して続ける（何もしないとアプリごと落ちる）
         override fun onRenderProcessGone(
             view: WebView,
@@ -188,7 +153,7 @@ class CoverPickerActivity : Activity() {
             body.removeView(view)
             view.destroy()
             createWeb()
-            if (!settled) fail("renderer")
+            open()
             return true
         }
 
@@ -199,51 +164,12 @@ class CoverPickerActivity : Activity() {
         ): Boolean = request.isForMainFrame && !isSearchPage(request.url)
     }
 
-    // どこかで思わぬ失敗をしても、その本をとばして続ける
-    private inline fun guarded(action: () -> Unit) {
-        try {
-            action()
-        } catch (e: Exception) {
-            Log.w(TAG, "unexpected failure", e)
-            fail("internal_${e.javaClass.simpleName}")
-        }
-    }
-
     private fun ready(view: WebView) {
         // 前の本のページが後から読み終わっても、数えない
         if (waiting || settled || view !== web) return
         view.evaluateJavascript(PICK_SCRIPT, null)
         loading = false
         busy.visibility = View.GONE
-        if (session.auto && lookingSince == 0L) {
-            lookingSince = SystemClock.elapsedRealtime()
-            look(step)
-        }
-    }
-
-    // おまかせ：検索の1枚目が出るのを待って、受け取る
-    private fun look(at: Int) {
-        if (at != step || settled || loading || isFinishing) return
-        val waited = SystemClock.elapsedRealtime() - lookingSince
-        if (waited > LOOK_MS) {
-            fail("no_image")
-            return
-        }
-        // 検索結果の印が付いた絵を優先し、しばらく無ければ、ただの絵でもよしとする
-        val script = "window.__noveltyFirst ? window.__noveltyFirst(${waited > PLAIN_MS}) : null"
-        web.evaluateJavascript(script) { answer ->
-            if (at != step || settled || loading) return@evaluateJavascript
-            guarded {
-                val value = JSONTokener(answer ?: "null").nextValue()
-                if (value == "blocked") {
-                    fail("blocked")
-                } else if (value is JSONArray && value.length() > 0) {
-                    fetch((0 until value.length()).map { value.getString(it) })
-                } else {
-                    handler.postDelayed({ guarded { look(at) } }, LOOK_AGAIN_MS)
-                }
-            }
-        }
     }
 
     // 今の番の本の検索を開く
@@ -251,38 +177,20 @@ class CoverPickerActivity : Activity() {
         step++
         settled = false
         waiting = true
-        lookingSince = 0L
-        openedAt = SystemClock.elapsedRealtime()
-        val at = step
         val index = session.index
-        val count = "${index + 1} / ${session.pages.size}"
-        caption.text = when {
-            session.auto -> "おまかせ $count　${session.titles[index]}"
-            session.pages.size == 1 -> "表紙にする絵を押してください"
-            else -> "$count　${session.titles[index]}"
-        }
-        if (session.auto) {
-            // おまかせでは、絵を取りに行く間以外は幕をかけない
-            loading = false
-            busy.visibility = View.GONE
-            // 何が起きても、この本で止まらないようにする
-            handler.postDelayed({ if (at == step) fail("timeout") }, STEP_LIMIT_MS)
-        }
+        caption.text =
+            if (session.pages.size == 1) {
+                "表紙にする絵を押してください"
+            } else {
+                "${index + 1} / ${session.pages.size}　${session.titles[index]}"
+            }
         web.loadUrl(session.pages[index].toString())
     }
 
-    // 今の本はうまくいかなかった
+    // 押された絵を受け取れなかった。同じ本のまま、別の絵を待つ
     private fun fail(code: String) {
-        if (session.auto) {
-            settle(null, code)
-            return
-        }
         loading = false
         busy.visibility = View.GONE
-        if (code == "renderer") {
-            open()
-            return
-        }
         Toast.makeText(
             this,
             "この絵は受け取れませんでした。別の絵を押してください（$code）",
@@ -292,11 +200,8 @@ class CoverPickerActivity : Activity() {
 
     // 今の本の結果を決めて、次の本へ。もう無ければ終わる
     private fun settle(path: String?, code: String?) {
-        if (isFinishing || isDestroyed) return
-        // 次の検索を待っている間の「とばす」は、次の本のもの
-        if (settled && code != SKIPPED) return
+        if (settled || isFinishing || isDestroyed) return
         settled = true
-        handler.removeCallbacksAndMessages(null)
         session.add(path, code)
         if (session.index >= session.pages.size) {
             finish()
@@ -305,37 +210,10 @@ class CoverPickerActivity : Activity() {
         // 次のページが出るまで、前の本の絵を押せないようにする
         loading = true
         busy.visibility = View.VISIBLE
-        if (!session.auto) {
-            open()
-            return
-        }
-        when {
-            code == SKIPPED -> Unit
-            code == "no_image" -> {
-                empties++
-                refusals = 0
-            }
-            code != null && REFUSED.containsMatchIn(code) -> refusals++
-            else -> {
-                empties = 0
-                refusals = 0
-            }
-        }
-        // 断られ続けているのに検索を送り続けない。残りは次の機会に回す
-        if (refusals > BACKOFF_MS.size || empties >= MAX_EMPTIES) {
-            session.stopped = if (empties >= MAX_EMPTIES) "many_empty" else code
-            finish()
-            return
-        }
-        val gap = if (refusals > 0) BACKOFF_MS[refusals - 1] else INTERVAL_MS
-        val rest = openedAt + gap - SystemClock.elapsedRealtime()
-        caption.text = "おまかせ ${session.index} / ${session.pages.size} 済み　" +
-            if (refusals > 0) "混み合っているので ${gap / 1000}秒 休みます" else "次の検索まで待っています"
-        handler.postDelayed({ guarded { open() } }, rest.coerceAtLeast(0))
+        open()
     }
 
     override fun onDestroy() {
-        handler.removeCallbacksAndMessages(null)
         if (::web.isInitialized) {
             (web.parent as? ViewGroup)?.removeView(web)
             web.destroy()
@@ -521,18 +399,6 @@ class CoverPickerActivity : Activity() {
 
         private const val SKIPPED = "skipped"
 
-        // おまかせの速さ。検索サイトに負担をかけないよう、1冊ごとに間をあける
-        private const val INTERVAL_MS = 10_000L
-
-        // 断られたら、だんだん長く休む。それでもだめなら終わる
-        private val BACKOFF_MS = longArrayOf(30_000, 60_000, 120_000, 300_000)
-        private val REFUSED = Regex("^(net_|http_|blocked|timeout)")
-        private const val MAX_EMPTIES = 10
-        private const val STEP_LIMIT_MS = 60_000L
-        private const val LOOK_MS = 12_000L
-        private const val LOOK_AGAIN_MS = 700L
-        private const val PLAIN_MS = 5_000L
-
         private const val TAG = "CoverPicker"
         private const val HEADER_COLOR = 0xFF20282B.toInt()
         private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
@@ -573,24 +439,6 @@ class CoverPickerActivity : Activity() {
                 found.push(img.currentSrc || img.src);
                 return found.filter(Boolean);
               }
-              // おまかせ用：検索の1枚目。plain なら、印の無いただの絵でもよい
-              window.__noveltyFirst = function (plain) {
-                if (document.querySelector(
-                    '#b_captcha, .b_captcha, iframe[src*="captcha"], iframe[src*="challenge"]')) {
-                  return 'blocked';
-                }
-                var images = document.querySelectorAll('img');
-                var spare = null;
-                for (var i = 0; i < images.length; i++) {
-                  var box = images[i].getBoundingClientRect();
-                  if (box.width < 60 || box.height < 60) continue;
-                  var all = sources(images[i]);
-                  var own = images[i].currentSrc || images[i].src;
-                  if (all.length > (own ? 1 : 0)) return all;
-                  if (!spare && images[i].naturalWidth >= 60 && box.height >= 80) spare = all;
-                }
-                return plain ? spare : null;
-              };
               document.addEventListener('click', function (event) {
                 var at = document.elementsFromPoint(event.clientX, event.clientY);
                 for (var i = 0; i < at.length; i++) {

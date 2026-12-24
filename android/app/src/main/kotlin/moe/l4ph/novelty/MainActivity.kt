@@ -29,7 +29,6 @@ class MainActivity : AudioServiceActivity() {
                     "pickCovers" -> pickCovers(
                         call.argument<List<String>>("urls").orEmpty(),
                         call.argument<List<String>>("titles").orEmpty(),
-                        call.argument<Boolean>("auto") ?: false,
                         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, COVERS_CHANNEL),
                         result,
                     )
@@ -47,7 +46,6 @@ class MainActivity : AudioServiceActivity() {
     private fun pickCovers(
         urls: List<String>,
         titles: List<String>,
-        auto: Boolean,
         progress: MethodChannel,
         result: MethodChannel.Result,
     ) {
@@ -55,7 +53,7 @@ class MainActivity : AudioServiceActivity() {
         coverResult = result
         CoverPickerActivity.prepare(
             this,
-            CoverPickerActivity.Session(urls.map(Uri::parse), titles, auto) {
+            CoverPickerActivity.Session(urls.map(Uri::parse), titles) {
                 progress.invokeMethod("outcome", it)
             },
         )

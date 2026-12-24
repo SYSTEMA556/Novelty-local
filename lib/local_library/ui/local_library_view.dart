@@ -523,8 +523,9 @@ class LocalLibraryView extends HookConsumerWidget {
                   title: Text('読みかけの作品'),
                 ),
               ),
-              // アプリの中の画像検索は Android だけ
-              if (defaultTargetPlatform == TargetPlatform.android)
+              // Android はアプリの中の検索、Windows はブラウザーからの貼り付け
+              if (defaultTargetPlatform == TargetPlatform.android ||
+                  defaultTargetPlatform == TargetPlatform.windows)
                 const PopupMenuItem(
                   value: 'covers',
                   child: ListTile(

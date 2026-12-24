@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:novelty/covers/cover_batch.dart';
 import 'package:novelty/covers/cover_errors.dart';
+import 'package:novelty/covers/cover_paste.dart';
 import 'package:novelty/covers/cover_sheet.dart';
 import 'package:novelty/covers/custom_covers.dart';
 import 'package:novelty/local_library/data/local_library_models.dart';
@@ -38,31 +40,26 @@ class _CoverBatchSheetState extends ConsumerState<_CoverBatchSheet> {
   String? _message;
   CoverRun? _run;
   int _limit = CoverBatch.limits.first;
-  bool _auto = false;
 
   @override
   void initState() {
     super.initState();
     unawaited(_loadSkipped());
-    unawaited(_loadOptions());
+    unawaited(_loadLimit());
   }
 
-  Future<void> _loadOptions() async {
-    final options = await CoverBatch.options();
-    if (!mounted) return;
-    setState(() {
-      _limit = options.limit;
-      _auto = options.auto;
-    });
+  Future<void> _loadLimit() async {
+    final limit = await CoverBatch.limit();
+    if (mounted) setState(() => _limit = limit);
   }
 
-  void _setOptions({int? limit, bool? auto}) {
-    setState(() {
-      _limit = limit ?? _limit;
-      _auto = auto ?? _auto;
-    });
-    unawaited(CoverBatch.saveOptions(limit: _limit, auto: _auto));
+  void _setLimit(int limit) {
+    setState(() => _limit = limit);
+    unawaited(CoverBatch.saveLimit(limit));
   }
+
+  // Windows では、いつものブラウザーで探して貼り付ける
+  bool get _isWindows => defaultTargetPlatform == TargetPlatform.windows;
 
   Future<void> _loadSkipped() async {
     final skipped = await CoverBatch.skipped();
@@ -78,7 +75,10 @@ class _CoverBatchSheetState extends ConsumerState<_CoverBatchSheet> {
     CoverRun? run;
     String? message;
     try {
-      run = await CoverBatch.run(jobs.take(_limit).toList(), auto: _auto);
+      final now = jobs.take(_limit).toList();
+      run = _isWindows
+          ? await showCoverPasteDialog(context, now)
+          : await CoverBatch.run(now);
       message = [
         if (run.saved.isEmpty)
           '表紙は変えていません。'
@@ -195,9 +195,10 @@ class _CoverBatchSheetState extends ConsumerState<_CoverBatchSheet> {
                     ),
                     const SizedBox(height: NoveltySpace.s),
                     Text(
-                      _auto
-                          ? '検索の1枚目を、自動で表紙にします。'
-                                '違う本の絵が付くこともあるので、あとで直せます。'
+                      _isWindows
+                          ? 'ブラウザーでコピーした絵を貼り付けると、'
+                                '次の本の検索が開きます。'
+                                '途中でやめても、選んだ分は残ります。'
                           : '絵を1回押すと、次の本の検索が自動で開きます。'
                                 '途中でやめても、選んだ分は残ります。',
                       style: dim,
@@ -205,15 +206,7 @@ class _CoverBatchSheetState extends ConsumerState<_CoverBatchSheet> {
                   ],
                 ),
               ),
-              SwitchListTile(
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: NoveltySpace.xl,
-                ),
-                title: const Text('おまかせ'),
-                subtitle: const Text('1冊に10秒ずつ、ゆっくり進めます'),
-                value: _auto,
-                onChanged: _busy ? null : (on) => _setOptions(auto: on),
-              ),
+              const SizedBox(height: NoveltySpace.m),
               Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: NoveltySpace.xl,
@@ -230,7 +223,7 @@ class _CoverBatchSheetState extends ConsumerState<_CoverBatchSheet> {
                         selected: limit == _limit,
                         onSelected: _busy
                             ? null
-                            : (_) => _setOptions(limit: limit),
+                            : (_) => _setLimit(limit),
                       ),
                   ],
                 ),
@@ -278,7 +271,7 @@ class _CoverBatchSheetState extends ConsumerState<_CoverBatchSheet> {
                   0,
                 ),
                 child: Text(
-                  '題名と作者名をBingの画像検索に送ります。'
+                  '題名と作者名を${_isWindows ? 'Google' : 'Bing'}の画像検索に送ります。'
                   '選んだ絵は、この端末の中だけに保存します。',
                   style: dim,
                 ),
@@ -299,11 +292,6 @@ class _CoverBatchSheetState extends ConsumerState<_CoverBatchSheet> {
       0,
     );
     return [
-      if (run.stopped case final code?)
-        Padding(
-          padding: side,
-          child: Text('途中でやめました：${coverErrorMessage(code)}'),
-        ),
       if (run.saved.isNotEmpty) ...[
         Padding(
           padding: side,
@@ -370,11 +358,9 @@ class _CoverBatchSheetState extends ConsumerState<_CoverBatchSheet> {
   String _countLabel(int count) {
     if (count == 0) return '表紙を選んでいない本はありません';
     final now = math.min(count, _limit);
-    final seconds = now * CoverBatch.autoInterval.inSeconds;
     return [
       '表紙がまだの本 $count冊',
       if (now < count) '今回は$now冊',
-      if (_auto) '約${(seconds / 60).ceil()}分',
     ].join('・');
   }
 

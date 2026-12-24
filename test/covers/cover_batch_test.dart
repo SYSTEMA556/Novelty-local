@@ -76,7 +76,6 @@ void main() {
       final arguments = call.arguments as Map<Object?, Object?>;
       expect(call.method, 'pickCovers');
       expect(arguments['titles'], ['乙', '丙', '甲']);
-      expect(arguments['auto'], isFalse);
       return {
         'outcomes': [
           {'index': 0, 'path': picked.path},
@@ -112,7 +111,7 @@ void main() {
       },
     );
 
-    final run = await CoverBatch.run(jobs, auto: true);
+    final run = await CoverBatch.run(jobs);
 
     expect(run.saved.map((j) => j.query.title), ['甲']);
     expect(run.failed, {
@@ -135,31 +134,26 @@ void main() {
       );
       return {
         'outcomes': [outcome],
-        'stopped': 'http_429',
       };
     });
 
-    final run = await CoverBatch.run(jobs, auto: true);
+    final run = await CoverBatch.run(jobs);
 
     expect(run.saved, hasLength(1));
     expect(run.failed, isEmpty);
-    expect(run.stopped, 'http_429');
     expect(run.left, 2);
   });
 
-  test('エラーは日本語の説明と番号で知らせる', () {
-    expect(coverErrorMessage('http_429'), contains('検索が多すぎて'));
-    expect(coverErrorMessage('http_429'), endsWith('（http_429）'));
-    expect(coverErrorMessage('http_503'), contains('検索サイトの調子'));
-    expect(coverErrorMessage('image_http_404'), contains('消えて'));
-    expect(coverErrorMessage('net_-2'), contains('インターネット'));
+  test('エラーは日本語の説明と印で知らせる', () {
+    expect(coverErrorMessage('image_type'), '絵として開けませんでした（image_type）');
+    expect(coverErrorMessage('storage'), contains('空き容量'));
     expect(coverErrorMessage('なぞ'), contains('思わぬエラー'));
   });
 
-  test('冊数とおまかせを覚える。初めは30冊で、最大は500冊', () async {
-    expect(await CoverBatch.options(), (limit: 30, auto: false));
+  test('一度に選ぶ冊数を覚える。初めは30冊で、最大は500冊', () async {
+    expect(await CoverBatch.limit(), 30);
     expect(CoverBatch.limits.last, 500);
-    await CoverBatch.saveOptions(limit: 500, auto: true);
-    expect(await CoverBatch.options(), (limit: 500, auto: true));
+    await CoverBatch.saveLimit(500);
+    expect(await CoverBatch.limit(), 500);
   });
 }

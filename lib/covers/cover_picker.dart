@@ -36,14 +36,11 @@ const coverSkippedCode = 'skipped';
 
 /// [queries] の本を順に画像検索で開き、結果を1冊ずつ [onOutcome] に渡す。
 ///
-/// [auto] なら、検索の1枚目を、間をあけながら自動で受け取る。
 /// 結果は1冊終わるごとに届くので、途中でアプリが落ちても済んだ分は残る。
-/// 返すのは、途中でやめた理由（最後まで進んだ・本人が閉じたなら null）。
 /// この端末で開けないときは [MissingPluginException]。
-Future<String?> pickCoversFromWeb(
+Future<void> pickCoversFromWeb(
   List<CoverQuery> queries, {
   required Future<void> Function(CoverOutcome outcome) onOutcome,
-  bool auto = false,
 }) async {
   final seen = <int>{};
   var work = Future<void>.value();
@@ -78,11 +75,9 @@ Future<String?> pickCoversFromWeb(
             coverPickerUri(q.title, author: q.author).toString(),
         ],
         'titles': [for (final q in queries) q.title],
-        'auto': auto,
       },
     );
     (result?['outcomes'] as List<Object?>? ?? const []).forEach(handle);
-    return result?['stopped'] as String?;
   } finally {
     await work;
     _progress.setMethodCallHandler(null);
