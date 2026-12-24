@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:novelty/aozora/aozora_page.dart';
 import 'package:novelty/database/database.dart';
 import 'package:novelty/domain/novel_enrichment.dart';
 import 'package:novelty/domain/ranking_filter_state.dart';
@@ -243,19 +244,28 @@ class _ExplorePageState extends ConsumerState<ExplorePage>
                   : _EnrichedSearchResults(
                       onModifySearch: _showSearchModal,
                     )
-            : isOfflineMode
-            ? const _OfflineExploreBody()
-            : TabBarView(
-                controller: _tabController,
+            : Column(
                 children: [
-                  for (final type in _rankingTypes)
-                    RankingList(
-                      source: _source,
-                      rankingType: type.id,
-                      key: PageStorageKey<String>(
-                        '${_source.dbId}_${type.id}',
-                      ),
-                    ),
+                  // 青空文庫（フォークで追加）
+                  const AozoraEntryTile(),
+                  const Divider(height: 1),
+                  Expanded(
+                    child: isOfflineMode
+                        ? const _OfflineExploreBody()
+                        : TabBarView(
+                            controller: _tabController,
+                            children: [
+                              for (final type in _rankingTypes)
+                                RankingList(
+                                  source: _source,
+                                  rankingType: type.id,
+                                  key: PageStorageKey<String>(
+                                    '${_source.dbId}_${type.id}',
+                                  ),
+                                ),
+                            ],
+                          ),
+                  ),
                 ],
               ),
       ),

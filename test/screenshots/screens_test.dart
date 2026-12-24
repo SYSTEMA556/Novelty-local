@@ -16,6 +16,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:narou_parser/narou_parser.dart';
+import 'package:novelty/aozora/aozora_catalog.dart';
+import 'package:novelty/aozora/aozora_page.dart';
 import 'package:novelty/bookmarks/ui/pins_tab.dart';
 import 'package:novelty/covers/cover_batch.dart';
 import 'package:novelty/covers/cover_batch_sheet.dart';
@@ -813,6 +815,49 @@ void main() {
       ),
     );
   });
+
+  for (final (name, query) in [('33_aozora', ''), ('34_aozora_search', '漱石')]) {
+    screen('青空文庫 $name', (tester) async {
+      AozoraWork work(
+        String id,
+        String title,
+        String author, {
+        String writing = '新字新仮名',
+        String translator = '',
+      }) => AozoraWork(
+        id: id,
+        title: title,
+        author: author,
+        authorReading: author == '夏目漱石' ? 'なつめそうせき' : '',
+        translator: translator,
+        writing: writing,
+        textUrl: '',
+      );
+      writeAozoraCatalog(
+        p.join(docs.path, 'aozora', 'catalog.json'),
+        AozoraCatalog([
+          work('1', '銀河鉄道の夜', '宮沢賢治'),
+          work('2', 'こころ', '夏目漱石'),
+          work('3', '赤毛組合', 'アーサー・コナン・ドイル', translator: '大久保ゆう'),
+          work('4', '吾輩は猫である', '夏目漱石'),
+          work('5', '夢十夜', '夏目漱石', writing: '旧字旧仮名'),
+          work('6', '走れメロス', '太宰治'),
+          work('7', '山月記', '中島敦'),
+        ], fetchedAt: DateTime.now()),
+      );
+      await shoot(
+        tester,
+        name,
+        const AozoraPage(),
+        then: query.isEmpty
+            ? null
+            : (t) async {
+                await t.enterText(find.byType(TextField), query);
+                await t.pump();
+              },
+      );
+    });
+  }
 
   screen('データとストレージ', (tester) async {
     await shoot(tester, '20_data_storage', const DataStoragePage());

@@ -53,6 +53,26 @@ class LocalWorksNotifier extends AsyncNotifier<List<LocalWork>> {
     return result;
   }
 
+  /// アプリの中で手に入れた本文を加え、一覧を更新する（青空文庫など）。
+  Future<LocalWork> addText({
+    required String fileName,
+    required String text,
+    required String title,
+    String? author,
+    String? titleReading,
+  }) async {
+    final store = await ref.read(localLibraryStoreProvider.future);
+    final work = await store.addText(
+      fileName: fileName,
+      text: text,
+      title: title,
+      author: author,
+      titleReading: titleReading,
+    );
+    state = AsyncData(await store.loadWorks());
+    return work;
+  }
+
   /// フォルダを取り込む・再スキャンする（フォルダは再スキャン用に覚えておく）。
   Future<LocalImportResult> scanFolder(
     String path, {

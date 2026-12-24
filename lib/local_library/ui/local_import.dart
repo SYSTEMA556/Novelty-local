@@ -10,6 +10,7 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:novelty/aozora/aozora_page.dart';
 import 'package:novelty/koneri_secrets/koneri_loading.dart';
 import 'package:novelty/local_library/data/local_library_models.dart';
 import 'package:novelty/local_library/data/local_library_providers.dart';
@@ -59,6 +60,15 @@ Future<void> showLocalImportSheet(BuildContext context, WidgetRef ref) {
             onTap: () async {
               Navigator.pop(sheetContext);
               await importFromFiles(context, ref);
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.auto_stories_outlined),
+            title: const Text('青空文庫から探す'),
+            subtitle: const Text('著作権の切れた名作を、無料で本棚に入れます'),
+            onTap: () {
+              Navigator.pop(sheetContext);
+              unawaited(openAozoraPage(context));
             },
           ),
           // 以前は「もっと」にあったもの（取り込みと同じ場所にまとめた）

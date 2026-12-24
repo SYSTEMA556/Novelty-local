@@ -431,6 +431,38 @@ class LocalLibraryStore {
     );
   }
 
+  /// アプリの中で手に入れた本文を、作品として加える（青空文庫など）。
+  ///
+  /// 題名と作者は確かなので、本文から読み取り直さない。
+  /// 同じ [fileName] の作品がもうあれば、それを返す。
+  Future<LocalWork> addText({
+    required String fileName,
+    required String text,
+    required String title,
+    String? author,
+    String? titleReading,
+  }) async {
+    final works = await loadWorks();
+    final id = idForFileName(fileName);
+    final known = works.where((w) => w.id == id).firstOrNull;
+    if (known != null) return known;
+    await _writeAtomically(File(p.join(textsDir.path, '$id.txt')), text);
+    String? filled(String? value) =>
+        value == null || value.trim().isEmpty ? null : value.trim();
+    final work = LocalWork(
+      id: id,
+      title: title,
+      author: filled(author),
+      titleReading: filled(titleReading),
+      fileName: fileName,
+      charCount: text.length,
+      addedAt: DateTime.now(),
+      manualMeta: true,
+    );
+    await saveWorks([...works, work]);
+    return work;
+  }
+
   File get _sourcesFile => File(p.join(rootDir.path, 'sources.json'));
 
   /// 取り込んだフォルダの一覧（再スキャン用）。
