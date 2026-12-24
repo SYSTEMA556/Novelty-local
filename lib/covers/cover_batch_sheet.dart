@@ -1,8 +1,11 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:novelty/covers/cover_batch.dart';
+import 'package:novelty/covers/cover_errors.dart';
+import 'package:novelty/covers/cover_sheet.dart';
 import 'package:novelty/covers/custom_covers.dart';
 import 'package:novelty/local_library/data/local_library_models.dart';
 import 'package:novelty/local_library/data/local_library_providers.dart';
@@ -11,6 +14,7 @@ import 'package:novelty/reading_records/reading_journal.dart';
 import 'package:novelty/reading_records/ui/reading_record_tab.dart';
 import 'package:novelty/sites/adult_sites.dart';
 import 'package:novelty/theme/novelty_design.dart';
+import 'package:novelty/widgets/book_cover.dart';
 
 /// 「表紙をまとめて選ぶ」の画面を開く（フォークで追加）。
 Future<void> showCoverBatchSheet(BuildContext context) =>
@@ -32,11 +36,32 @@ class _CoverBatchSheetState extends ConsumerState<_CoverBatchSheet> {
   Set<String> _skipped = const {};
   bool _busy = false;
   String? _message;
+  CoverRun? _run;
+  int _limit = CoverBatch.limits.first;
+  bool _auto = false;
 
   @override
   void initState() {
     super.initState();
     unawaited(_loadSkipped());
+    unawaited(_loadOptions());
+  }
+
+  Future<void> _loadOptions() async {
+    final options = await CoverBatch.options();
+    if (!mounted) return;
+    setState(() {
+      _limit = options.limit;
+      _auto = options.auto;
+    });
+  }
+
+  void _setOptions({int? limit, bool? auto}) {
+    setState(() {
+      _limit = limit ?? _limit;
+      _auto = auto ?? _auto;
+    });
+    unawaited(CoverBatch.saveOptions(limit: _limit, auto: _auto));
   }
 
   Future<void> _loadSkipped() async {
@@ -44,17 +69,23 @@ class _CoverBatchSheetState extends ConsumerState<_CoverBatchSheet> {
     if (mounted) setState(() => _skipped = skipped);
   }
 
-  Future<void> _run(List<CoverJob> jobs) async {
+  Future<void> _start(List<CoverJob> jobs) async {
     setState(() {
       _busy = true;
       _message = null;
+      _run = null;
     });
-    String message;
+    CoverRun? run;
+    String? message;
     try {
-      final saved = await CoverBatch.run(
-        jobs.take(CoverBatch.maxBooks).toList(),
-      );
-      message = saved == 0 ? '表紙は変えていません。' : '$saved冊の表紙を変えました。';
+      run = await CoverBatch.run(jobs.take(_limit).toList(), auto: _auto);
+      message = [
+        if (run.saved.isEmpty)
+          '表紙は変えていません。'
+        else
+          '${run.saved.length}冊の表紙を変えました。',
+        if (run.left > 0) '${run.left}冊はまだ探していません。',
+      ].join();
     } on Object catch (e) {
       debugPrint('表紙をまとめて選べませんでした: $e');
       message = '画像検索を開けませんでした。';
@@ -64,6 +95,38 @@ class _CoverBatchSheetState extends ConsumerState<_CoverBatchSheet> {
     setState(() {
       _busy = false;
       _message = message;
+      _run = run;
+    });
+  }
+
+  Future<void> _undo(CoverRun run) async {
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('今回の表紙をはずしますか？'),
+        content: Text('${run.saved.length}冊が、アプリの描く表紙に戻ります。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('やめる'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('はずす'),
+          ),
+        ],
+      ),
+    );
+    if (accepted != true) return;
+    for (final job in run.saved) {
+      for (final coverKey in job.coverKeys) {
+        await CustomCovers.remove(coverKey);
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _run = null;
+      _message = '今回の表紙をはずしました。';
     });
   }
 
@@ -132,18 +195,47 @@ class _CoverBatchSheetState extends ConsumerState<_CoverBatchSheet> {
                     ),
                     const SizedBox(height: NoveltySpace.s),
                     Text(
-                      '絵を1回押すと、次の本の検索が自動で開きます。'
-                      '途中でやめても、選んだ分は残ります。',
-                      style: dim,
-                    ),
-                    Text(
-                      '一度に選べるのは${CoverBatch.maxBooks}冊までです。',
+                      _auto
+                          ? '検索の1枚目を、自動で表紙にします。'
+                                '違う本の絵が付くこともあるので、あとで直せます。'
+                          : '絵を1回押すと、次の本の検索が自動で開きます。'
+                                '途中でやめても、選んだ分は残ります。',
                       style: dim,
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: NoveltySpace.m),
+              SwitchListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: NoveltySpace.xl,
+                ),
+                title: const Text('おまかせ'),
+                subtitle: const Text('1冊に10秒ずつ、ゆっくり進めます'),
+                value: _auto,
+                onChanged: _busy ? null : (on) => _setOptions(auto: on),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: NoveltySpace.xl,
+                ),
+                child: Wrap(
+                  spacing: NoveltySpace.s,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    const Text('一度に'),
+                    for (final limit in CoverBatch.limits)
+                      ChoiceChip(
+                        label: Text('$limit冊'),
+                        showCheckmark: false,
+                        selected: limit == _limit,
+                        onSelected: _busy
+                            ? null
+                            : (_) => _setOptions(limit: limit),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: NoveltySpace.s),
               for (final order in CoverBatchOrder.values)
                 _orderTile(
                   order,
@@ -177,6 +269,7 @@ class _CoverBatchSheetState extends ConsumerState<_CoverBatchSheet> {
                   ),
                   child: Text(message),
                 ),
+              if (_run case final run?) ..._result(run, dim),
               Padding(
                 padding: const EdgeInsets.fromLTRB(
                   NoveltySpace.xl,
@@ -197,6 +290,94 @@ class _CoverBatchSheetState extends ConsumerState<_CoverBatchSheet> {
     );
   }
 
+  // 付けた表紙の一覧（押すと直せる）と、付けられなかった理由
+  List<Widget> _result(CoverRun run, TextStyle? dim) {
+    const side = EdgeInsets.fromLTRB(
+      NoveltySpace.xl,
+      NoveltySpace.s,
+      NoveltySpace.xl,
+      0,
+    );
+    return [
+      if (run.stopped case final code?)
+        Padding(
+          padding: side,
+          child: Text('途中でやめました：${coverErrorMessage(code)}'),
+        ),
+      if (run.saved.isNotEmpty) ...[
+        Padding(
+          padding: side,
+          child: Text('違う絵が付いた本は、押すと直せます。', style: dim),
+        ),
+        SizedBox(
+          height: 112,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: side,
+            itemCount: run.saved.length,
+            separatorBuilder: (_, _) => const SizedBox(width: NoveltySpace.s),
+            itemBuilder: (context, i) {
+              final CoverJob(:query, :coverKeys) = run.saved[i];
+              return BookCover(
+                dense: true,
+                title: query.title,
+                author: query.author,
+                colorSeed: query.author ?? query.title,
+                coverKey: coverKeys.first,
+                onTap: () => unawaited(
+                  showCoverSheet(
+                    context,
+                    coverKey: coverKeys.first,
+                    title: query.title,
+                    author: query.author,
+                    colorSeed: query.author ?? query.title,
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: NoveltySpace.m),
+            child: TextButton(
+              onPressed: () => unawaited(_undo(run)),
+              child: const Text('今回の表紙を全部はずす'),
+            ),
+          ),
+        ),
+      ],
+      for (final MapEntry(key: code, value: titles) in run.failed.entries)
+        Padding(
+          padding: side,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('${titles.length}冊：${coverErrorMessage(code)}'),
+              Text(
+                titles.join('、'),
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: dim,
+              ),
+            ],
+          ),
+        ),
+    ];
+  }
+
+  String _countLabel(int count) {
+    if (count == 0) return '表紙を選んでいない本はありません';
+    final now = math.min(count, _limit);
+    final seconds = now * CoverBatch.autoInterval.inSeconds;
+    return [
+      '表紙がまだの本 $count冊',
+      if (now < count) '今回は$now冊',
+      if (_auto) '約${(seconds / 60).ceil()}分',
+    ].join('・');
+  }
+
   Widget _orderTile(CoverBatchOrder order, List<CoverJob> jobs) => ListTile(
     leading: Icon(switch (order) {
       CoverBatchOrder.recentlyRead => Icons.history,
@@ -204,14 +385,8 @@ class _CoverBatchSheetState extends ConsumerState<_CoverBatchSheet> {
       CoverBatchOrder.recentlyAdded => Icons.library_add_outlined,
     }),
     title: Text(order.label),
-    subtitle: Text(
-      jobs.isEmpty
-          ? '表紙を選んでいない本はありません'
-          : jobs.length > CoverBatch.maxBooks
-          ? '表紙がまだの本 ${jobs.length}冊（今回は${CoverBatch.maxBooks}冊）'
-          : '表紙がまだの本 ${jobs.length}冊',
-    ),
+    subtitle: Text(_countLabel(jobs.length)),
     enabled: !_busy && jobs.isNotEmpty,
-    onTap: () => unawaited(_run(jobs)),
+    onTap: () => unawaited(_start(jobs)),
   );
 }

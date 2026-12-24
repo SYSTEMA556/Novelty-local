@@ -3,13 +3,15 @@ package moe.l4ph.novelty
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
-import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.text.TextUtils
 import android.util.Base64
 import android.util.Log
@@ -17,8 +19,12 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
+import android.view.WindowManager
 import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
@@ -30,71 +36,98 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
+import java.net.SocketTimeoutException
 import java.net.URL
 import kotlin.concurrent.thread
 import org.json.JSONArray
+import org.json.JSONTokener
 
 /**
  * 表紙の絵を選ぶ画面（フォークで追加）。
  *
  * 画像検索のページをそのまま出し、押された絵だけを受け取って
- * [pickedFile] に置く。選ぶのは本人で、アプリが勝手に集めはしない。
+ * 端末の一時的な場所に置く。
  *
  * 何冊かまとめて頼まれたときは、1冊選ぶ（とばす）たびに次の本の検索を開く。
+ * 「おまかせ」で頼まれたときは、検索の1枚目を、間をあけながら順に受け取る。
  *
  * 押した絵には、縮小した絵と、元の大きな絵の場所の両方が付いていることが多い。
  * 元の絵から順に試し、取れなければ縮小した絵を使う。
  */
 class CoverPickerActivity : Activity() {
+    /**
+     * 頼まれた本と、今どこまで進んだか。
+     *
+     * 画面が作り直されても続きから進めるよう、画面の外に置く。
+     */
+    class Session(
+        val pages: List<Uri>,
+        val titles: List<String>,
+        val auto: Boolean,
+        private val onOutcome: (Map<String, Any?>) -> Unit,
+    ) {
+        var index = 0
+        var stopped: String? = null
+        private val outcomes = ArrayList<Map<String, Any?>>()
+
+        // 1冊の結果。その場でも知らせる（途中で落ちても、済んだ分は残るように）
+        fun add(path: String?, code: String?) {
+            val outcome = mapOf(
+                "index" to index,
+                "path" to path,
+                "code" to code,
+            )
+            outcomes.add(outcome)
+            index++
+            try {
+                onOutcome(outcome)
+            } catch (e: Exception) {
+                Log.w(TAG, "outcome not delivered", e)
+            }
+        }
+
+        fun result() = mapOf("outcomes" to outcomes, "stopped" to stopped)
+    }
+
+    private lateinit var session: Session
     private lateinit var web: WebView
+    private lateinit var body: FrameLayout
     private lateinit var busy: View
+    private lateinit var caption: TextView
+    private val handler = Handler(Looper.getMainLooper())
 
     // 絵を取りに行っている間は、次の絵を押しても受け付けない
-    @Volatile private var loading = false
-
-    // 頼まれた本（検索のページと題名）と、今どこまで進んだか
-    private var pages: List<Uri> = emptyList()
-    private var titles: List<String> = emptyList()
-    private var index = 0
+    private var loading = false
 
     // 次の本の検索を頼んでから、そのページが始まるまで
     private var waiting = false
-    private val picked = ArrayList<Int>()
-    private val skipped = ArrayList<Int>()
-    private lateinit var caption: TextView
 
-    @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
+    // 今の本の結果がもう出た（次の本を待っている）
+    private var settled = false
+
+    // 検索のたびに増える番号。遅れて届いた返事を見分ける
+    private var step = 0
+    private var openedAt = 0L
+
+    // おまかせで、最初の絵を探し始めた時刻（まだなら0）
+    private var lookingSince = 0L
+
+    // 続けて断られた回数と、続けて絵が無かった回数
+    private var refusals = 0
+    private var empties = 0
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        pages = intent.getStringArrayExtra(EXTRA_URLS).orEmpty().map(Uri::parse)
-        titles = intent.getStringArrayExtra(EXTRA_TITLES).orEmpty().toList()
-        if (pages.isEmpty() || pages.size != titles.size || !pages.all(::isSearchPage)) {
+        // アプリごと片付けられたあとは、続きが分からないので閉じる
+        val current = pending
+        if (current == null || current.index >= current.pages.size ||
+            current.pages.size != current.titles.size || !current.pages.all(::isSearchPage)
+        ) {
             finish()
             return
         }
-        folder(this).deleteRecursively()
-        folder(this).mkdirs()
-        web = WebView(this).apply {
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            addJavascriptInterface(Bridge(), "NoveltyCover")
-            webViewClient = object : WebViewClient() {
-                override fun onPageStarted(view: WebView, url: String?, icon: Bitmap?) {
-                    waiting = false
-                }
-
-                // 画面に出たらすぐ押せるように、読み終わる前にも仕掛けておく
-                override fun onPageCommitVisible(view: WebView, url: String?) = ready(view)
-
-                override fun onPageFinished(view: WebView, url: String?) = ready(view)
-
-                // 検索のページから外へは出ない（絵を選ぶためだけの画面なので）
-                override fun shouldOverrideUrlLoading(
-                    view: WebView,
-                    request: WebResourceRequest,
-                ): Boolean = request.isForMainFrame && !isSearchPage(request.url)
-            }
-        }
+        session = current
+        if (session.auto) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         busy = FrameLayout(this).apply {
             setBackgroundColor(0x66000000)
             isClickable = true
@@ -105,51 +138,204 @@ class CoverPickerActivity : Activity() {
             )
         }
         setContentView(layout())
+        createWeb()
         open()
+    }
+
+    @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
+    private fun createWeb() {
+        web = WebView(this).apply {
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            addJavascriptInterface(Bridge(), "NoveltyCover")
+            webViewClient = Client()
+        }
+        body.addView(web, 0, FrameLayout.LayoutParams(MATCH, MATCH))
+    }
+
+    private inner class Client : WebViewClient() {
+        override fun onPageStarted(view: WebView, url: String?, icon: Bitmap?) {
+            waiting = false
+        }
+
+        // 画面に出たらすぐ押せるように、読み終わる前にも仕掛けておく
+        override fun onPageCommitVisible(view: WebView, url: String?) = ready(view)
+
+        override fun onPageFinished(view: WebView, url: String?) = ready(view)
+
+        override fun onReceivedError(
+            view: WebView,
+            request: WebResourceRequest,
+            error: WebResourceError,
+        ) {
+            if (session.auto && request.isForMainFrame) fail("net_${error.errorCode}")
+        }
+
+        override fun onReceivedHttpError(
+            view: WebView,
+            request: WebResourceRequest,
+            response: WebResourceResponse,
+        ) {
+            if (session.auto && request.isForMainFrame) fail("http_${response.statusCode}")
+        }
+
+        // ページを描く部分だけが落ちた。作り直して続ける（何もしないとアプリごと落ちる）
+        override fun onRenderProcessGone(
+            view: WebView,
+            detail: RenderProcessGoneDetail,
+        ): Boolean {
+            if (view !== web) return true
+            body.removeView(view)
+            view.destroy()
+            createWeb()
+            if (!settled) fail("renderer")
+            return true
+        }
+
+        // 検索のページから外へは出ない（絵を選ぶためだけの画面なので）
+        override fun shouldOverrideUrlLoading(
+            view: WebView,
+            request: WebResourceRequest,
+        ): Boolean = request.isForMainFrame && !isSearchPage(request.url)
+    }
+
+    // どこかで思わぬ失敗をしても、その本をとばして続ける
+    private inline fun guarded(action: () -> Unit) {
+        try {
+            action()
+        } catch (e: Exception) {
+            Log.w(TAG, "unexpected failure", e)
+            fail("internal_${e.javaClass.simpleName}")
+        }
     }
 
     private fun ready(view: WebView) {
         // 前の本のページが後から読み終わっても、数えない
-        if (waiting) return
+        if (waiting || settled || view !== web) return
         view.evaluateJavascript(PICK_SCRIPT, null)
         loading = false
         busy.visibility = View.GONE
+        if (session.auto && lookingSince == 0L) {
+            lookingSince = SystemClock.elapsedRealtime()
+            look(step)
+        }
+    }
+
+    // おまかせ：検索の1枚目が出るのを待って、受け取る
+    private fun look(at: Int) {
+        if (at != step || settled || loading || isFinishing) return
+        val waited = SystemClock.elapsedRealtime() - lookingSince
+        if (waited > LOOK_MS) {
+            fail("no_image")
+            return
+        }
+        // 検索結果の印が付いた絵を優先し、しばらく無ければ、ただの絵でもよしとする
+        val script = "window.__noveltyFirst ? window.__noveltyFirst(${waited > PLAIN_MS}) : null"
+        web.evaluateJavascript(script) { answer ->
+            if (at != step || settled || loading) return@evaluateJavascript
+            guarded {
+                val value = JSONTokener(answer ?: "null").nextValue()
+                if (value == "blocked") {
+                    fail("blocked")
+                } else if (value is JSONArray && value.length() > 0) {
+                    fetch((0 until value.length()).map { value.getString(it) })
+                } else {
+                    handler.postDelayed({ guarded { look(at) } }, LOOK_AGAIN_MS)
+                }
+            }
+        }
     }
 
     // 今の番の本の検索を開く
     private fun open() {
-        caption.text =
-            if (pages.size == 1) {
-                "表紙にする絵を押してください"
-            } else {
-                "${index + 1} / ${pages.size}　${titles[index]}"
-            }
+        step++
+        settled = false
         waiting = true
-        web.loadUrl(pages[index].toString())
+        lookingSince = 0L
+        openedAt = SystemClock.elapsedRealtime()
+        val at = step
+        val index = session.index
+        val count = "${index + 1} / ${session.pages.size}"
+        caption.text = when {
+            session.auto -> "おまかせ $count　${session.titles[index]}"
+            session.pages.size == 1 -> "表紙にする絵を押してください"
+            else -> "$count　${session.titles[index]}"
+        }
+        if (session.auto) {
+            // おまかせでは、絵を取りに行く間以外は幕をかけない
+            loading = false
+            busy.visibility = View.GONE
+            // 何が起きても、この本で止まらないようにする
+            handler.postDelayed({ if (at == step) fail("timeout") }, STEP_LIMIT_MS)
+        }
+        web.loadUrl(session.pages[index].toString())
     }
 
-    // 次の本へ。もう無ければ終わる
-    private fun next(chosen: Boolean) {
-        (if (chosen) picked else skipped).add(index)
-        // 途中で戻るボタンを押されても、選んだ分は渡せるようにしておく
-        setResult(
-            RESULT_OK,
-            Intent()
-                .putExtra(EXTRA_PICKED, picked.toIntArray())
-                .putExtra(EXTRA_SKIPPED, skipped.toIntArray()),
-        )
-        index++
-        if (index >= pages.size) {
+    // 今の本はうまくいかなかった
+    private fun fail(code: String) {
+        if (session.auto) {
+            settle(null, code)
+            return
+        }
+        loading = false
+        busy.visibility = View.GONE
+        if (code == "renderer") {
+            open()
+            return
+        }
+        Toast.makeText(
+            this,
+            "この絵は受け取れませんでした。別の絵を押してください（$code）",
+            Toast.LENGTH_LONG,
+        ).show()
+    }
+
+    // 今の本の結果を決めて、次の本へ。もう無ければ終わる
+    private fun settle(path: String?, code: String?) {
+        if (isFinishing || isDestroyed) return
+        // 次の検索を待っている間の「とばす」は、次の本のもの
+        if (settled && code != SKIPPED) return
+        settled = true
+        handler.removeCallbacksAndMessages(null)
+        session.add(path, code)
+        if (session.index >= session.pages.size) {
             finish()
             return
         }
         // 次のページが出るまで、前の本の絵を押せないようにする
         loading = true
         busy.visibility = View.VISIBLE
-        open()
+        if (!session.auto) {
+            open()
+            return
+        }
+        when {
+            code == SKIPPED -> Unit
+            code == "no_image" -> {
+                empties++
+                refusals = 0
+            }
+            code != null && REFUSED.containsMatchIn(code) -> refusals++
+            else -> {
+                empties = 0
+                refusals = 0
+            }
+        }
+        // 断られ続けているのに検索を送り続けない。残りは次の機会に回す
+        if (refusals > BACKOFF_MS.size || empties >= MAX_EMPTIES) {
+            session.stopped = if (empties >= MAX_EMPTIES) "many_empty" else code
+            finish()
+            return
+        }
+        val gap = if (refusals > 0) BACKOFF_MS[refusals - 1] else INTERVAL_MS
+        val rest = openedAt + gap - SystemClock.elapsedRealtime()
+        caption.text = "おまかせ ${session.index} / ${session.pages.size} 済み　" +
+            if (refusals > 0) "混み合っているので ${gap / 1000}秒 休みます" else "次の検索まで待っています"
+        handler.postDelayed({ guarded { open() } }, rest.coerceAtLeast(0))
     }
 
     override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
         if (::web.isInitialized) {
             (web.parent as? ViewGroup)?.removeView(web)
             web.destroy()
@@ -174,14 +360,13 @@ class CoverPickerActivity : Activity() {
                 ellipsize = TextUtils.TruncateAt.END
             }
             addView(caption, LinearLayout.LayoutParams(0, WRAP, 1f))
-            if (pages.size > 1) {
+            if (session.pages.size > 1) {
                 // 絵を取りに行っている間に押されたら、その絵は使わずに次へ進む
-                addView(label("とばす") { next(chosen = false) })
+                addView(label("とばす") { settle(null, SKIPPED) })
             }
-            addView(label(if (pages.size > 1) "終わる" else "閉じる") { finish() })
+            addView(label(if (session.pages.size > 1) "終わる" else "閉じる") { finish() })
         }
-        val body = FrameLayout(this).apply {
-            addView(web, FrameLayout.LayoutParams(MATCH, MATCH))
+        body = FrameLayout(this).apply {
             addView(busy, FrameLayout.LayoutParams(MATCH, MATCH))
         }
         return LinearLayout(this).apply {
@@ -225,35 +410,32 @@ class CoverPickerActivity : Activity() {
     }
 
     private fun fetch(urls: List<String>) {
-        if (loading || urls.isEmpty() || isFinishing) return
+        if (loading || settled || urls.isEmpty() || isFinishing) return
         loading = true
         busy.visibility = View.VISIBLE
         val agent = web.settings.userAgentString
-        val at = index
+        val at = step
+        // 前の本の返事が遅れて書いても混ざらないよう、検索ごとに別の名前にする
+        val file = File(folder(this), "$at")
         thread(name = "cover-pick") {
-            val image = urls.firstNotNullOfOrNull { load(it, agent) }
-            val saved = image != null && runCatching {
-                pickedFile(this, at).writeBytes(image)
-            }.isSuccess
+            var code: String? = "image_type"
+            for (address in urls) {
+                code = load(address, agent, file)
+                if (code == null) break
+            }
+            val failure = code
             runOnUiThread {
-                if (isFinishing || isDestroyed || at != index) return@runOnUiThread
-                if (saved) {
-                    next(chosen = true)
-                } else {
-                    loading = false
-                    busy.visibility = View.GONE
-                    Toast.makeText(
-                        this,
-                        "この絵は受け取れませんでした。別の絵を押してください",
-                        Toast.LENGTH_LONG,
-                    ).show()
+                if (isFinishing || isDestroyed || at != step || settled) {
+                    file.delete()
+                    return@runOnUiThread
                 }
+                if (failure == null) settle(file.absolutePath, null) else fail(failure)
             }
         }
     }
 
-    // 絵を1枚取ってくる。取れない・絵として開けないときは null
-    private fun load(address: String, agent: String): ByteArray? = try {
+    // 絵を1枚取ってきて [file] に置く。できたら null、だめなら理由の印を返す
+    private fun load(address: String, agent: String, file: File): String? = try {
         val bytes = when {
             address.startsWith("data:image/") -> Base64.decode(
                 address.substringAfter("base64,", ""),
@@ -262,11 +444,31 @@ class CoverPickerActivity : Activity() {
             address.startsWith("https://") -> download(address, agent)
             else -> null
         }
-        bytes?.takeIf(::isImage)
-    } catch (e: Exception) {
+        if (bytes == null || !isImage(bytes)) {
+            "image_type"
+        } else {
+            try {
+                file.parentFile?.mkdirs()
+                file.writeBytes(bytes)
+                null
+            } catch (e: IOException) {
+                Log.w(TAG, "image not stored", e)
+                "storage"
+            }
+        }
+    } catch (e: Throwable) {
+        // 大きすぎて開けない（OutOfMemoryError）ときも、その絵だけをあきらめる
         Log.i(TAG, "image not available: $e")
-        null
+        when (e) {
+            is ImageFailure -> e.code
+            is OutOfMemoryError -> "image_large"
+            is SocketTimeoutException -> "image_timeout"
+            is IOException -> "image_net"
+            else -> "internal_${e.javaClass.simpleName}"
+        }
     }
+
+    private class ImageFailure(val code: String) : IOException(code)
 
     private fun download(address: String, agent: String): ByteArray {
         val connection = URL(address).openConnection() as HttpURLConnection
@@ -276,7 +478,7 @@ class CoverPickerActivity : Activity() {
         connection.setRequestProperty("Accept", "image/*")
         try {
             if (connection.responseCode != HttpURLConnection.HTTP_OK) {
-                throw IOException("status ${connection.responseCode}")
+                throw ImageFailure("image_http_${connection.responseCode}")
             }
             connection.inputStream.use { input ->
                 val output = ByteArrayOutputStream()
@@ -285,7 +487,7 @@ class CoverPickerActivity : Activity() {
                     val n = input.read(buffer)
                     if (n < 0) break
                     output.write(buffer, 0, n)
-                    if (output.size() > MAX_BYTES) throw IOException("too large")
+                    if (output.size() > MAX_BYTES) throw ImageFailure("image_large")
                 }
                 return output.toByteArray()
             }
@@ -302,15 +504,34 @@ class CoverPickerActivity : Activity() {
     }
 
     companion object {
-        const val EXTRA_URLS = "urls"
-        const val EXTRA_TITLES = "titles"
-        const val EXTRA_PICKED = "picked"
-        const val EXTRA_SKIPPED = "skipped"
+        /** いま頼まれている分。何百冊分は Intent に入りきらないことがあるので、ここに置く。 */
+        var pending: Session? = null
+            private set
+
+        /** [session] を始める準備をする（前の残りは片付ける）。 */
+        fun prepare(context: Context, session: Session) {
+            folder(context).deleteRecursively()
+            pending = session
+        }
+
+        /** 終わった分を受け取る。 */
+        fun takeResult(): Map<String, Any?>? = pending?.result().also { pending = null }
 
         private fun folder(context: Context) = File(context.cacheDir, "cover_picks")
 
-        /** [index] 番目の本に選ばれた絵を置く場所。 */
-        fun pickedFile(context: Context, index: Int) = File(folder(context), "$index")
+        private const val SKIPPED = "skipped"
+
+        // おまかせの速さ。検索サイトに負担をかけないよう、1冊ごとに間をあける
+        private const val INTERVAL_MS = 10_000L
+
+        // 断られたら、だんだん長く休む。それでもだめなら終わる
+        private val BACKOFF_MS = longArrayOf(30_000, 60_000, 120_000, 300_000)
+        private val REFUSED = Regex("^(net_|http_|blocked|timeout)")
+        private const val MAX_EMPTIES = 10
+        private const val STEP_LIMIT_MS = 60_000L
+        private const val LOOK_MS = 12_000L
+        private const val LOOK_AGAIN_MS = 700L
+        private const val PLAIN_MS = 5_000L
 
         private const val TAG = "CoverPicker"
         private const val HEADER_COLOR = 0xFF20282B.toInt()
@@ -352,6 +573,24 @@ class CoverPickerActivity : Activity() {
                 found.push(img.currentSrc || img.src);
                 return found.filter(Boolean);
               }
+              // おまかせ用：検索の1枚目。plain なら、印の無いただの絵でもよい
+              window.__noveltyFirst = function (plain) {
+                if (document.querySelector(
+                    '#b_captcha, .b_captcha, iframe[src*="captcha"], iframe[src*="challenge"]')) {
+                  return 'blocked';
+                }
+                var images = document.querySelectorAll('img');
+                var spare = null;
+                for (var i = 0; i < images.length; i++) {
+                  var box = images[i].getBoundingClientRect();
+                  if (box.width < 60 || box.height < 60) continue;
+                  var all = sources(images[i]);
+                  var own = images[i].currentSrc || images[i].src;
+                  if (all.length > (own ? 1 : 0)) return all;
+                  if (!spare && images[i].naturalWidth >= 60 && box.height >= 80) spare = all;
+                }
+                return plain ? spare : null;
+              };
               document.addEventListener('click', function (event) {
                 var at = document.elementsFromPoint(event.clientX, event.clientY);
                 for (var i = 0; i < at.length; i++) {

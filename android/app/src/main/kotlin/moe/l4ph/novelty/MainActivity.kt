@@ -1,6 +1,7 @@
 package moe.l4ph.novelty
 
 import android.content.Intent
+import android.net.Uri
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -28,6 +29,8 @@ class MainActivity : AudioServiceActivity() {
                     "pickCovers" -> pickCovers(
                         call.argument<List<String>>("urls").orEmpty(),
                         call.argument<List<String>>("titles").orEmpty(),
+                        call.argument<Boolean>("auto") ?: false,
+                        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, COVERS_CHANNEL),
                         result,
                     )
                     else -> result.notImplemented()
@@ -40,21 +43,24 @@ class MainActivity : AudioServiceActivity() {
         if (!fromHistory) receiveShare(intent)
     }
 
-    // 表紙の絵を選ぶ画面を開き、選ばれた絵の場所と、とばした本を返す
+    // 表紙の絵を選ぶ画面を開き、1冊ごとの結果を返す
     private fun pickCovers(
         urls: List<String>,
         titles: List<String>,
+        auto: Boolean,
+        progress: MethodChannel,
         result: MethodChannel.Result,
     ) {
         coverResult?.success(null)
         coverResult = result
-        @Suppress("DEPRECATION")
-        startActivityForResult(
-            Intent(this, CoverPickerActivity::class.java)
-                .putExtra(CoverPickerActivity.EXTRA_URLS, urls.toTypedArray())
-                .putExtra(CoverPickerActivity.EXTRA_TITLES, titles.toTypedArray()),
-            REQUEST_COVER,
+        CoverPickerActivity.prepare(
+            this,
+            CoverPickerActivity.Session(urls.map(Uri::parse), titles, auto) {
+                progress.invokeMethod("outcome", it)
+            },
         )
+        @Suppress("DEPRECATION")
+        startActivityForResult(Intent(this, CoverPickerActivity::class.java), REQUEST_COVER)
     }
 
     @Deprecated("Deprecated in Java")
@@ -64,17 +70,7 @@ class MainActivity : AudioServiceActivity() {
             super.onActivityResult(requestCode, resultCode, data)
             return
         }
-        fun numbers(name: String) =
-            (data?.getIntArrayExtra(name) ?: IntArray(0)).toList()
-        val files = numbers(CoverPickerActivity.EXTRA_PICKED).associateWith {
-            CoverPickerActivity.pickedFile(this, it).absolutePath
-        }
-        coverResult?.success(
-            mapOf(
-                "files" to files,
-                "skipped" to numbers(CoverPickerActivity.EXTRA_SKIPPED),
-            ),
-        )
+        coverResult?.success(CoverPickerActivity.takeResult())
         coverResult = null
     }
 
@@ -110,6 +106,7 @@ class MainActivity : AudioServiceActivity() {
         const val EXTRA_SHARED_TEXT = "moe.l4ph.novelty.SHARED_TEXT"
         const val EXTRA_SHARED_IMAGE = "moe.l4ph.novelty.SHARED_IMAGE"
         private const val SHARE_CHANNEL = "novelty/share"
+        private const val COVERS_CHANNEL = "novelty/covers"
         private const val REQUEST_COVER = 7301
 
         // 絵を選び終わるのを待っている相手（画面が作り直されても返せるように）

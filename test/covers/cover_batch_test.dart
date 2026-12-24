@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novelty/covers/cover_batch.dart';
+import 'package:novelty/covers/cover_errors.dart';
 import 'package:novelty/covers/custom_covers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -65,23 +66,30 @@ void main() {
     expect(titles(CoverBatchOrder.recentlyRead, skipped: {'c'}), ['甲']);
   });
 
+  final jobs = CoverBatch.jobsOf(books, CoverBatchOrder.recentlyRead);
+  File image(String name) =>
+      File('${dir.path}/$name')..writeAsBytesSync(_png);
+
   test('選んだ本だけ表紙になり、とばした本を覚える', () async {
-    final picked = File('${dir.path}/picked')..writeAsBytesSync(_png);
+    final picked = image('picked');
     messenger.setMockMethodCallHandler(channel, (call) async {
       final arguments = call.arguments as Map<Object?, Object?>;
       expect(call.method, 'pickCovers');
       expect(arguments['titles'], ['乙', '丙', '甲']);
+      expect(arguments['auto'], isFalse);
       return {
-        'files': {0: picked.path},
-        'skipped': [1],
+        'outcomes': [
+          {'index': 0, 'path': picked.path},
+          {'index': 1, 'code': 'skipped'},
+        ],
       };
     });
 
-    final saved = await CoverBatch.run(
-      CoverBatch.jobsOf(books, CoverBatchOrder.recentlyRead),
-    );
+    final run = await CoverBatch.run(jobs);
 
-    expect(saved, 1);
+    expect(run.saved.map((j) => j.query.title), ['乙']);
+    expect(run.skipped, 1);
+    expect(run.left, 1);
     expect(CustomCovers.of('b'), isNotNull);
     expect(CustomCovers.of('a'), isNull);
     expect(await CoverBatch.skipped(), {'c'});
@@ -90,22 +98,68 @@ void main() {
     expect(await CoverBatch.skipped(), isEmpty);
   });
 
-  test('1冊の絵が壊れていても、残りは表紙にする', () async {
+  test('失敗した本があっても残りは表紙にし、理由を残す', () async {
     final broken = File('${dir.path}/broken')..writeAsBytesSync([1, 2]);
-    final good = File('${dir.path}/good')..writeAsBytesSync(_png);
+    final good = image('good');
     messenger.setMockMethodCallHandler(
       channel,
       (_) async => {
-        'files': {0: broken.path, 1: good.path},
-        'skipped': <int>[],
+        'outcomes': [
+          {'index': 0, 'path': broken.path},
+          {'index': 1, 'code': 'image_http_404'},
+          {'index': 2, 'path': good.path},
+        ],
       },
     );
 
-    final saved = await CoverBatch.run(
-      CoverBatch.jobsOf(books, CoverBatchOrder.recentlyRead),
-    );
+    final run = await CoverBatch.run(jobs, auto: true);
 
-    expect(saved, 1);
-    expect(CustomCovers.of('c'), isNotNull);
+    expect(run.saved.map((j) => j.query.title), ['甲']);
+    expect(run.failed, {
+      'image_type': ['乙'],
+      'image_http_404': ['丙'],
+    });
+    expect(run.left, 0);
+  });
+
+  test('1冊ごとの知らせで保存し、最後のまとめと二重に数えない', () async {
+    final picked = image('picked');
+    final outcome = {'index': 0, 'path': picked.path};
+    messenger.setMockMethodCallHandler(channel, (_) async {
+      await messenger.handlePlatformMessage(
+        'novelty/covers',
+        const StandardMethodCodec().encodeMethodCall(
+          MethodCall('outcome', outcome),
+        ),
+        (_) {},
+      );
+      return {
+        'outcomes': [outcome],
+        'stopped': 'http_429',
+      };
+    });
+
+    final run = await CoverBatch.run(jobs, auto: true);
+
+    expect(run.saved, hasLength(1));
+    expect(run.failed, isEmpty);
+    expect(run.stopped, 'http_429');
+    expect(run.left, 2);
+  });
+
+  test('エラーは日本語の説明と番号で知らせる', () {
+    expect(coverErrorMessage('http_429'), contains('検索が多すぎて'));
+    expect(coverErrorMessage('http_429'), endsWith('（http_429）'));
+    expect(coverErrorMessage('http_503'), contains('検索サイトの調子'));
+    expect(coverErrorMessage('image_http_404'), contains('消えて'));
+    expect(coverErrorMessage('net_-2'), contains('インターネット'));
+    expect(coverErrorMessage('なぞ'), contains('思わぬエラー'));
+  });
+
+  test('冊数とおまかせを覚える。初めは30冊で、最大は500冊', () async {
+    expect(await CoverBatch.options(), (limit: 30, auto: false));
+    expect(CoverBatch.limits.last, 500);
+    await CoverBatch.saveOptions(limit: 500, auto: true);
+    expect(await CoverBatch.options(), (limit: 500, auto: true));
   });
 }

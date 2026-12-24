@@ -4,7 +4,8 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:novelty/covers/cover_picker.dart';
+import 'package:novelty/covers/cover_batch.dart';
+import 'package:novelty/covers/cover_errors.dart';
 import 'package:novelty/covers/custom_covers.dart';
 import 'package:novelty/theme/novelty_design.dart';
 import 'package:novelty/widgets/book_cover.dart';
@@ -50,20 +51,32 @@ class _CoverSheetState extends State<_CoverSheet> {
   // うまくいかなかったときの知らせ
   String? _message;
 
-  // アプリの中で画像検索を開き、押された絵をそのまま表紙にする
-  Future<void> _pickFromWeb() async {
+  // アプリの中で画像検索を開き、押された絵（おまかせなら1枚目）を表紙にする
+  Future<void> _pickFromWeb({bool auto = false}) async {
     setState(() => _message = null);
+    final run = await _runOne(auto: auto);
+    final code = run == null
+        ? null
+        : run.stopped ?? run.failed.keys.firstOrNull;
+    if (!mounted || (run != null && code == null)) return;
+    setState(
+      () => _message = code == null
+          ? '画像検索を開けませんでした。'
+          : '${coverErrorMessage(code)}。',
+    );
+  }
+
+  Future<CoverRun?> _runOne({required bool auto}) async {
     try {
-      final bytes = await pickCoverFromWeb(
-        widget.title,
-        author: widget.author,
-      );
-      if (bytes != null) await CustomCovers.save(widget.coverKey, bytes);
-    } on FormatException catch (e) {
-      if (mounted) setState(() => _message = '${e.message}。');
+      return await CoverBatch.run([
+        CoverJob(
+          query: (title: widget.title, author: widget.author),
+          coverKeys: [widget.coverKey],
+        ),
+      ], auto: auto);
     } on Object catch (e) {
       debugPrint('画像検索から表紙を選べませんでした: $e');
-      if (mounted) setState(() => _message = '画像検索を開けませんでした。');
+      return null;
     }
   }
 
@@ -162,6 +175,13 @@ class _CoverSheetState extends State<_CoverSheet> {
                 title: const Text('ネットで探す'),
                 subtitle: const Text('絵を1回押すだけで表紙になります'),
                 onTap: () => unawaited(_pickFromWeb()),
+              ),
+            if (isAndroid)
+              ListTile(
+                leading: const Icon(Icons.auto_awesome_outlined),
+                title: const Text('おまかせ'),
+                subtitle: const Text('検索の1枚目を表紙にします'),
+                onTap: () => unawaited(_pickFromWeb(auto: true)),
               )
             else
               ListTile(

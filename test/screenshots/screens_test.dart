@@ -674,6 +674,30 @@ void main() {
     );
   });
 
+  screen('表紙をまとめて選ぶ（おまかせ）', (tester) async {
+    await shoot(
+      tester,
+      '26_cover_auto',
+      Builder(
+        builder: (context) => Scaffold(
+          body: Center(
+            child: TextButton(
+              onPressed: () => unawaited(showCoverBatchSheet(context)),
+              child: const Text('開く'),
+            ),
+          ),
+        ),
+      ),
+      then: (t) async {
+        await t.tap(find.text('開く'));
+        await t.pump(const Duration(milliseconds: 500));
+        await t.pump(const Duration(milliseconds: 500));
+        await t.tap(find.text('おまかせ'));
+        await t.pump(const Duration(milliseconds: 500));
+      },
+    );
+  });
+
   screen('データとストレージ', (tester) async {
     await shoot(tester, '20_data_storage', const DataStoragePage());
   });

@@ -43,8 +43,9 @@ void main() {
     ) async {
       asked.add(call.method);
       return {
-        'files': {0: picked.path},
-        'skipped': <int>[],
+        'outcomes': [
+          {'index': 0, 'path': picked.path},
+        ],
       };
     });
     addTearDown(
