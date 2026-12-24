@@ -224,7 +224,7 @@ class _MorePageState extends ConsumerState<MorePage> {
             final messenger = ScaffoldMessenger.of(context);
             // このフォークの解説書（元のアプリのヘルプには、足した機能の説明が無い）
             const url =
-                'https://github.com/SYSTEMA556/Novelty-local/blob/feat/local-text-file/docs/novelty-local/README.md';
+                'https://github.com/SYSTEMA556/shoon-koneri/blob/feat/local-text-file/docs/novelty-local/README.md';
             if (!await launchUrl(Uri.parse(url))) {
               messenger.showSnackBar(
                 const SnackBar(content: Text('ヘルプを開けませんでした')),

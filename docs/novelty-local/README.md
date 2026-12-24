@@ -527,7 +527,7 @@ sequenceDiagram
 1. **Analyze & Test**：書き方のチェック（警告0件が条件）と自動テスト
 2. **Build Android APK**：インストール用の APK を作る
 
-ビルドが通ると、APK はリリース [`apk-latest`](https://github.com/SYSTEMA556/Novelty-local/releases/tag/apk-latest) に
+ビルドが通ると、APK はリリース [`apk-latest`](https://github.com/SYSTEMA556/shoon-koneri/releases/tag/apk-latest) に
 `shoon-koneri.apk` として上書きで置かれます。スマホでそのリンクを開き、ダウンロードして入れます。
 
 - **署名の鍵は固定しています**（リポジトリの Secret `ANDROID_KEYSTORE_BASE64`）。
@@ -542,8 +542,8 @@ sequenceDiagram
 ### 5-1. 手元でビルドする
 
 ```bash
-git clone -b feat/local-text-file https://github.com/SYSTEMA556/Novelty-local.git
-cd Novelty-local
+git clone -b feat/local-text-file https://github.com/SYSTEMA556/shoon-koneri.git
+cd shoon-koneri
 flutter pub get
 dart run build_runner build -d
 flutter build apk --release

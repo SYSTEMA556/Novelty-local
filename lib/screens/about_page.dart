@@ -60,13 +60,13 @@ class _AboutPageState extends State<AboutPage> {
           ListTile(
             title: const Text('更新情報'),
             onTap: () => _launchUrl(
-              'https://github.com/SYSTEMA556/Novelty-local/releases/tag/apk-latest',
+              'https://github.com/SYSTEMA556/shoon-koneri/releases/tag/apk-latest',
             ),
           ),
           ListTile(
             title: const Text('ソースコード'),
             onTap: () =>
-                _launchUrl('https://github.com/SYSTEMA556/Novelty-local'),
+                _launchUrl('https://github.com/SYSTEMA556/shoon-koneri'),
           ),
           ListTile(
             title: const Text('元のアプリ Novelty（L4Ph 氏）'),
@@ -77,7 +77,7 @@ class _AboutPageState extends State<AboutPage> {
             title: const Text('読み上げの声・同梱物の表記'),
             subtitle: const Text('VOICEVOX ほか'),
             onTap: () => _launchUrl(
-              'https://github.com/SYSTEMA556/Novelty-local/blob/feat/local-text-file/THIRD_PARTY_NOTICES.md',
+              'https://github.com/SYSTEMA556/shoon-koneri/blob/feat/local-text-file/THIRD_PARTY_NOTICES.md',
             ),
           ),
           ListTile(
@@ -98,7 +98,7 @@ class _AboutPageState extends State<AboutPage> {
           ListTile(
             title: const Text('プライバシーポリシー'),
             onTap: () => _launchUrl(
-              'https://github.com/SYSTEMA556/Novelty-local/blob/feat/local-text-file/PRIVACY_POLICY.md',
+              'https://github.com/SYSTEMA556/shoon-koneri/blob/feat/local-text-file/PRIVACY_POLICY.md',
             ),
           ),
         ],

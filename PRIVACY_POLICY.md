@@ -62,6 +62,6 @@
 
 ## 8. 変更とお問い合わせ
 
-内容を変えたときは、このページを書き換えます。これまでの変更は [GitHub の履歴](https://github.com/SYSTEMA556/Novelty-local/commits/feat/local-text-file/PRIVACY_POLICY.md)で見られます。
+内容を変えたときは、このページを書き換えます。これまでの変更は [GitHub の履歴](https://github.com/SYSTEMA556/shoon-koneri/commits/feat/local-text-file/PRIVACY_POLICY.md)で見られます。
 
 お問い合わせ先：GitHub の [SYSTEMA556](https://github.com/SYSTEMA556)

@@ -10,8 +10,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/SYSTEMA556/Novelty-local/releases/download/apk-latest/shoon-koneri.apk"><img src="docs/novelty-local/images/download-android.png" alt="Android 版 APK をダウンロード" height="56"></a>
-  <a href="https://github.com/SYSTEMA556/Novelty-local/releases/download/apk-latest/shoon-koneri-setup.exe"><img src="docs/novelty-local/images/download-windows.png" alt="Windows 版インストーラーをダウンロード" height="56"></a>
+  <a href="https://github.com/SYSTEMA556/shoon-koneri/releases/download/apk-latest/shoon-koneri.apk"><img src="docs/novelty-local/images/download-android.png" alt="Android 版 APK をダウンロード" height="56"></a>
+  <a href="https://github.com/SYSTEMA556/shoon-koneri/releases/download/apk-latest/shoon-koneri-setup.exe"><img src="docs/novelty-local/images/download-windows.png" alt="Windows 版インストーラーをダウンロード" height="56"></a>
 </p>
 <p align="center">
   <a href="#はじめかた">はじめかた</a> ・ <a href="#画面で見る">画面で見る</a> ・
@@ -20,7 +20,7 @@
 </p>
 
 > [!NOTE]
-> 書音コネリは旧 Novelty-local の新しい製品名です。現在のダウンロード先は従来と同じです。新名称・アイコンが入ったビルドの配布状況は [リリース](https://github.com/SYSTEMA556/Novelty-local/releases/tag/apk-latest) をご確認ください。
+> 書音コネリは旧 Novelty-local の新しい製品名です。リポジトリとダウンロードするファイルの名前も `shoon-koneri` に変わりました。新名称・アイコンが入ったビルドの配布状況は [リリース](https://github.com/SYSTEMA556/shoon-koneri/releases/tag/apk-latest) をご確認ください。
 
 ---
 
@@ -82,7 +82,7 @@
 
 ## はじめかた
 
-1. **インストール** — [Android APK](https://github.com/SYSTEMA556/Novelty-local/releases/download/apk-latest/shoon-koneri.apk)（ARM64）または [Windows インストーラー](https://github.com/SYSTEMA556/Novelty-local/releases/download/apk-latest/shoon-koneri-setup.exe) を取得。Windows は [ZIP 版](https://github.com/SYSTEMA556/Novelty-local/releases/download/apk-latest/shoon-koneri-windows.zip) も利用できます。
+1. **インストール** — [Android APK](https://github.com/SYSTEMA556/shoon-koneri/releases/download/apk-latest/shoon-koneri.apk)（ARM64）または [Windows インストーラー](https://github.com/SYSTEMA556/shoon-koneri/releases/download/apk-latest/shoon-koneri-setup.exe) を取得。Windows は [ZIP 版](https://github.com/SYSTEMA556/shoon-koneri/releases/download/apk-latest/shoon-koneri-windows.zip) も利用できます。
 2. **本棚を作る** — 「ライブラリ」→「ローカル」の＋から、小説を保存したフォルダを選択。または「見つける」から Web 小説を探します。
 3. **読む・聴く** — 本を開いて本文を読み、画面中央をタップして読み上げボタンを押すと朗読を開始できます。
 4. **好みに合わせる** — 閲覧設定で縦書き・横書き・文字・行間・色調を、読み上げ設定で声や速さを調整します。
@@ -155,7 +155,7 @@
 
 画像検索の1枚目で自動設定する「おまかせ」が追加され、30・100・300・500冊から選べます。処理間隔を設け、失敗した作品は理由を表示してスキップし、完了した分は順次保存されます。従来の手動選択も利用できます。画像検索・利用は提供元の条件と著作権を守ってください。
 
-[変更コミット](https://github.com/SYSTEMA556/Novelty-local/commit/f07bd8990b333bcaa0472b2e9542bfb81088d092)
+[変更コミット](https://github.com/SYSTEMA556/shoon-koneri/commit/f07bd8990b333bcaa0472b2e9542bfb81088d092)
 
 <details>
 <summary><b>これまでの詳しい更新内容と検証記録（2026年12月24日）</b></summary>
@@ -290,7 +290,7 @@
 
 #### 検証・配布情報（当時のビルド）
 
-この更新記録の対象ビルド：[`e0898e7`（2026年12月24日配布）](https://github.com/SYSTEMA556/Novelty-local/commit/e0898e78b5f8bf9aa5b4de0d7650b3c604611f07)。
+この更新記録の対象ビルド：[`e0898e7`（2026年12月24日配布）](https://github.com/SYSTEMA556/shoon-koneri/commit/e0898e78b5f8bf9aa5b4de0d7650b3c604611f07)。
 
 | 検証項目 | 結果 |
 |---|---|
@@ -301,12 +301,12 @@
 | Android APK | ビルド・配布成功 |
 | Windows 版 | ビルド・インストーラー／ZIP の配布成功 |
 
-[検証結果（GitHub Actions）](https://github.com/SYSTEMA556/Novelty-local/actions/runs/51517907032) ・ [画面生成結果](https://github.com/SYSTEMA556/Novelty-local/actions/runs/51517906956) ・ [全画面の画像](https://github.com/SYSTEMA556/Novelty-local/tree/cab08546d5aaa8ef6705018c1441b9a0bf82cbd4)
+[検証結果（GitHub Actions）](https://github.com/SYSTEMA556/shoon-koneri/actions/runs/51517907032) ・ [画面生成結果](https://github.com/SYSTEMA556/shoon-koneri/actions/runs/51517906956) ・ [全画面の画像](https://github.com/SYSTEMA556/shoon-koneri/tree/cab08546d5aaa8ef6705018c1441b9a0bf82cbd4)
 
 <sub>掲載画像は対象ビルドの自動テストで生成した実装画面です。テストデータを使用しています。ビルド・自動テストの成功は、すべての端末での実機動作を保証するものではありません。</sub>
 
 > [!TIP]
-> 次のアップデートでも、この「最新アップデート」の先頭に日付・追加機能・改善点・操作手順を追記し、過去の更新記録を残していきます。より詳しい使い方は [解説書](docs/novelty-local/README.md)、最新の配布ファイルは [ダウンロードページ](https://github.com/SYSTEMA556/Novelty-local/releases/tag/apk-latest) から確認できます。
+> 次のアップデートでも、この「最新アップデート」の先頭に日付・追加機能・改善点・操作手順を追記し、過去の更新記録を残していきます。より詳しい使い方は [解説書](docs/novelty-local/README.md)、最新の配布ファイルは [ダウンロードページ](https://github.com/SYSTEMA556/shoon-koneri/releases/tag/apk-latest) から確認できます。
 
 ---
 
@@ -318,8 +318,8 @@
 |---|---|
 | 操作方法・詳しい機能一覧 | [ユーザーガイド](docs/novelty-local/README.md) |
 | 機能構成・データ保存・ビルド | [アーキテクチャ](docs/novelty-local/ARCHITECTURE.md) |
-| 最新版・配布状況 | [リリース](https://github.com/SYSTEMA556/Novelty-local/releases/tag/apk-latest) |
-| 不具合や提案 | [Issues](https://github.com/SYSTEMA556/Novelty-local/issues) |
+| 最新版・配布状況 | [リリース](https://github.com/SYSTEMA556/shoon-koneri/releases/tag/apk-latest) |
+| 不具合や提案 | [Issues](https://github.com/SYSTEMA556/shoon-koneri/issues) |
 | 個人情報の扱い | [プライバシーポリシー](PRIVACY_POLICY.md) |
 
 ## 開発
@@ -327,8 +327,8 @@
 Flutter / Dart、Riverpod、GoRouter、Drift（SQLite）、Dio を使用。GitHub Actions でビルドとテストを行っています。
 
 ```bash
-git clone -b feat/local-text-file https://github.com/SYSTEMA556/Novelty-local.git
-cd Novelty-local
+git clone -b feat/local-text-file https://github.com/SYSTEMA556/shoon-koneri.git
+cd shoon-koneri
 flutter pub get
 dart run build_runner build -d
 flutter analyze
@@ -340,7 +340,7 @@ flutter run
 
 ## このリポジトリについて
 
-書音コネリ（旧 Novelty-local）は、[L4Ph/Novelty](https://github.com/L4Ph/Novelty) にローカル本棚・朗読・読書記録などを加えた非公式の個人用フォークです。元プロジェクトの開発者に深く感謝します。本フォークへの不具合報告は [こちらの Issues](https://github.com/SYSTEMA556/Novelty-local/issues) へお願いします。
+書音コネリ（旧 Novelty-local）は、[L4Ph/Novelty](https://github.com/L4Ph/Novelty) にローカル本棚・朗読・読書記録などを加えた非公式の個人用フォークです。元プロジェクトの開発者に深く感謝します。本フォークへの不具合報告は [こちらの Issues](https://github.com/SYSTEMA556/shoon-koneri/issues) へお願いします。
 
 - 本棚の取り込みにファイルアクセス権限、読み上げ継続や進捗通知に必要な権限を使用します。詳細は[プライバシーポリシー](PRIVACY_POLICY.md)を参照。
 - 音声には **VOICEVOX:四国めたん・ずんだもん・春日部つむぎ・ナースロボ＿タイプＴ** などを使用します。追加音声にも個別の利用条件があります。
