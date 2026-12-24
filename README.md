@@ -5,7 +5,7 @@
 <p align="center"><b>Shoon Koneri</b></p>
 <p align="center"><b>文字に声を。物語に命を。</b></p>
 <p align="center">
-  自分の本棚を、読む場所にも、聴く場所にも。<br>
+ 物語を読む聴く楽しむ<br>
   TXT・EPUB・なろう・カクヨムに対応した、日本語小説のための読書・朗読アプリ。
 </p>
 
