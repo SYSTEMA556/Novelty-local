@@ -345,19 +345,33 @@ class BookCover extends StatelessWidget {
                                             const Color(0x33000000),
                                       ),
                               ),
-                              if (compact || !hasDetails)
-                                SizedBox(height: width < 60 ? 5 : 8)
-                              else
-                                Padding(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    8, 5, 8, 6,
-                                  ),
-                                  child: _BandText(
-                                    status: statusText,
-                                    rating: ratingValue,
-                                    details: detailsText,
-                                  ),
-                                ),
+                              // 選んだ絵では題名が読めないことがあるので、帯に出す
+                              ValueListenableBuilder(
+                                valueListenable: CustomCovers.files,
+                                builder: (context, _, _) {
+                                  final chosen =
+                                      CustomCovers.of(coverKey) != null;
+                                  if (compact || !(hasDetails || chosen)) {
+                                    return SizedBox(
+                                      height: width < 60 ? 5 : 8,
+                                    );
+                                  }
+                                  return Padding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                      8,
+                                      5,
+                                      8,
+                                      6,
+                                    ),
+                                    child: _BandText(
+                                      title: chosen ? title : null,
+                                      status: statusText,
+                                      rating: ratingValue,
+                                      details: detailsText,
+                                    ),
+                                  );
+                                },
+                              ),
                             ],
                           ),
                         ),
@@ -669,7 +683,9 @@ class _CoverOrnament extends CustomPainter {
 }
 
 class _BandText extends StatelessWidget {
-  const _BandText({this.status, this.rating, this.details});
+  const _BandText({this.title, this.status, this.rating, this.details});
+
+  final String? title;
 
   final String? status;
   final int? rating;
@@ -680,6 +696,7 @@ class _BandText extends StatelessWidget {
     final theme = Theme.of(context);
     const onBand = Colors.white;
     final dim = onBand.withValues(alpha: 0.78);
+    final titleText = title;
     final statusText = status;
     final ratingValue = rating;
     final detailsText = details;
@@ -687,6 +704,22 @@ class _BandText extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (titleText != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 2),
+            child: Text(
+              titleText,
+              textScaler: TextScaler.noScaling,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: onBand,
+                fontFamily: novelBodyFontFamily,
+                fontWeight: FontWeight.w700,
+                height: 1.25,
+              ),
+            ),
+          ),
         if (statusText != null || ratingValue != null)
           Row(
             children: [

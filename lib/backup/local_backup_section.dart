@@ -120,7 +120,7 @@ class LocalDataBackupSection extends ConsumerWidget {
         ListTile(
           leading: const Icon(Icons.archive_outlined),
           title: const Text('読書のデータを保存'),
-          subtitle: const Text('novelty-local_日付.zip を作ります'),
+          subtitle: const Text('shoon-koneri_日付.zip を作ります'),
           onTap: () => unawaited(_export(context)),
         ),
         ListTile(

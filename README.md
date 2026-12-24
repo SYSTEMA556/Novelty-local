@@ -10,8 +10,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/SYSTEMA556/Novelty-local/releases/download/apk-latest/novelty-local.apk"><img src="docs/novelty-local/images/download-android.png" alt="Android 版 APK をダウンロード" height="56"></a>
-  <a href="https://github.com/SYSTEMA556/Novelty-local/releases/download/apk-latest/novelty-local-setup.exe"><img src="docs/novelty-local/images/download-windows.png" alt="Windows 版インストーラーをダウンロード" height="56"></a>
+  <a href="https://github.com/SYSTEMA556/Novelty-local/releases/download/apk-latest/shoon-koneri.apk"><img src="docs/novelty-local/images/download-android.png" alt="Android 版 APK をダウンロード" height="56"></a>
+  <a href="https://github.com/SYSTEMA556/Novelty-local/releases/download/apk-latest/shoon-koneri-setup.exe"><img src="docs/novelty-local/images/download-windows.png" alt="Windows 版インストーラーをダウンロード" height="56"></a>
 </p>
 <p align="center">
   <a href="#はじめかた">はじめかた</a> ・ <a href="#画面で見る">画面で見る</a> ・
@@ -82,7 +82,7 @@
 
 ## はじめかた
 
-1. **インストール** — [Android APK](https://github.com/SYSTEMA556/Novelty-local/releases/download/apk-latest/novelty-local.apk)（ARM64）または [Windows インストーラー](https://github.com/SYSTEMA556/Novelty-local/releases/download/apk-latest/novelty-local-setup.exe) を取得。Windows は [ZIP 版](https://github.com/SYSTEMA556/Novelty-local/releases/download/apk-latest/novelty-local-windows.zip) も利用できます。
+1. **インストール** — [Android APK](https://github.com/SYSTEMA556/Novelty-local/releases/download/apk-latest/shoon-koneri.apk)（ARM64）または [Windows インストーラー](https://github.com/SYSTEMA556/Novelty-local/releases/download/apk-latest/shoon-koneri-setup.exe) を取得。Windows は [ZIP 版](https://github.com/SYSTEMA556/Novelty-local/releases/download/apk-latest/shoon-koneri-windows.zip) も利用できます。
 2. **本棚を作る** — 「ライブラリ」→「ローカル」の＋から、小説を保存したフォルダを選択。または「見つける」から Web 小説を探します。
 3. **読む・聴く** — 本を開いて本文を読み、画面中央をタップして読み上げボタンを押すと朗読を開始できます。
 4. **好みに合わせる** — 閲覧設定で縦書き・横書き・文字・行間・色調を、読み上げ設定で声や速さを調整します。

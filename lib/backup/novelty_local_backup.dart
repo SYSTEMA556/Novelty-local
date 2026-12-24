@@ -247,7 +247,7 @@ Future<String?> exportLocalBackup() async {
   if (dir == null) return null;
   final documents = await getApplicationDocumentsDirectory();
   final bytes = buildLocalBackup(documents, cast: VoiceCast.snapshot());
-  final path = p.join(dir, 'novelty-local_${_stamp(DateTime.now())}.zip');
+  final path = p.join(dir, 'shoon-koneri_${_stamp(DateTime.now())}.zip');
   await File(path).writeAsBytes(bytes, flush: true);
   return path;
 }

@@ -19,6 +19,7 @@ import 'package:narou_parser/narou_parser.dart';
 import 'package:novelty/bookmarks/ui/pins_tab.dart';
 import 'package:novelty/covers/cover_batch_sheet.dart';
 import 'package:novelty/covers/cover_sheet.dart';
+import 'package:novelty/covers/custom_covers.dart';
 import 'package:novelty/database/database.dart';
 import 'package:novelty/local_library/data/local_library_models.dart';
 import 'package:novelty/local_library/data/local_library_store.dart';
@@ -42,6 +43,7 @@ import 'package:novelty/screens/more_page.dart';
 import 'package:novelty/screens/settings/reader_settings_page.dart';
 import 'package:novelty/theme/novelty_design.dart';
 import 'package:novelty/utils/font_family.dart';
+import 'package:novelty/widgets/book_cover.dart';
 import 'package:novelty/widgets/novel_card.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
@@ -696,6 +698,53 @@ void main() {
         await t.pump(const Duration(milliseconds: 500));
       },
     );
+  });
+
+  screen('絵の表紙と題名', (tester) async {
+    await tester.runAsync(() async {
+      final image = await File('assets/app_icon/shoon.png').readAsBytes();
+      for (final key in ['a', 'b']) {
+        await CustomCovers.save(key, image);
+      }
+    });
+    await shoot(
+      tester,
+      '27_cover_title',
+      Scaffold(
+        body: Center(
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              for (final (key, title) in [
+                ('a', '家族八景'),
+                ('b', '転生したら町内会長でした 〜回覧板を止めた者から順に消えていく〜'),
+              ])
+                Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: SizedBox(
+                    width: 165,
+                    child: BookCover(
+                      title: title,
+                      colorSeed: 'local:作者',
+                      coverKey: key,
+                      status: '読みかけ 0%',
+                      details: '13.0万字・約4.3時間',
+                      onTap: () {},
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+      then: (t) async {
+        await t.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 800)),
+        );
+        await t.pump();
+      },
+    );
+    CustomCovers.files.value = const {};
   });
 
   screen('データとストレージ', (tester) async {

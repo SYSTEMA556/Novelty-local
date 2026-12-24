@@ -178,7 +178,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: novelty-local-apk
+          name: shoon-koneri-apk
           path: build/app/outputs/flutter-apk/app-release.apk
           retention-days: 14
 
@@ -190,24 +190,26 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          cp build/app/outputs/flutter-apk/app-release.apk novelty-local.apk
+          cp build/app/outputs/flutter-apk/app-release.apk shoon-koneri.apk
           notes="最新のビルド（${GITHUB_SHA::7}、$(TZ=Asia/Tokyo date '+%Y-%m-%d %H:%M')）。
-          novelty-local.apk をスマホでダウンロードして、そのままインストールしてください。
+          shoon-koneri.apk をスマホでダウンロードして、そのままインストールしてください。
           読み上げの声に VOICEVOX:四国めたん・ずんだもん・春日部つむぎ・ナースロボ＿タイプＴ（ほか追加した声）を使用しています。
-          Windows 版は novelty-local-setup.exe でインストールしてください（展開して使う novelty-local-windows.zip もあります）。
+          Windows 版は shoon-koneri-setup.exe でインストールしてください（展開して使う shoon-koneri-windows.zip もあります）。
           ライセンス表記は THIRD_PARTY_NOTICES.md を参照してください。"
           if gh release view apk-latest >/dev/null 2>&1; then
-            gh release upload apk-latest novelty-local.apk --clobber
-            gh release edit apk-latest --notes "$notes" --prerelease
+            gh release upload apk-latest shoon-koneri.apk --clobber
+            gh release edit apk-latest --title "書音コネリ 最新ビルド" --notes "$notes" --prerelease
+            # 改名前の名前のファイルが残っていると、古い版を入れてしまうので片付ける
+            gh release delete-asset apk-latest novelty-local.apk --yes || true
           else
-            gh release create apk-latest novelty-local.apk \
+            gh release create apk-latest shoon-koneri.apk \
               --target "$GITHUB_SHA" --prerelease \
               --title "書音コネリ 最新ビルド" --notes "$notes"
           fi
 
   # Windows 版（フォークで追加）。Android 版と同じく VOICEVOX（公式の C API の DLL）と
   # 声のモデル・辞書・kanalizer を同梱する。合成は Dart の FFI（voicevox_desktop.dart）。
-  # インストーラー（novelty-local-setup.exe）と、展開して使う zip を apk-latest に置く。
+  # インストーラー（shoon-koneri-setup.exe）と、展開して使う zip を apk-latest に置く。
   build-windows:
     name: Build Windows
     permissions:
@@ -289,7 +291,7 @@ jobs:
             choco install innosetup -y --no-progress
           }
           $version = (Select-String -Path pubspec.yaml -Pattern '^version:\s*([0-9.]+)').Matches[0].Groups[1].Value
-          & $iscc "/DAppVersion=$version.${env:GITHUB_RUN_NUMBER}" windows/installer/novelty-local.iss
+          & $iscc "/DAppVersion=$version.${env:GITHUB_RUN_NUMBER}" windows/installer/shoon-koneri.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Get-ChildItem build/installer
 
@@ -298,16 +300,16 @@ jobs:
         shell: pwsh
         run: |
           $out = "build/windows/x64/runner/Release"
-          Compress-Archive -Path "$out/*" -DestinationPath novelty-local-windows.zip
-          Get-Item novelty-local-windows.zip
+          Compress-Archive -Path "$out/*" -DestinationPath shoon-koneri-windows.zip
+          Get-Item shoon-koneri-windows.zip
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: novelty-local-windows
+          name: shoon-koneri-windows
           path: |
-            build/installer/novelty-local-setup.exe
-            novelty-local-windows.zip
+            build/installer/shoon-koneri-setup.exe
+            shoon-koneri-windows.zip
           retention-days: 14
 
       - name: Publish to release
@@ -319,8 +321,12 @@ jobs:
           set -euo pipefail
           # リリースは Android の方で作る。まだ無ければ今回は置かない
           if gh release view apk-latest -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload apk-latest build/installer/novelty-local-setup.exe \
-              novelty-local-windows.zip --clobber -R "$GITHUB_REPOSITORY"
+            gh release upload apk-latest build/installer/shoon-koneri-setup.exe \
+              shoon-koneri-windows.zip --clobber -R "$GITHUB_REPOSITORY"
+            # 改名前の名前のファイルを片付ける
+            for old in novelty-local-setup.exe novelty-local-windows.zip; do
+              gh release delete-asset apk-latest "$old" --yes -R "$GITHUB_REPOSITORY" || true
+            done
           else
             echo "::warning::apk-latest がまだ無いため、アーティファクトだけに置きました。"
           fi

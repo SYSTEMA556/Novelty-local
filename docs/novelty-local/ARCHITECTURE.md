@@ -211,7 +211,7 @@ lib/
 |---|---|
 | Analyze & Test | `flutter analyze`（info も 0 件が条件）・`flutter test` |
 | Test (tategaki) | `packages/tategaki` のテスト |
-| Build Android APK | VOICEVOX の取得 → release ビルド → リリース `apk-latest` に `novelty-local.apk` を上書きで公開 |
+| Build Android APK | VOICEVOX の取得 → release ビルド → リリース `apk-latest` に `shoon-koneri.apk` を上書きで公開 |
 
 - **署名**：リポジトリの Secret `ANDROID_KEYSTORE_BASE64`（JKS、エイリアス `novelty`、パスワード `android`）を使います。
   - Secret が無いときは、その場で作った鍵で署名し、警告を出します。その APK は前の版の上からは入りません。

@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:novelty/covers/custom_covers.dart';
 import 'package:novelty/theme/novelty_design.dart';
 import 'package:novelty/widgets/book_cover.dart';
 
@@ -100,6 +103,50 @@ void main() {
     await tester.longPress(find.byType(BookCover));
     expect(taps, 1);
     expect(longPresses, 1);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('絵の表紙を付けた本だけ、帯に題名を出す', (tester) async {
+    final dir = Directory.systemTemp.createTempSync('covers');
+    final original = CustomCovers.directoryOf;
+    CustomCovers.directoryOf = () async => dir;
+    addTearDown(() {
+      CustomCovers.directoryOf = original;
+      CustomCovers.files.value = const {};
+      dir.deleteSync(recursive: true);
+    });
+    Widget cover(double width) => MaterialApp(
+      home: Center(
+        child: SizedBox(
+          width: width,
+          child: BookCover(
+            title: '家族八景',
+            colorSeed: 'x',
+            coverKey: 'local:a',
+            status: '読みかけ 0%',
+            rating: 5,
+            details: '13.0万字・約4.3時間',
+            onTap: () {},
+          ),
+        ),
+      ),
+    );
+
+    await tester.pumpWidget(cover(150));
+    expect(find.text('家族八景'), findsNothing);
+
+    await tester.runAsync(
+      () async => CustomCovers.save(
+        'local:a',
+        await File('assets/app_icon/shoon.png').readAsBytes(),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('家族八景'), findsOneWidget);
+
+    // 小さく並べるときは、これまでどおり絵だけ
+    await tester.pumpWidget(cover(60));
+    expect(find.text('家族八景'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

@@ -502,7 +502,7 @@ sequenceDiagram
 | `widgets/novel_card.dart` / `widgets/indexed_list.dart` | 作品のカード / 見出しつきの一覧（共通部品） |
 | `screens/novel_page.dart`・`library_page.dart`・`settings/reader_settings_page.dart` など | 元の画面に手を入れたところ（読み上げ・タブ・設定の追加） |
 | `native/kanalizer_jni/` | 英単語の読みの推測（Rust。Android は JNI、Windows は DLL） |
-| `windows/installer/novelty-local.iss` | Windows のインストーラー |
+| `windows/installer/shoon-koneri.iss` | Windows のインストーラー |
 
 ### 縦書きの部品（`packages/tategaki/`）
 
@@ -528,7 +528,7 @@ sequenceDiagram
 2. **Build Android APK**：インストール用の APK を作る
 
 ビルドが通ると、APK はリリース [`apk-latest`](https://github.com/SYSTEMA556/Novelty-local/releases/tag/apk-latest) に
-`novelty-local.apk` として上書きで置かれます。スマホでそのリンクを開き、ダウンロードして入れます。
+`shoon-koneri.apk` として上書きで置かれます。スマホでそのリンクを開き、ダウンロードして入れます。
 
 - **署名の鍵は固定しています**（リポジトリの Secret `ANDROID_KEYSTORE_BASE64`）。
   新しい版を上から入れても、本棚・しおり・設定は残ります。
