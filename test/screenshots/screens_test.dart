@@ -22,6 +22,8 @@ import 'package:novelty/local_library/data/local_library_models.dart';
 import 'package:novelty/local_library/data/local_library_store.dart';
 import 'package:novelty/local_library/meta/kanji_reader.dart';
 import 'package:novelty/local_library/ui/local_work_reader_page.dart';
+import 'package:novelty/read_aloud/presynth/presynth.dart';
+import 'package:novelty/read_aloud/presynth/presynth_sheet.dart';
 import 'package:novelty/read_aloud/read_aloud_controller.dart';
 import 'package:novelty/read_aloud/speech_direction.dart';
 import 'package:novelty/read_aloud/speech_document.dart';
@@ -577,6 +579,31 @@ void main() {
       );
     });
   }
+
+  screen('先に声を作っておく', (tester) async {
+    final controller = _listeningController();
+    addTearDown(controller.dispose);
+    await shoot(
+      tester,
+      '22_presynth',
+      Builder(
+        builder: (context) => Scaffold(
+          body: Center(
+            child: TextButton(
+              onPressed: () =>
+                  unawaited(showPresynthSheet(context, controller)),
+              child: const Text('開く'),
+            ),
+          ),
+        ),
+      ),
+      then: (t) async {
+        Presynth.useService = true;
+        await t.tap(find.text('開く'));
+        await t.pump(const Duration(milliseconds: 500));
+      },
+    );
+  });
 
   screen('データとストレージ', (tester) async {
     await shoot(tester, '20_data_storage', const DataStoragePage());

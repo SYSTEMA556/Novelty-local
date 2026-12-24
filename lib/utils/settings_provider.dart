@@ -27,6 +27,7 @@ class AppSettings {
     this.ttsPerformance = 1,
     this.ttsCacheMb = 300,
     this.downloadIntervalSec = 1,
+    this.autoSaveEpisodes = true,
     this.colorTheme = ReaderColorTheme.system,
     this.tapZoneEnabled = false,
     this.tapZoneLayout = TapZoneLayout.sides,
@@ -102,6 +103,9 @@ class AppSettings {
 
   /// 一括ダウンロードで、1話ごとにあける間隔（秒）。
   final int downloadIntervalSec;
+
+  /// 読んだ話を端末に自動で保存するか（切ると、自分でダウンロードした話だけ残る）。
+  final bool autoSaveEpisodes;
 
   /// 本文の色調。
   final ReaderColorTheme colorTheme;
@@ -179,6 +183,7 @@ class AppSettings {
     int? ttsPerformance,
     int? ttsCacheMb,
     int? downloadIntervalSec,
+    bool? autoSaveEpisodes,
     ReaderColorTheme? colorTheme,
     bool? tapZoneEnabled,
     TapZoneLayout? tapZoneLayout,
@@ -212,6 +217,7 @@ class AppSettings {
       ttsPerformance: ttsPerformance ?? this.ttsPerformance,
       ttsCacheMb: ttsCacheMb ?? this.ttsCacheMb,
       downloadIntervalSec: downloadIntervalSec ?? this.downloadIntervalSec,
+      autoSaveEpisodes: autoSaveEpisodes ?? this.autoSaveEpisodes,
       colorTheme: colorTheme ?? this.colorTheme,
       tapZoneEnabled: tapZoneEnabled ?? this.tapZoneEnabled,
       tapZoneLayout: tapZoneLayout ?? this.tapZoneLayout,
@@ -251,6 +257,7 @@ class Settings extends _$Settings {
   static const _ttsPerformanceKey = 'tts_performance';
   static const _ttsCacheMbKey = 'tts_cache_mb';
   static const _downloadIntervalSecKey = 'download_interval_sec';
+  static const _autoSaveEpisodesKey = 'auto_save_episodes';
   static const _colorThemeKey = 'reader_color_theme';
   static const _tapZoneEnabledKey = 'tap_zone_enabled';
   static const _tapZoneLayoutKey = 'tap_zone_layout';
@@ -313,6 +320,7 @@ class Settings extends _$Settings {
     final ttsCacheMb = await repo.getInt(_ttsCacheMbKey) ?? 300;
     final downloadIntervalSec =
         (await repo.getInt(_downloadIntervalSecKey) ?? 1).clamp(1, 10);
+    final autoSaveEpisodes = await repo.getBool(_autoSaveEpisodesKey) ?? true;
     final colorTheme = ReaderColorTheme.fromName(
       await repo.getString(_colorThemeKey),
     );
@@ -354,6 +362,7 @@ class Settings extends _$Settings {
       ttsPerformance: ttsPerformance,
       ttsCacheMb: ttsCacheMb,
       downloadIntervalSec: downloadIntervalSec,
+      autoSaveEpisodes: autoSaveEpisodes,
       colorTheme: colorTheme,
       tapZoneEnabled: tapZoneEnabled,
       tapZoneLayout: tapZoneLayout,
@@ -432,6 +441,13 @@ class Settings extends _$Settings {
     'download interval',
     (repo) => repo.setInt(_downloadIntervalSecKey, seconds),
     (s) => s.copyWith(downloadIntervalSec: seconds),
+  );
+
+  /// 読んだ話を自動で保存するかを保存する。
+  Future<void> setAutoSaveEpisodes({required bool enabled}) => _save(
+    'auto save episodes',
+    (repo) => repo.setBool(_autoSaveEpisodesKey, enabled),
+    (s) => s.copyWith(autoSaveEpisodes: enabled),
   );
 
   /// 本文の色調を設定する。

@@ -11,6 +11,7 @@ import android.os.Debug
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
+import android.os.SystemClock
 import android.util.Log
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
@@ -244,6 +245,13 @@ class VoicevoxBridge(private val context: Context, messenger: BinaryMessenger) :
                 }
                 result.success(null)
             }
+            // 声を先に作っておく（PresynthJob.kt）
+            "presynthStart" -> startPresynth(call, result)
+            "presynthStatus" -> result.success(presynth?.status())
+            "presynthStop" -> {
+                presynth?.stop()
+                result.success(null)
+            }
             "diskCache" -> waitInBackground(result) { diskInfo() }
             "clearDiskCache" -> waitInBackground(result) { clearDisk(); diskInfo() }
             "configure" -> {
@@ -284,7 +292,51 @@ class VoicevoxBridge(private val context: Context, messenger: BinaryMessenger) :
         }
     }
 
+    // ---- 声を先に作っておく ----
+
+    @Volatile private var presynth: PresynthJob? = null
+
+    // 最後に鳴らし終えた時刻（文と文の間も「聴いている途中」とみなすため）
+    @Volatile private var lastPlayedAt = 0L
+
+    private fun isListening(): Boolean =
+        player != null || SystemClock.elapsedRealtime() - lastPlayedAt < LISTENING_GRACE_MS
+
+    private fun startPresynth(call: MethodCall, result: MethodChannel.Result) {
+        val requests = (call.argument<List<Map<*, *>>>("items") ?: emptyList())
+            .map { SynthesisRequest.from(it) }
+        presynth?.stop()
+        val job = PresynthJob(
+            context = context,
+            title = call.argument<String>("title") ?: "",
+            total = requests.size,
+            onlyCharging = call.argument<Boolean>("onlyCharging") != false,
+            limitBytes = { diskLimitBytes },
+            isListening = ::isListening,
+        ) { index ->
+            // 今読む文・先読みより後回しにする
+            synthesize(requests[index], PRIORITY_PRESYNTH).get()
+        }
+        presynth = job
+        try {
+            PresynthService.start(context)
+            result.success(null)
+        } catch (e: Exception) {
+            presynth = null
+            result.error("presynth", e.message ?: e.toString(), null)
+        }
+    }
+
+    /** 常駐サービスの準備ができたら呼ばれる。用意してあった声づくりを始める。 */
+    fun launchPresynth(): PresynthJob? = presynth?.also { it.launch() }
+
+    fun stopPresynth() {
+        presynth?.stop()
+    }
+
     fun dispose() {
+        presynth?.stop(force = true)
+        if (current === this) current = null
         stopPlayback()
         channel.setMethodCallHandler(null)
         synthesisThread.shutdownNow()
@@ -678,6 +730,15 @@ class VoicevoxBridge(private val context: Context, messenger: BinaryMessenger) :
         val key: String get() = "$styleId|$speed|$pitch|$intonation|$volume|$text"
 
         companion object {
+            fun from(map: Map<*, *>) = SynthesisRequest(
+                text = map["text"] as? String ?: "",
+                styleId = (map["styleId"] as? Number)?.toInt() ?: 2,
+                speed = (map["speed"] as? Number)?.toDouble() ?: 1.0,
+                pitch = (map["pitch"] as? Number)?.toDouble() ?: 0.0,
+                intonation = (map["intonation"] as? Number)?.toDouble() ?: 1.0,
+                volume = (map["volume"] as? Number)?.toDouble() ?: 1.0,
+            )
+
             fun from(call: MethodCall) = SynthesisRequest(
                 text = call.argument<String>("text") ?: "",
                 styleId = call.argument<Int>("styleId") ?: 2,
@@ -810,6 +871,7 @@ class VoicevoxBridge(private val context: Context, messenger: BinaryMessenger) :
 
     private fun finishPlayback(mp: MediaPlayer, completed: Boolean) {
         if (player !== mp) return
+        lastPlayedAt = SystemClock.elapsedRealtime()
         player = null
         mp.release()
         playResult?.success(completed)
@@ -844,7 +906,15 @@ class VoicevoxBridge(private val context: Context, messenger: BinaryMessenger) :
         }
     }
 
+    init {
+        current = this
+    }
+
     companion object {
+        /** 今使っている橋渡し（常駐サービスから声づくりを頼むため）。 */
+        @Volatile var current: VoicevoxBridge? = null
+            private set
+
         private const val TAG = "VoicevoxBridge"
         const val CHANNEL = "novelty/voicevox"
         private const val ASSET_DIR = "voicevox"
@@ -860,6 +930,8 @@ class VoicevoxBridge(private val context: Context, messenger: BinaryMessenger) :
 
         private const val PRIORITY_SETUP = 0
         private const val PRIORITY_NOW = 10
+        private const val PRIORITY_PRESYNTH = 1000
+        private const val LISTENING_GRACE_MS = 20_000L
 
         // 標準モードで同時に読み込んでおくモデルの数（メモリを抑える）
         private const val MAX_LOADED_MODELS_STANDARD = 2

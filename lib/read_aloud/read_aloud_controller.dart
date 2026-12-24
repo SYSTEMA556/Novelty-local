@@ -190,6 +190,46 @@ class FlutterTtsEngine implements SpeechEngine {
   Future<void> dispose() => _tts.stop();
 }
 
+/// 今の本文の続き（Web 小説の次の話など）。
+@immutable
+class SpeechChapter {
+  /// コンストラクタ。
+  const SpeechChapter({required this.document, this.heading});
+
+  /// 本文。
+  final SpeechDocument document;
+
+  /// 最初に読む題（「第N話 サブタイトル」）。
+  final String? heading;
+}
+
+/// これから読む1文と、その読み方。
+@immutable
+class PlannedSpeech {
+  /// コンストラクタ。
+  const PlannedSpeech({
+    required this.text,
+    required this.prosody,
+    this.voice,
+    this.direction,
+  });
+
+  /// 音声エンジンに渡す文字（読み方の辞書を当てたあと）。
+  final String text;
+
+  /// 速さ・高さなど。
+  final SpeechProsody prosody;
+
+  /// 声の名前。
+  final String? voice;
+
+  /// 演出（演技を切っているときは null）。
+  final SpeechDirection? direction;
+
+  /// 読むのにかかるおよその秒数。
+  double get seconds => text.length / charsPerSecondAt(prosody.rate);
+}
+
 /// 読み上げの状態。
 enum ReadAloudStatus {
   /// 停止中（読み上げていない）。
@@ -216,6 +256,7 @@ class ReadAloudController extends ChangeNotifier {
     this.mediaTitle,
     this.mediaSubtitle,
     this.dictionaryScope,
+    this.chapterAfter,
     ReadingDictionary? dictionary,
     String? announcement,
     List<SpeechDirection>? directions,
@@ -226,6 +267,11 @@ class ReadAloudController extends ChangeNotifier {
 
   /// 読み方の辞書で使う作品の範囲（null なら「すべての作品」の登録だけ）。
   final String? dictionaryScope;
+
+  /// [ahead] 個先の章（1 が次の話）を用意する。もう無ければ null。
+  ///
+  /// 声を先に作っておくときに使う。1つの本文で終わる作品では null。
+  final Future<SpeechChapter?> Function(int ahead)? chapterAfter;
 
   final ReadingDictionary _dictionary;
 
@@ -244,6 +290,9 @@ class ReadAloudController extends ChangeNotifier {
   // 今読んでいる読み上げ。音声エンジンは端末に1つなので、別の読み上げを
   // 始めたら前のものは止める（読書画面と連続再生が同時に鳴らないように）
   static ReadAloudController? _active;
+
+  /// どれかの読み上げが今鳴っているか。
+  static bool get isAnyPlaying => _active?.isPlaying ?? false;
 
   /// 通知・ロック画面・車の画面に出す題名（null なら出さない）。
   final String? mediaTitle;
@@ -274,6 +323,8 @@ class ReadAloudController extends ChangeNotifier {
   int _generation = 0;
 
   double _rate = 0.5;
+  // 設定の速さ（[_rate] は再生中の画面で一時的に変えられる）
+  double? _baseRate;
   double _pitch = 1;
   double _acting = 0;
   String? _narrationVoice;
@@ -304,14 +355,55 @@ class ReadAloudController extends ChangeNotifier {
     acting: _acting,
   );
 
-  String? _voiceOf(SpeechDirection direction, int index) {
+  String? _voiceOf(
+    SpeechDirection direction,
+    int index, [
+    SpeechDocument? chapter,
+  ]) {
     if (direction.role == SpeechRole.narration) return _narrationVoice;
     return VoiceCast.available(
-      VoiceCast.lookup(dictionaryScope, document, index),
+      VoiceCast.lookup(dictionaryScope, chapter ?? document, index),
       _dialogueVoice,
       _narrationVoice,
       VoicevoxModels.installed.value,
     );
+  }
+
+  /// 地の文か台詞に、[prefix] で始まる名前の声を使っているか。
+  bool usesVoice(String prefix) =>
+      (_narrationVoice?.startsWith(prefix) ?? false) ||
+      (_dialogueVoice?.startsWith(prefix) ?? false);
+
+  /// 今の文から先に読むものを、読むときとまったく同じ設定で順に並べる。
+  ///
+  /// 声を先に作っておくために使う（1つでも設定が違うと、作った声が使われない）。
+  Stream<PlannedSpeech> planAhead() async* {
+    var chapter = document;
+    var chapterDirections = directions;
+    var from = _index;
+    for (var ahead = 1; ; ahead++) {
+      for (var i = from; i < chapter.segments.length; i++) {
+        final direction = chapterDirections[i];
+        yield PlannedSpeech(
+          text: _spoken(chapter.segments[i].text),
+          prosody: _prosodyOf(direction),
+          voice: _voiceOf(direction, i, chapter),
+          direction: _acting > 0 ? direction : null,
+        );
+      }
+      final next = await chapterAfter?.call(ahead);
+      if (next == null) return;
+      if (next.heading case final heading?) {
+        yield PlannedSpeech(
+          text: _spoken(heading),
+          prosody: SpeechProsody(rate: _rate, pitch: _pitch, volume: 1),
+          voice: _narrationVoice,
+        );
+      }
+      chapter = next.document;
+      chapterDirections = SpeechDirector.direct(chapter);
+      from = 0;
+    }
   }
 
   static Timer? _sleep;
@@ -415,7 +507,11 @@ class ReadAloudController extends ChangeNotifier {
     int prefetchAhead = 1,
   }) {
     _prefetchAhead = prefetchAhead.clamp(1, 8);
-    _rate = rate;
+    // ほかの設定を変えただけなら、再生中の画面で変えた速さはそのまま
+    if (_baseRate != rate) {
+      _baseRate = rate;
+      _rate = rate;
+    }
     _pitch = pitch;
     _acting = acting.clamp(0.0, 1.0);
     _narrationVoice = narrationVoice;

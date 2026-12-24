@@ -19,6 +19,7 @@ import 'package:novelty/reader/web_reading_positions.dart';
 import 'package:novelty/repositories/novel_repository.dart';
 import 'package:novelty/screens/settings/reader_settings_page.dart';
 import 'package:novelty/sites/novel_source.dart';
+import 'package:novelty/utils/request_pacer.dart';
 import 'package:novelty/utils/settings_provider.dart';
 import 'package:novelty/widgets/gesture_shield.dart';
 import 'package:novelty/widgets/novel_content.dart';
@@ -222,15 +223,8 @@ class NovelPage extends HookConsumerWidget {
           }
         }
 
-        // 第 ep 話を [startAt] の文から読み上げる
-        Future<void> startReading(
-          int ep,
-          int Function(SpeechDocument document) startAt, {
-          bool announce = false,
-        }) async {
-          final elements = await loadEpisode(ep);
-          if (elements == null) return;
-          // 通知・車の画面に出す「第N話 サブタイトル」
+        // 通知・車の画面に出す「第N話 サブタイトル」
+        Future<String> headingOf(int ep) async {
           Episode? episodeData;
           try {
             final episodes = await ref.read(
@@ -240,10 +234,22 @@ class NovelPage extends HookConsumerWidget {
           } on Object catch (_) {
             // 目次が読めなくても読み上げは続ける
           }
-          final heading = buildTitle(novelInfo, ep, episodeData);
+          return buildTitle(novelInfo, ep, episodeData);
+        }
+
+        // 第 ep 話を [startAt] の文から読み上げる
+        Future<void> startReading(
+          int ep,
+          int Function(SpeechDocument document) startAt, {
+          bool announce = false,
+        }) async {
+          final elements = await loadEpisode(ep);
+          if (elements == null) return;
+          final heading = await headingOf(ep);
           // 古い読み上げを先に止める（端末の音声合成は1つを共有するため）
           readAloud.value?.dispose();
           final document = SpeechDocument.fromElements(elements);
+          final pacer = RequestPacer(const Duration(seconds: 1));
           final controller = ReadAloudController(
             document: document,
             onCompleted: () => advanceRef.value?.call(),
@@ -252,6 +258,24 @@ class NovelPage extends HookConsumerWidget {
             mediaSubtitle: heading,
             // 次の話へ進んだときは、話の題を読んで知らせる
             announcement: announce ? heading : null,
+            chapterAfter: (ahead) async {
+              final next = ep + ahead;
+              if (next > totalEpisodes || !context.mounted) return null;
+              await pacer.wait();
+              if (!context.mounted) return null;
+              final elements = await ref
+                  .read(novelRepositoryProvider)
+                  .keepEpisode(
+                    source,
+                    workId,
+                    next,
+                    revised: revisedFor(next),
+                  );
+              return SpeechChapter(
+                document: SpeechDocument.fromElements(elements),
+                heading: await headingOf(next),
+              );
+            },
           );
           applyReadAloudSettings(controller, settingsValue);
           readAloud.value = controller;

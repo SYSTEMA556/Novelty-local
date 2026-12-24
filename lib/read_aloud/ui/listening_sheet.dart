@@ -14,6 +14,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:novelty/read_aloud/presynth/presynth_sheet.dart';
 import 'package:novelty/read_aloud/read_aloud_controller.dart';
 import 'package:novelty/read_aloud/speech_document.dart';
 import 'package:novelty/read_aloud/ui/reading_dictionary_sheet.dart';
@@ -89,9 +90,17 @@ class _PlayerState extends State<_Player> {
   // 指で動かしている間だけの位置（離したら確定する）
   double? _preview;
 
+  // この端末で VOICEVOX の声を作れるか
+  bool _canPresynth = false;
+
   @override
   void initState() {
     super.initState();
+    unawaited(
+      VoicevoxBridge.isAvailable().then((available) {
+        if (mounted && available) setState(() => _canPresynth = true);
+      }),
+    );
     // 別の話・別の作品に切り替わったら、この画面は閉じる
     unawaited(
       widget.controller.closed.then((_) {
@@ -333,6 +342,14 @@ class _PlayerState extends State<_Player> {
                 onPressed: () => unawaited(
                   showVoiceCastSheet(context, scope, document: c.document),
                 ),
+              ),
+            // 声を作るのは VOICEVOX だけなので、端末の声のときは出さない
+            if (_canPresynth && c.usesVoice(voicevoxVoicePrefix))
+              _Pill(
+                icon: Icons.nights_stay_outlined,
+                label: '先に作る',
+                tooltip: '先に声を作っておく',
+                onPressed: () => unawaited(showPresynthSheet(context, c)),
               ),
           ],
         ),

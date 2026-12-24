@@ -369,8 +369,26 @@ class VoicevoxEngine implements SpeechEngine, PrefetchControl {
     }
   }
 
+  /// [speech] を読むときに頼む声づくりを、読むときとまったく同じ形で並べる。
+  ///
+  /// VOICEVOX の声でなければ空。
+  static Future<List<VoicevoxRequest>> requestsOf(PlannedSpeech speech) async {
+    if (voicevoxCharacterOf(speech.voice) == null) return const [];
+    final spoken = await VoicevoxBridge.readEnglish(speech.text);
+    return [
+      for (final chunk in splitForVoicevox(spoken))
+        VoicevoxRequest.of(
+          chunk,
+          speech.prosody,
+          _characterOf(speech.voice),
+          speech.direction,
+          installed: VoicevoxModels.installed.value,
+        ),
+    ];
+  }
+
   // 選んだ声のモデルが入っていなければ（消した・まだ落としていない）、最初の声で読む
-  VoicevoxCharacter _characterOf(String? voice) {
+  static VoicevoxCharacter _characterOf(String? voice) {
     final character = voicevoxCharacterOf(voice);
     final installed = VoicevoxModels.installed.value;
     if (character == null ||

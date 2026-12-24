@@ -700,6 +700,62 @@ void main() {
       );
     }
 
+    group('自動保存を切っているとき', () {
+      late ProviderContainer manual;
+
+      setUp(() async {
+        manual = ProviderContainer(
+          overrides: [
+            db.appDatabaseProvider.overrideWithValue(database),
+            apiServiceProvider.overrideWithValue(mockApiService),
+            settingsProvider.overrideWith(_ManualSettings.new),
+            isOfflineModeProvider.overrideWithValue(false),
+          ],
+        );
+        addTearDown(manual.dispose);
+        await manual.read(settingsProvider.future);
+        when(mockApiService.fetchEpisode(normalizedNcode, episodeId))
+            .thenAnswer((_) async => const Episode(index: 1, body: '新しい本文'));
+      });
+
+      Future<List<NovelContentElement>> read() => manual
+          .read(novelRepositoryProvider)
+          .getEpisode(NovelSource.narou, normalizedNcode, episodeId);
+
+      test('読んでも端末に保存せず、読み直しても通信は1回だけ', () async {
+        await read();
+        final again = await read();
+
+        expect((again.first as PlainText).text, '新しい本文');
+        verify(
+          mockApiService.fetchEpisode(normalizedNcode, episodeId),
+        ).called(1);
+        final saved = await database.getEpisodeData(
+          NovelSource.narou,
+          normalizedNcode,
+          episodeId,
+        );
+        expect(saved?.content, isNull);
+      });
+
+      test('自分でダウンロードした話は保存する', () async {
+        await manual
+            .read(novelRepositoryProvider)
+            .downloadSingleEpisode(
+              NovelSource.narou,
+              normalizedNcode,
+              episodeId,
+            );
+
+        final saved = await database.getEpisodeData(
+          NovelSource.narou,
+          normalizedNcode,
+          episodeId,
+        );
+        expect(saved?.content, isNotEmpty);
+      });
+    });
+
     test('改稿がなければキャッシュを返し通信しない', () async {
       await insertEpisodeContent();
 
@@ -740,6 +796,20 @@ void main() {
       );
     });
   });
+}
+
+class _ManualSettings extends Settings {
+  @override
+  Future<AppSettings> build() async => const AppSettings(
+    themeMode: ThemeMode.system,
+    fontSize: 16,
+    lineHeight: 1.5,
+    isVertical: false,
+    isIncognito: false,
+    isPageFlip: false,
+    isRubyEnabled: true,
+    autoSaveEpisodes: false,
+  );
 }
 
 class FakeSettings extends Settings {

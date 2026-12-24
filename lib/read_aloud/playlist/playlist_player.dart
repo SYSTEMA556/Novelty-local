@@ -31,6 +31,7 @@ import 'package:novelty/read_aloud/speech_document.dart';
 import 'package:novelty/read_aloud/ui/read_aloud_bar.dart';
 import 'package:novelty/repositories/novel_repository.dart';
 import 'package:novelty/sites/novel_source.dart';
+import 'package:novelty/utils/request_pacer.dart';
 import 'package:novelty/utils/settings_provider.dart';
 
 /// 連続再生で今読んでいるもの。
@@ -272,6 +273,7 @@ class PlaylistPlayer extends Notifier<PlaylistNowPlaying?> {
       ),
     );
     final currentEp = ep;
+    final pacer = RequestPacer(const Duration(seconds: 1));
     final controller = ReadAloudController(
       document: document,
       mediaTitle: title,
@@ -280,6 +282,18 @@ class PlaylistPlayer extends Notifier<PlaylistNowPlaying?> {
       // 作品の切り替わりなら「次は、〇〇」。話の切り替わりなら話の題
       announcement: announcement ?? (episode == null ? null : heading),
       onCompleted: () => unawaited(_nextEpisode(entry, currentEp, total)),
+      chapterAfter: (ahead) async {
+        final next = currentEp + ahead;
+        if (next > total) return null;
+        await pacer.wait();
+        final elements = await ref
+            .read(novelRepositoryProvider)
+            .keepEpisode(source, workId, next);
+        return SpeechChapter(
+          document: SpeechDocument.fromElements(elements),
+          heading: await _episodeHeading(info, source, workId, next),
+        );
+      },
     );
     _startIndexOf[controller] = 0;
     return PlaylistNowPlaying(

@@ -9,6 +9,9 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- 充電中に声を先に作っておく・その進み具合を通知に出す（フォークで追加） -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <application
         android:label="Novelty"
         android:name="${applicationName}"
@@ -72,6 +75,15 @@
                 <action android:name="android.intent.action.MEDIA_BUTTON" />
             </intent-filter>
         </receiver>
+        <!-- 声を先に作っておく（フォークで追加） -->
+        <service
+            android:name=".PresynthService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Synthesizes speech for the book the user chose, on the device, while charging" />
+        </service>
         <!-- Android Auto にメディアアプリとして出す -->
         <meta-data
             android:name="com.google.android.gms.car.application"

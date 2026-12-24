@@ -58,6 +58,30 @@ class _DataStoragePageState extends ConsumerState<DataStoragePage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(
+              '読んだ話を自動で保存する',
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            subtitle: Text(
+              [
+                '切ると、端末に残るのは自分でダウンロードした話だけになります。',
+                '保存済みの話は、切っても消えません。',
+              ].join(),
+            ),
+            value: settings?.autoSaveEpisodes ?? true,
+            onChanged: settings == null
+                ? null
+                : (value) => unawaited(
+                    ref
+                        .read(settingsProvider.notifier)
+                        .setAutoSaveEpisodes(enabled: value),
+                  ),
+          ),
+          const SizedBox(height: 16),
           Text(
             'ダウンロードの間隔',
             style: theme.textTheme.titleMedium?.copyWith(

@@ -42,6 +42,48 @@ NovelRepository novelRepository(Ref ref) {
   return repository;
 }
 
+/// 保存しない設定で読んだ話を、アプリを開いている間だけ少し覚えておく
+/// （フォークで追加）。
+///
+/// 前の話へ戻るたびにサイトへ取りに行かないため。設定を変えてリポジトリが
+/// 作り直されても消えないよう、別のプロバイダーに置く。
+class RecentEpisodes {
+  static const _max = 20;
+
+  final _episodes = <String, List<NovelContentElement>>{};
+
+  String _key(NovelSource source, String workId, int episode, String? rev) =>
+      '${source.dbId}:$workId:$episode:${rev ?? ''}';
+
+  /// 覚えていれば返す。
+  List<NovelContentElement>? find(
+    NovelSource source,
+    String workId,
+    int episode,
+    String? revised,
+  ) => _episodes[_key(source, workId, episode, revised)];
+
+  /// 覚える。多くなったら、古いものから忘れる。
+  void remember(
+    NovelSource source,
+    String workId,
+    int episode,
+    String? revised,
+    List<NovelContentElement> content,
+  ) {
+    final key = _key(source, workId, episode, revised);
+    _episodes
+      ..remove(key)
+      ..[key] = content;
+    if (_episodes.length > _max) _episodes.remove(_episodes.keys.first);
+  }
+}
+
+/// [RecentEpisodes] のプロバイダー。
+final Provider<RecentEpisodes> recentEpisodesProvider = Provider(
+  (_) => RecentEpisodes(),
+);
+
 /// 小説のダウンロードと管理を行うリポジトリクラス。
 class NovelRepository {
   /// コンストラクタ。
@@ -320,10 +362,26 @@ class NovelRepository {
     }
   }
 
+  /// 話を保存したうえで本文を返す（声を先に作っておくとき用）。
+  ///
+  /// 自動保存を切っていても保存する（あとで通信せずに聴けるように）。
+  Future<List<NovelContentElement>> keepEpisode(
+    NovelSource source,
+    String workId,
+    int episode, {
+    String? revised,
+  }) async {
+    if (!ref.read(isOfflineModeProvider)) {
+      await downloadSingleEpisode(source, workId, episode, revised: revised);
+    }
+    return getEpisode(source, workId, episode, revised: revised);
+  }
+
   /// 小説のエピソードを取得するメソッド。
   ///
   /// [revised] が指定された場合、キャッシュの改稿日時と比較し、
   /// 異なる場合は再取得する。
+  /// 自動保存を切っているときは、すでに保存してある話だけを書き換える。
   Future<List<NovelContentElement>> getEpisode(
     NovelSource source,
     String workId,
@@ -354,12 +412,27 @@ class NovelRepository {
       }
     }
 
+    // 自動保存を切っていたら、保存していない話は端末に書かない
+    final save =
+        (settings.value?.autoSaveEpisodes ?? true) ||
+        (cached?.content?.isNotEmpty ?? false);
+    final recent = ref.read(recentEpisodesProvider);
+    if (!save) {
+      final hit = recent.find(source, workId, episode, revised);
+      if (hit != null) return hit;
+    }
+
     // 3. オンラインかつ更新が必要な場合のみ取得
     try {
       final ep = await _fetchEpisode(source, workId, episode);
       final content = ep.body != null
           ? _parseEpisodeBody(source, ep.body!)
           : <NovelContentElement>[];
+
+      if (!save) {
+        recent.remember(source, workId, episode, revised, content);
+        return content;
+      }
 
       await _db.updateEpisodeContent(
         source: source,
@@ -381,6 +454,7 @@ class NovelRepository {
         _emitFallbackEvent('最新のエピソードを取得できませんでした。キャッシュを表示しています。');
         return cached.content!;
       }
+      if (!save) rethrow;
 
       // 失敗時は空の本文で失敗記録を残す
       // subtitle/urlは指定せず、既存の目次メタデータを上書きしない
