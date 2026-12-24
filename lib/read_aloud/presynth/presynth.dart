@@ -140,8 +140,7 @@ abstract final class Presynth {
     const PresynthStatus(),
   );
 
-  /// Android の常駐サービスに任せるか（テストで差し替える）。
-  @visibleForTesting
+  /// Android の常駐サービスに任せるか（テストでは差し替える）。
   static bool useService = Platform.isAndroid;
 
   /// 上限のうち、先に作る声に使ってよい割合。

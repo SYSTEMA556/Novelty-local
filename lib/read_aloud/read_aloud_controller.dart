@@ -268,7 +268,7 @@ class ReadAloudController extends ChangeNotifier {
   /// 読み方の辞書で使う作品の範囲（null なら「すべての作品」の登録だけ）。
   final String? dictionaryScope;
 
-  /// [ahead] 個先の章（1 が次の話）を用意する。もう無ければ null。
+  /// 渡した数だけ先の章（1 が次の話）を用意する。もう無ければ null。
   ///
   /// 声を先に作っておくときに使う。1つの本文で終わる作品では null。
   final Future<SpeechChapter?> Function(int ahead)? chapterAfter;
