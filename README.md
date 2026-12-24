@@ -3,7 +3,7 @@
 </p>
 <h1 align="center">書音コネリ</h1>
 <p align="center"><b>Shoon Koneri</b></p>
-<p align="center"><b>文字に声を。物語に命を。</b></p>
+<p align="center"><b>文字に声を。物語に命を。時々嘘を</b></p>
 <p align="center">
  物語を読む聴く楽しむ<br>
   TXT・EPUB・なろう・カクヨム・青空文庫に対応した、日本語小説のための読書・朗読アプリ。
