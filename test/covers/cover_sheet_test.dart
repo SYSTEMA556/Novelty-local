@@ -9,7 +9,7 @@ import 'package:novelty/covers/cover_sheet.dart';
 import 'package:novelty/covers/custom_covers.dart';
 
 /// 1×1 の PNG。
-final _png = base64Decode(
+final Uint8List _png = base64Decode(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk'
   '+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
 );
