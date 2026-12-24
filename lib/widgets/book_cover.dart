@@ -247,7 +247,9 @@ class BookCover extends StatelessWidget {
     final progressValue = progress;
     final rankValue = rank;
     final spine = Color.lerp(paper, Colors.black, 0.22)!;
-    final highlight = Color.lerp(paper, Colors.white, cloth ? 0.05 : 0.20)!;
+    // 暗い紙を強く光らせると、ビニールのように見える
+    final shine = cloth || brightness == Brightness.dark ? 0.05 : 0.20;
+    final highlight = Color.lerp(paper, Colors.white, shine)!;
     final edge = Color.lerp(paper, Colors.black, 0.08)!;
 
     return AspectRatio(
@@ -582,17 +584,28 @@ class _CoverOrnament extends CustomPainter {
           );
         canvas.drawPath(stem, mark);
         for (var i = 0; i < 4; i++) {
-          final y = area.top + (i + 1) * area.height / 5;
+          // 葉先は付け根より unit * 0.43 上。一番上の葉先が切れない高さから並べる
+          final highest = unit * 0.47;
+          final fromTop =
+              highest + (area.height * 0.8 - highest) * i / 3;
+          final y = area.top + fromTop;
+          // 付け根は、しなった枝の上に置く
+          final t = 1 - fromTop / area.height;
+          final x = center.dx - unit * 0.36 * t * (1 - t);
           final sign = i.isEven ? -1 : 1;
           final leaf = Path()
-            ..moveTo(center.dx, y)
+            ..moveTo(x, y)
             ..quadraticBezierTo(
-              center.dx + sign * unit * 0.45, y - unit * 0.30,
-              center.dx + sign * unit * 0.36, y - unit * 0.43,
+              x + sign * unit * 0.45,
+              y - unit * 0.30,
+              x + sign * unit * 0.36,
+              y - unit * 0.43,
             )
             ..quadraticBezierTo(
-              center.dx + sign * unit * 0.07, y - unit * 0.35,
-              center.dx, y,
+              x + sign * unit * 0.07,
+              y - unit * 0.35,
+              x,
+              y,
             );
           canvas
             ..drawPath(leaf, pale)

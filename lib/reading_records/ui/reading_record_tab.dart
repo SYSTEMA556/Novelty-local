@@ -376,8 +376,9 @@ class _Stamp extends StatelessWidget {
         duration: MediaQuery.of(context).disableAnimations
             ? Duration.zero
             : const Duration(milliseconds: 260),
-        width: 46,
-        height: 46,
+        // これより大きいと、右の「…500冊まで」がスマホの幅に収まらない
+        width: 42,
+        height: 42,
         alignment: Alignment.center,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
