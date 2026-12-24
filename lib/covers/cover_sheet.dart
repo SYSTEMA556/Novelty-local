@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:novelty/covers/cover_picker.dart';
 import 'package:novelty/covers/custom_covers.dart';
 import 'package:novelty/theme/novelty_design.dart';
 import 'package:novelty/widgets/book_cover.dart';
@@ -49,6 +50,23 @@ class _CoverSheetState extends State<_CoverSheet> {
   // うまくいかなかったときの知らせ
   String? _message;
 
+  // アプリの中で画像検索を開き、押された絵をそのまま表紙にする
+  Future<void> _pickFromWeb() async {
+    setState(() => _message = null);
+    try {
+      final bytes = await pickCoverFromWeb(
+        widget.title,
+        author: widget.author,
+      );
+      if (bytes != null) await CustomCovers.save(widget.coverKey, bytes);
+    } on FormatException catch (e) {
+      if (mounted) setState(() => _message = '${e.message}。');
+    } on Object catch (e) {
+      debugPrint('画像検索から表紙を選べませんでした: $e');
+      if (mounted) setState(() => _message = '画像検索を開けませんでした。');
+    }
+  }
+
   Future<void> _search() async {
     setState(() => _message = null);
     await CustomCovers.startSearch(
@@ -85,7 +103,7 @@ class _CoverSheetState extends State<_CoverSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final canShare = defaultTargetPlatform == TargetPlatform.android;
+    final isAndroid = defaultTargetPlatform == TargetPlatform.android;
     return SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.only(bottom: NoveltySpace.l),
@@ -138,21 +156,32 @@ class _CoverSheetState extends State<_CoverSheet> {
                 ],
               ),
             ),
-            ListTile(
-              leading: const Icon(Icons.travel_explore),
-              title: const Text('ネットで探す'),
-              subtitle: Text(
-                canShare
-                    ? '開いた画像を長押し →「画像を共有」→「表紙にする」'
-                    : '気に入った画像を保存して、下から選んでください',
+            if (isAndroid)
+              ListTile(
+                leading: const Icon(Icons.travel_explore),
+                title: const Text('ネットで探す'),
+                subtitle: const Text('絵を1回押すだけで表紙になります'),
+                onTap: () => unawaited(_pickFromWeb()),
+              )
+            else
+              ListTile(
+                leading: const Icon(Icons.travel_explore),
+                title: const Text('ネットで探す'),
+                subtitle: const Text('気に入った画像を保存して、下から選んでください'),
+                onTap: () => unawaited(_search()),
               ),
-              onTap: () => unawaited(_search()),
-            ),
             ListTile(
               leading: const Icon(Icons.photo_library_outlined),
               title: const Text('端末の画像から選ぶ'),
               onTap: () => unawaited(_pick()),
             ),
+            if (isAndroid)
+              ListTile(
+                leading: const Icon(Icons.open_in_browser),
+                title: const Text('ブラウザーで探す'),
+                subtitle: const Text('画像を長押し →「画像を共有」→「表紙にする」'),
+                onTap: () => unawaited(_search()),
+              ),
             ValueListenableBuilder(
               valueListenable: CustomCovers.files,
               builder: (context, _, _) =>

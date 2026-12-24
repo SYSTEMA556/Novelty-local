@@ -20,11 +20,13 @@ class MainActivity : AudioServiceActivity() {
         // 共有で渡された文字や絵は、Flutter 側の準備ができたら取りに来る
         shareChannel = MethodChannel(messenger, SHARE_CHANNEL).apply {
             setMethodCallHandler { call, result ->
-                if (call.method == "take") {
-                    result.success(pendingShare)
-                    pendingShare = null
-                } else {
-                    result.notImplemented()
+                when (call.method) {
+                    "take" -> {
+                        result.success(pendingShare)
+                        pendingShare = null
+                    }
+                    "pickCover" -> pickCover(call.argument<String>("url"), result)
+                    else -> result.notImplemented()
                 }
             }
         }
@@ -32,6 +34,31 @@ class MainActivity : AudioServiceActivity() {
         val fromHistory =
             intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
         if (!fromHistory) receiveShare(intent)
+    }
+
+    // 表紙の絵を選ぶ画面を開き、選ばれた絵の場所を返す
+    private fun pickCover(url: String?, result: MethodChannel.Result) {
+        coverResult?.success(null)
+        coverResult = result
+        @Suppress("DEPRECATION")
+        startActivityForResult(
+            Intent(this, CoverPickerActivity::class.java)
+                .putExtra(CoverPickerActivity.EXTRA_URL, url),
+            REQUEST_COVER,
+        )
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode != REQUEST_COVER) {
+            @Suppress("DEPRECATION")
+            super.onActivityResult(requestCode, resultCode, data)
+            return
+        }
+        val path = ShareActivity.imageFile(this)
+            .takeIf { resultCode == RESULT_OK && it.exists() }?.absolutePath
+        coverResult?.success(path)
+        coverResult = null
     }
 
     // もう開いているところへ共有された
@@ -66,6 +93,10 @@ class MainActivity : AudioServiceActivity() {
         const val EXTRA_SHARED_TEXT = "moe.l4ph.novelty.SHARED_TEXT"
         const val EXTRA_SHARED_IMAGE = "moe.l4ph.novelty.SHARED_IMAGE"
         private const val SHARE_CHANNEL = "novelty/share"
+        private const val REQUEST_COVER = 7301
+
+        // 絵を選び終わるのを待っている相手（画面が作り直されても返せるように）
+        private var coverResult: MethodChannel.Result? = null
         private var pendingShare: Map<String, String?>? = null
 
         // VOICEVOX の読み上げ（フォークで追加）。画面を作り直しても使い回す

@@ -96,13 +96,13 @@ class _SharedLinkListenerState extends ConsumerState<SharedLinkListener> {
     }
   }
 
-  // 共有された絵を、「ネットで探す」を押した本の表紙にする
+  // 共有された絵を、「ブラウザーで探す」を押した本の表紙にする
   Future<void> _useAsCover(File file) async {
     try {
       final target = await CustomCovers.searching();
       if (!mounted) return;
       if (target == null) {
-        _say('先に、表紙を変えたい本の「表紙を変える」→「ネットで探す」を押してください');
+        _say('先に、表紙を変えたい本の「表紙を変える」→「ブラウザーで探す」を押してください');
         return;
       }
       final bytes = await file.readAsBytes();
