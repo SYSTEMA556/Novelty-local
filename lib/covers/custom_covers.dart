@@ -49,14 +49,14 @@ abstract final class CustomCovers {
   static const folderName = 'covers';
 
   /// 保存するファイルの名前の形（バックアップから戻すときの確認にも使う）。
-  static final fileNamePattern = RegExp(r'^([0-9a-f]{40})_(\d+)\.img$');
+  static final RegExp fileNamePattern = RegExp(r'^([0-9a-f]{40})_(\d+)\.img$');
 
   // これより大きい絵は、縮めてから保存する
   static const _maxBytes = 1500 * 1024;
   static const _maxWidth = 900;
 
   // 探しに行ってから、共有された絵を受け付ける長さ
-  static const _targetLife = Duration(hours: 1);
+  static const Duration _targetLife = Duration(hours: 1);
   static const _targetKey = 'cover.target.v1';
 
   /// ローカル作品の鍵。
