@@ -206,12 +206,12 @@ void main() {
     expect(KoneriSecrets.texts, KoneriSecrets.builtIn);
   });
 
-  test('配っている写しが、アプリで読める形になっている', () {
-    expect(koneriSecretsUrl, endsWith('/docs/koneri/secrets.csv'));
-    expect(
-      parseKoneriCsv(File('docs/koneri/secrets.csv').readAsStringSync()),
-      isNotEmpty,
-    );
+  test('読み取り専用の公開 URL だけを使う', () {
+    final url = Uri.parse(koneriSecretsUrl);
+    expect(url.scheme, 'https');
+    expect(url.path, startsWith('/spreadsheets/d/e/'));
+    expect(url.path, endsWith('/pub'));
+    expect(url.queryParameters['output'], 'csv');
   });
 
   test('最初の分は、引き継ぎの表と同じ', () {

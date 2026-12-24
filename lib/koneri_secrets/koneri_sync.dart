@@ -17,11 +17,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// 新しい文の置き場所（空なら取りに行かない）。
 ///
-/// 元の表は非公開なので、その写し（docs/koneri/secrets.csv）を読む。
-/// 写しを新しくすれば、アプリを作り直さなくても届く。
+/// オーナーのスプレッドシートを「ウェブに公開」した、読み取り専用の CSV。
+/// 表に書き足せば、アプリを作り直さなくても届く。
 /// 編集用のスプレッドシートの URL は入れないこと。
 const koneriSecretsUrl =
-    'https://raw.githubusercontent.com/SYSTEMA556/shoon-koneri/feat/local-text-file/docs/koneri/secrets.csv';
+    'https://docs.google.com/spreadsheets/d/e/2PACX-1vQ-Sxo85GdV-ZBFWZlCKcw3oeMKsR0OIrynEn2oS3Sh4W_qAzDxXqcpfWx5Oh85CM0OuaZy_hu9_vna/pub?output=csv';
 
 /// 新しい文を取ってくる係。
 class KoneriSync {
@@ -46,9 +46,10 @@ class KoneriSync {
   static const Duration _timeout = Duration(seconds: 10);
   static const int _maxBytes = 1024 * 1024;
   static const Duration _firstRetry = Duration(minutes: 15);
-  static const _syncedKey = 'koneri.synced.v1';
-  static const _retryKey = 'koneri.retry.v1';
-  static const _failuresKey = 'koneri.failures.v1';
+  // 置き場所を変えたら番号を上げる（前の場所の待ち時間を引き継がない）
+  static const _syncedKey = 'koneri.synced.v2';
+  static const _retryKey = 'koneri.retry.v2';
+  static const _failuresKey = 'koneri.failures.v2';
 
   /// 時間がたっていれば取りに行く。新しくしたら true。
   ///
