@@ -17,6 +17,7 @@ import 'package:novelty/local_library/ui/local_work_reader_page.dart';
 import 'package:novelty/reading_records/reading_journal.dart';
 import 'package:novelty/reading_records/ui/book_record_sheet.dart';
 import 'package:novelty/router/router.dart';
+import 'package:novelty/sites/adult_sites.dart';
 import 'package:novelty/sites/novel_source.dart';
 import 'package:novelty/theme/novelty_design.dart';
 import 'package:novelty/utils/font_family.dart';
@@ -90,10 +91,13 @@ class RecordBook {
 }
 
 /// 記録のある本と、ローカルの全作品を、記録に出す形にまとめる。
+///
+/// [sources] に無いサイトの本は入れない（成人向けを隠すため）。
 List<RecordBook> recordBooks(
   List<LocalWork> works,
-  Map<String, JournalEntry> journal,
-) {
+  Map<String, JournalEntry> journal, {
+  List<NovelSource> sources = NovelSource.values,
+}) {
   final books = <RecordBook>[
     for (final w in works)
       RecordBook(
@@ -105,7 +109,7 @@ List<RecordBook> recordBooks(
   ];
   for (final MapEntry(:key, :value) in journal.entries) {
     final web = parseWebKey(key);
-    if (web == null) continue;
+    if (web == null || !sources.contains(web.source)) continue;
     books.add(
       RecordBook(
         key: key,
@@ -130,9 +134,10 @@ class ReadingRecordView extends HookConsumerWidget {
     final journal =
         ref.watch(readingJournalProvider).value ??
         const <String, JournalEntry>{};
+    final sources = ref.watch(visibleSourcesProvider);
     final books = useMemoized(
-      () => recordBooks(works, journal),
-      [works, journal],
+      () => recordBooks(works, journal, sources: sources),
+      [works, journal, sources],
     );
     final finished = useMemoized(
       () =>
@@ -554,8 +559,9 @@ class TaggedBooksPage extends ConsumerWidget {
     final journal =
         ref.watch(readingJournalProvider).value ??
         const <String, JournalEntry>{};
+    final sources = ref.watch(visibleSourcesProvider);
     final books = [
-      for (final b in recordBooks(works, journal))
+      for (final b in recordBooks(works, journal, sources: sources))
         if (b.tags.contains(tag)) b,
     ]..sort((a, b) => a.title.compareTo(b.title));
     return Scaffold(

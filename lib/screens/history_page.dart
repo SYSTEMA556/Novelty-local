@@ -6,6 +6,7 @@ import 'package:novelty/database/database.dart';
 import 'package:novelty/local_library/ui/local_bookmarks_page.dart';
 import 'package:novelty/repositories/novel_repository.dart';
 import 'package:novelty/router/router.dart';
+import 'package:novelty/sites/adult_sites.dart';
 import 'package:novelty/utils/time_format.dart';
 
 /// "履歴"ページのウィジェット。
@@ -16,6 +17,7 @@ class HistoryPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final groupedHistoryAsync = ref.watch(groupedHistoryProvider);
+    final sources = ref.watch(visibleSourcesProvider);
 
     return DefaultTabController(
       length: 2,
@@ -33,7 +35,14 @@ class HistoryPage extends ConsumerWidget {
       body: TabBarView(
         children: [
       groupedHistoryAsync.when(
-        data: (historyGroups) {
+        data: (allGroups) {
+          // 成人向けは、設定で切ってある間は出さない
+          final historyGroups = [
+            for (final g in allGroups)
+              if (g.items.where((i) => sources.contains(i.source)).toList()
+                  case final items when items.isNotEmpty)
+                HistoryGroup(dateLabel: g.dateLabel, items: items),
+          ];
           if (historyGroups.isEmpty) {
             return const Center(child: Text('履歴がありません。'));
           }

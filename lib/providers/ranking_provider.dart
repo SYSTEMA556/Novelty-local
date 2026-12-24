@@ -149,7 +149,7 @@ class RankingNotifier extends _$RankingNotifier {
     try {
       final filter = ref.read(rankingFilterStateProvider(source, rankingType));
 
-      if (source == NovelSource.narou) {
+      if (source.isNarouFamily) {
         await _fetchNarouRanking(filter, currentState);
       } else {
         await _fetchSiteRanking(filter, currentState);
@@ -176,7 +176,10 @@ class RankingNotifier extends _$RankingNotifier {
     RankingFilterState filter,
     RankingState currentState,
   ) async {
-    final apiService = ref.read(apiServiceProvider);
+    // 成人向けは同じ仕組みの別のAPIなので、サイト実装の検索を使う
+    final search = source == NovelSource.narou
+        ? ref.read(apiServiceProvider).searchNovels
+        : ref.read(novelSiteRegistryProvider)[source]!.searchNovels;
     final order = _mapRankingTypeToOrder(rankingType);
 
     final newNovels = <NovelInfo>[];
@@ -198,7 +201,7 @@ class RankingNotifier extends _$RankingNotifier {
         'fetchNextPage(narou): API page=$currentPageToFetch '
         'mounted=${ref.mounted}',
       );
-      final result = await apiService.searchNovels(query);
+      final result = await search(query);
 
       // タブ切替等でプロバイダが破棄された場合は中断する
       if (!ref.mounted) {

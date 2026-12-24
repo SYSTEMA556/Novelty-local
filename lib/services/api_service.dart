@@ -19,6 +19,42 @@ const String _novelApiOfParameter =
     't-n-u-w-s-bg-g-k-gf-gl-nt-e-ga-l-ti-i-ir-ibl-igl-izk-its-iti-'
     'gp-dp-wp-mp-qp-yp-f-imp-r-a-ah-sa-ka-nu-ua';
 
+/// なろうR18小説APIの小説情報取得時に指定する取得フィールド。
+///
+/// 通常のAPIとの違いは、作者のユーザID・ジャンル・R15が無く、
+/// 代わりに掲載サイト（`ng` = nocgenre）があること。
+const String _novel18ApiOfParameter =
+    't-n-w-s-ng-k-gf-gl-nt-e-ga-l-ti-i-ibl-igl-izk-its-iti-'
+    'gp-dp-wp-mp-qp-yp-f-imp-r-a-ah-sa-ka-nu-ua';
+
+/// なろうグループのどちら側へ取りに行くか。フォークで追加。
+enum NarouHost {
+  /// 小説家になろう。
+  general(
+    'https://ncode.syosetu.com',
+    '/novelapi/api',
+    _novelApiOfParameter,
+  ),
+
+  /// 成人向け（ノクターン・ムーンライト・ミッドナイト）。
+  adult(
+    'https://novel18.syosetu.com',
+    '/novel18api/api/',
+    _novel18ApiOfParameter,
+  );
+
+  const NarouHost(this.pageBase, this.apiPath, this.apiFields);
+
+  /// 作品ページの頭。
+  final String pageBase;
+
+  /// 小説APIのパス。
+  final String apiPath;
+
+  /// APIで受け取る項目。
+  final String apiFields;
+}
+
 /// 作品が非公開・削除されていてAPIから取得できない場合の例外。
 class NovelNotFoundException implements Exception {
   /// コンストラクタ。
@@ -52,9 +88,16 @@ ApiService apiService(Ref ref) => ApiService();
 /// APIサービスクラス。
 class ApiService {
   /// [dio] を外部から注入可能にする。テスト時はモックを渡すことができる。
-  ApiService({Dio? dio}) : _dio = dio ?? Dio();
+  ///
+  /// [host] で、なろうと成人向けサイトのどちらを見るかを決める。
+  ApiService({Dio? dio, NarouHost host = NarouHost.general})
+    : _dio = dio ?? Dio(),
+      _host = host;
 
   final Dio _dio;
+  final NarouHost _host;
+
+  bool get _isAdult => _host == NarouHost.adult;
 
   Future<Response<String>> _fetchWithCache(String url) async {
     final response = await _dio.get<String>(
@@ -62,6 +105,9 @@ class ApiService {
       options: Options(
         headers: {
           'User-Agent': userAgent,
+          // サイトの年齢確認で「はい」を選んだのと同じ印。
+          // 設定の年齢確認を通した人だけが、この側の通信をする
+          if (_isAdult) 'Cookie': 'over18=yes',
         },
         responseType: ResponseType.plain,
       ),
@@ -95,11 +141,11 @@ class ApiService {
   }
 
   Future<NovelInfo> _fetchNovelInfoFromNarou(String ncode) async {
-    final uri = Uri.https('api.syosetu.com', '/novelapi/api', {
+    final uri = Uri.https('api.syosetu.com', _host.apiPath, {
       'ncode': ncode.toNormalizedNcode(),
       'out': 'json',
       'gzip': '5',
-      'of': _novelApiOfParameter,
+      'of': _host.apiFields,
     });
 
     final data = await _fetchData(uri.toString());
@@ -139,8 +185,8 @@ class ApiService {
   /// 小説のエピソードを取得するメソッド。
   Future<List<Episode>> fetchEpisodeList(String ncode, int page) async {
     final pageUrl = page == 1
-        ? 'https://ncode.syosetu.com/${ncode.toNormalizedNcode()}/'
-        : 'https://ncode.syosetu.com/${ncode.toNormalizedNcode()}/?p=$page';
+        ? '${_host.pageBase}/${ncode.toNormalizedNcode()}/'
+        : '${_host.pageBase}/${ncode.toNormalizedNcode()}/?p=$page';
 
     final response = await _fetchWithCache(pageUrl);
 
@@ -176,7 +222,7 @@ class ApiService {
         episodes: [
           Episode(
             subtitle: info.title,
-            url: 'https://ncode.syosetu.com/${ncode.toNormalizedNcode()}/',
+            url: '${_host.pageBase}/${ncode.toNormalizedNcode()}/',
             ncode: ncode.toNormalizedNcode(),
             index: 1,
           ),
@@ -185,7 +231,7 @@ class ApiService {
     }
 
     final firstPageUrl =
-        'https://ncode.syosetu.com/${ncode.toNormalizedNcode()}/';
+        '${_host.pageBase}/${ncode.toNormalizedNcode()}/';
     final firstPageResponse = await _fetchWithCache(firstPageUrl);
 
     if (firstPageResponse.statusCode != 200) {
@@ -208,7 +254,7 @@ class ApiService {
     var currentPage = 2;
     while (true) {
       final pageUrl =
-          'https://ncode.syosetu.com/${ncode.toNormalizedNcode()}/?p=$currentPage';
+          '${_host.pageBase}/${ncode.toNormalizedNcode()}/?p=$currentPage';
       final response = await _fetchWithCache(pageUrl);
 
       if (response.statusCode != 200) {
@@ -264,8 +310,8 @@ class ApiService {
 
     // 短編小説の場合は、エピソード番号を含まないURLを使用する
     final url = isShortStory
-        ? 'https://ncode.syosetu.com/${ncode.toNormalizedNcode()}/'
-        : 'https://ncode.syosetu.com/${ncode.toNormalizedNcode()}/$episode/';
+        ? '${_host.pageBase}/${ncode.toNormalizedNcode()}/'
+        : '${_host.pageBase}/${ncode.toNormalizedNcode()}/$episode/';
 
     final response = await _fetchWithCache(url);
 
@@ -345,10 +391,14 @@ class ApiService {
   /// 検索結果と全件数を含む[NovelSearchResult]を返す。
   Future<NovelSearchResult> searchNovels(NovelSearchQuery query) async {
     final queryParameters = query.toMap();
+    if (_isAdult) {
+      // 成人向けAPIにはジャンルが無く、代わりに掲載サイトで絞り込む
+      queryParameters['nocgenre'] = queryParameters.remove('genre');
+    }
     final filteredQueryParameters = queryParameters
       ..removeWhere((key, value) => value == null);
 
-    final uri = Uri.https('api.syosetu.com', '/novelapi/api', {
+    final uri = Uri.https('api.syosetu.com', _host.apiPath, {
       ...filteredQueryParameters.map(
         (key, value) {
           if (value is List) {
@@ -359,7 +409,7 @@ class ApiService {
       ),
       'out': 'json',
       'gzip': '5',
-      'of': _novelApiOfParameter,
+      'of': _host.apiFields,
     });
 
     final data = await _fetchData(uri.toString());
@@ -381,6 +431,15 @@ class ApiService {
   }
 
   Map<String, dynamic> _processNovelType(Map<String, dynamic> novelData) {
+    // `of` で nt を指定すると、novel_type ではなく noveltype で返ってくる
+    // （docs/narou_api/novel_api.md）。読まないと、1話だけの連載を短編と
+    // 取り違えて本文が開けない
+    novelData['novel_type'] ??= novelData['noveltype'];
+    // 成人向けは掲載サイトをジャンルとして扱う
+    if (_isAdult) {
+      novelData['genre'] ??= novelData['nocgenre'];
+    }
+
     // novelTypeが文字列の場合、整数に変換
     if (novelData['novel_type'] is String) {
       final novelTypeStr = novelData['novel_type'] as String;

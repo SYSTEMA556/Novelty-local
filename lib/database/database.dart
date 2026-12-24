@@ -1632,7 +1632,7 @@ class AppDatabase extends _$AppDatabase {
         if (totalEpisodes == null) continue;
 
         final summary = NovelDownloadSummary(
-          // P1時点ではなろうのみのため ncode = workId（カクヨム対応はP2）
+          source: NovelSource.values.byName(row.read<String>('source')),
           ncode: workId,
           successCount: successCount,
           failureCount: failureCount,

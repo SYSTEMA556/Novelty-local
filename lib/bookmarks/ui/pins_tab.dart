@@ -19,6 +19,7 @@ import 'package:novelty/local_library/data/local_library_providers.dart';
 import 'package:novelty/local_library/meta/work_title.dart';
 import 'package:novelty/local_library/ui/local_work_reader_page.dart';
 import 'package:novelty/screens/novel_page.dart';
+import 'package:novelty/sites/adult_sites.dart';
 import 'package:novelty/sites/novel_source.dart';
 import 'package:novelty/theme/novelty_design.dart';
 import 'package:novelty/utils/font_family.dart';
@@ -33,7 +34,10 @@ enum PinOrigin {
   narou('なろう', Color(0xFF1565C0)),
 
   /// カクヨム。
-  kakuyomu('カクヨム', Color(0xFFE65100));
+  kakuyomu('カクヨム', Color(0xFFE65100)),
+
+  /// なろうR18。
+  novel18('なろうR18', Color(0xFF8E2A4B));
 
   const PinOrigin(this.label, this.color);
 
@@ -47,6 +51,7 @@ enum PinOrigin {
   static PinOrigin of(NovelSource source) => switch (source) {
     NovelSource.narou => narou,
     NovelSource.kakuyomu => kakuyomu,
+    NovelSource.novel18 => novel18,
   };
 }
 
@@ -97,7 +102,12 @@ class AllPinsView extends ConsumerWidget {
     final positions =
         ref.watch(readingPositionsProvider).value ??
         const <String, ReadingPosition>{};
-    final webPins = ref.watch(webPinsProvider).value ?? const <WebPin>[];
+    // 成人向けは、設定で切ってある間は出さない
+    final sources = ref.watch(visibleSourcesProvider);
+    final webPins = [
+      for (final pin in ref.watch(webPinsProvider).value ?? const <WebPin>[])
+        if (sources.contains(pin.source)) pin,
+    ];
     final positionsNotifier = ref.read(readingPositionsProvider.notifier);
     final webNotifier = ref.read(webPinsProvider.notifier);
 

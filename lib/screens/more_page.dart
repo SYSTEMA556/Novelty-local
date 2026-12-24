@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:novelty/domain/search_state.dart';
 import 'package:novelty/router/router.dart';
 import 'package:novelty/theme/novelty_design.dart';
 import 'package:novelty/utils/settings_provider.dart';
@@ -81,6 +82,7 @@ class _MorePageState extends ConsumerState<MorePage> {
             _buildQuickActions(settingsAsync),
             _buildFeaturesSection(),
             _buildSettingsSection(),
+            _buildAdultSection(settingsAsync.value),
             _buildAppInfoSection(),
           ],
         ),
@@ -169,6 +171,48 @@ class _MorePageState extends ConsumerState<MorePage> {
     );
   }
 
+  /// 成人向けのサイト（最初は切ってある。入れるときに年齢を確かめる）
+  Widget _buildAdultSection(AppSettings? settings) {
+    return SettingsGroup(
+      title: '成人向け（18歳以上）',
+      children: [
+        SettingsSwitchTile(
+          icon: Icons.no_adult_content,
+          color: const Color(0xFF8E2A4B),
+          title: '成人向けサイトを使う',
+          subtitle: 'ノクターン・ムーンライト・ミッドナイトノベルズ',
+          value: settings?.adultSitesEnabled ?? false,
+          onChanged: settings == null ? null : _setAdultSites,
+        ),
+      ],
+    );
+  }
+
+  Future<void> _setAdultSites(bool enabled) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final notifier = ref.read(settingsProvider.notifier);
+    if (enabled) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => const _AdultConfirmDialog(),
+      );
+      if (confirmed != true) return;
+    } else {
+      // 成人向けの検索結果を画面に残さない
+      ref.read(searchStateProvider.notifier).reset();
+    }
+    await notifier.setAdultSitesEnabled(enabled: enabled);
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          enabled
+              ? '「見つける」の上のサイト名から「なろうR18」を選べます'
+              : '成人向けの作品を、本棚や履歴からも隠しました（消してはいません）',
+        ),
+      ),
+    );
+  }
+
   Widget _buildAppInfoSection() {
     return SettingsGroup(
       title: 'アプリ情報',
@@ -195,6 +239,34 @@ class _MorePageState extends ConsumerState<MorePage> {
               );
             }
           },
+        ),
+      ],
+    );
+  }
+}
+
+/// 成人向けサイトを使う前の年齢確認。
+class _AdultConfirmDialog extends StatelessWidget {
+  const _AdultConfirmDialog();
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      icon: const Icon(Icons.no_adult_content),
+      title: const Text('18歳以上ですか？'),
+      content: const Text(
+        'ここから先のサイトには、18歳未満の方が見てはいけない作品が含まれます。\n\n'
+        '「18歳以上です」を選ぶと、各サイトの年齢確認にも同じ答えを送ります。\n\n'
+        '切っている間は、本棚・履歴・しおり・記録にも出しません。',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('いいえ'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('18歳以上です'),
         ),
       ],
     );

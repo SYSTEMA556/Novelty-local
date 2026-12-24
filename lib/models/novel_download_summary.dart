@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:novelty/sites/novel_source.dart';
 
 /// 小説のダウンロード状態の集計情報を表すクラス。
 @immutable
@@ -9,7 +10,11 @@ class NovelDownloadSummary {
     required this.successCount,
     required this.failureCount,
     required this.totalEpisodes,
+    this.source = NovelSource.narou,
   });
+
+  /// 提供サイト。
+  final NovelSource source;
 
   /// 小説のncode
   final String ncode;
@@ -50,12 +55,14 @@ class NovelDownloadSummary {
 
   /// フィールドを変更した新しいインスタンスを作成する
   NovelDownloadSummary copyWith({
+    NovelSource? source,
     String? ncode,
     int? successCount,
     int? failureCount,
     int? totalEpisodes,
   }) {
     return NovelDownloadSummary(
+      source: source ?? this.source,
       ncode: ncode ?? this.ncode,
       successCount: successCount ?? this.successCount,
       failureCount: failureCount ?? this.failureCount,
@@ -68,6 +75,7 @@ class NovelDownloadSummary {
       identical(this, other) ||
       other is NovelDownloadSummary &&
           runtimeType == other.runtimeType &&
+          source == other.source &&
           ncode == other.ncode &&
           successCount == other.successCount &&
           failureCount == other.failureCount &&
@@ -75,7 +83,7 @@ class NovelDownloadSummary {
 
   @override
   int get hashCode =>
-      Object.hash(ncode, successCount, failureCount, totalEpisodes);
+      Object.hash(source, ncode, successCount, failureCount, totalEpisodes);
 
   @override
   String toString() {

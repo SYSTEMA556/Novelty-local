@@ -13,6 +13,7 @@ import 'package:novelty/models/novel_info.dart';
 import 'package:novelty/models/novel_info_extension.dart';
 import 'package:novelty/providers/network_fallback_event_provider.dart';
 import 'package:novelty/services/api_service.dart';
+import 'package:novelty/sites/narou/novel18_site.dart';
 import 'package:novelty/sites/novel_site.dart';
 import 'package:novelty/sites/novel_site_registry.dart';
 import 'package:novelty/sites/novel_source.dart';
@@ -217,7 +218,11 @@ class NovelRepository {
     if (source == NovelSource.narou) {
       return apiService.fetchEpisodeList(workId, page);
     }
-    final all = await _sites[source]!.fetchToc(workId);
+    final site = _sites[source]!;
+    if (site is Novel18Site) {
+      return site.fetchTocPage(workId, page);
+    }
+    final all = await site.fetchToc(workId);
     final start = (page - 1) * 100;
     final end = math.min(start + 100, all.length);
     if (start >= all.length) {
@@ -231,7 +236,7 @@ class NovelRepository {
     NovelSource source,
     String body,
   ) {
-    if (source == NovelSource.narou) {
+    if (source.isNarouFamily) {
       return parseNovelContent(body);
     }
     return parseKakuyomuEpisodeBody(body);

@@ -120,4 +120,5 @@ Map<String, dynamic> _$NovelSearchQueryToJson(_NovelSearchQuery instance) =>
 const _$NovelSourceEnumMap = {
   NovelSource.narou: 'narou',
   NovelSource.kakuyomu: 'kakuyomu',
+  NovelSource.novel18: 'novel18',
 };

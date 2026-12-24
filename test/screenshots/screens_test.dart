@@ -426,6 +426,24 @@ void main() {
     await shoot(tester, '07_more', const MorePage());
   });
 
+  screen('成人向けの年齢確認', (tester) async {
+    await shoot(
+      tester,
+      '21_adult_confirm',
+      const MorePage(),
+      then: (t) async {
+        final toggle = find.text('成人向けサイトを使う');
+        await t.scrollUntilVisible(
+          toggle,
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await t.tap(toggle);
+        await t.pump(const Duration(milliseconds: 500));
+      },
+    );
+  });
+
   screen('閲覧設定', (tester) async {
     await shoot(tester, '08_reader_settings', const ReaderSettingsPage());
   });

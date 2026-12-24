@@ -99,4 +99,5 @@ Map<String, dynamic> _$NovelInfoToJson(
 const _$NovelSourceEnumMap = {
   NovelSource.narou: 'narou',
   NovelSource.kakuyomu: 'kakuyomu',
+  NovelSource.novel18: 'novel18',
 };

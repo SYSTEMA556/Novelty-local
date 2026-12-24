@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:novelty/models/novel_search_query.dart';
+import 'package:novelty/sites/novel_site.dart';
 import 'package:novelty/sites/novel_site_registry.dart';
 import 'package:novelty/sites/novel_source.dart';
 import 'package:novelty/utils/app_constants.dart';
@@ -16,8 +17,12 @@ class SearchModal extends HookConsumerWidget {
   const SearchModal({
     required this.initialQuery,
     required this.onSearch,
+    this.sources = const [NovelSource.narou, NovelSource.kakuyomu],
     super.key,
   });
+
+  /// 選べるサイト（成人向けは、設定で使う人にだけ渡す）
+  final List<NovelSource> sources;
 
   /// 前回の検索条件
   final NovelSearchQuery initialQuery;
@@ -33,6 +38,10 @@ class SearchModal extends HookConsumerWidget {
     final notWordController = useTextEditingController(
       text: query.value.notword,
     );
+    // なろうのジャンル。成人向けでは掲載サイトが入る
+    final narouGenres = query.value.source.isNarouFamily
+        ? defaultNovelSiteRegistry[query.value.source]!.genres
+        : const <GenreMaster>[];
 
     return DraggableScrollableSheet(
       initialChildSize: 0.9,
@@ -68,13 +77,15 @@ class SearchModal extends HookConsumerWidget {
 
                   // プロバイダ切替
                   SourceSelector(
-                    sources: NovelSource.values,
+                    sources: sources,
                     selected: query.value.source,
                     onChanged: (source) {
                       if (source == null) {
                         return;
                       }
-                      final isNarou = source == NovelSource.narou;
+                      final isNarou = source.isNarouFamily;
+                      // ジャンルの番号はサイトごとに別物なので、移るときに消す
+                      final sameGenres = source == query.value.source;
                       query.value = query.value.copyWith(
                         source: source,
                         // サイト切替時はなろう固有の詳細条件をリセットする
@@ -82,7 +93,7 @@ class SearchModal extends HookConsumerWidget {
                         ex: isNarou && query.value.ex,
                         keyword: isNarou && query.value.keyword,
                         wname: isNarou && query.value.wname,
-                        genreId: isNarou ? query.value.genreId : null,
+                        genreId: sameGenres ? query.value.genreId : null,
                         type: isNarou ? query.value.type : null,
                         order: isNarou ? query.value.order : 'new',
                         // カクヨム固有の条件もリセットする
@@ -117,7 +128,7 @@ class SearchModal extends HookConsumerWidget {
                   const SizedBox(height: 16),
 
                   // なろう固有の詳細検索条件（カクヨムでは非表示）
-                  if (query.value.source == NovelSource.narou) ...[
+                  if (query.value.source.isNarouFamily) ...[
                     // 検索対象（チップ）
                     Text(
                       '検索対象',
@@ -164,17 +175,17 @@ class SearchModal extends HookConsumerWidget {
 
                     // ジャンル
                     Text(
-                      'ジャンル',
+                      query.value.source.isAdult ? '掲載サイト' : 'ジャンル',
                       style: Theme.of(context).textTheme.titleSmall,
                     ),
                     const SizedBox(height: 8),
                     DropdownButtonFormField<int?>(
+                      // サイトを替えたら、選択肢ごと作り直す
+                      key: ValueKey('narou_genre_${query.value.source.name}'),
                       menuMaxHeight: MediaQuery.of(context).size.height * 0.5,
                       initialValue:
-                          genreList.any(
-                            (g) =>
-                                g['id'].toString() ==
-                                query.value.genreId?.firstOrNull,
+                          narouGenres.any(
+                            (g) => g.id == query.value.genreId?.firstOrNull,
                           )
                           ? int.tryParse(query.value.genreId?.firstOrNull ?? '')
                           : null,
@@ -191,10 +202,10 @@ class SearchModal extends HookConsumerWidget {
                         const DropdownMenuItem(
                           child: Text('指定なし'),
                         ),
-                        ...genreList.map(
+                        ...narouGenres.map(
                           (g) => DropdownMenuItem(
-                            value: g['id'] as int,
-                            child: Text(g['name'] as String),
+                            value: int.parse(g.id),
+                            child: Text(g.name),
                           ),
                         ),
                       ],

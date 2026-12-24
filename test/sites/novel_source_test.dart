@@ -3,11 +3,11 @@ import 'package:novelty/sites/novel_source.dart';
 
 void main() {
   group('NovelSource', () {
-    test('定義されているサイト種別は narou と kakuyomu の2つ', () {
-      expect(NovelSource.values, hasLength(2));
+    test('定義されているサイト種別は narou・kakuyomu・novel18 の3つ', () {
+      expect(NovelSource.values, hasLength(3));
       expect(
         NovelSource.values.map((source) => source.name),
-        containsAll(<String>['narou', 'kakuyomu']),
+        containsAll(<String>['narou', 'kakuyomu', 'novel18']),
       );
     });
 
@@ -25,6 +25,13 @@ void main() {
       expect(source.dbId, 'kakuyomu');
       expect(source.label, 'カクヨム');
       expect(source.baseUrl, 'https://kakuyomu.jp');
+    });
+
+    test('成人向けは novel18 だけ', () {
+      expect(
+        NovelSource.values.where((s) => s.isAdult),
+        [NovelSource.novel18],
+      );
     });
 
     test('dbId は enum 名と同一', () {

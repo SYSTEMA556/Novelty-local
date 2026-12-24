@@ -87,7 +87,7 @@ class _AboutPageState extends State<AboutPage> {
           ListTile(
             title: const Text('プライバシーポリシー'),
             onTap: () => _launchUrl(
-              'https://github.com/L4Ph/Novelty/blob/main/PRIVACY_POLICY.md',
+              'https://github.com/SYSTEMA556/Novelty-local/blob/feat/local-text-file/PRIVACY_POLICY.md',
             ),
           ),
         ],

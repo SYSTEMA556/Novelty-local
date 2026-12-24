@@ -14,6 +14,7 @@
 |---|---|---|---|
 | `narou` | `narou` | 小説家になろう | `https://ncode.syosetu.com` |
 | `kakuyomu` | `kakuyomu` | カクヨム | `https://kakuyomu.jp` |
+| `novel18` | `novel18` | なろうR18 | `https://novel18.syosetu.com` |
 
 - **避ける**: 「プロバイダ」を「サイト」と混同しない（本プロジェクトでは両方使うが、コード上の型名は `NovelSource`）。
 - DBの `source` カラムは `dbId`（enum名と同一）を保存する。

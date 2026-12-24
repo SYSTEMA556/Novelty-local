@@ -13,6 +13,7 @@ import 'package:novelty/screens/novel_page.dart';
 import 'package:novelty/screens/scaffold_page.dart';
 import 'package:novelty/screens/settings/appearance_settings_page.dart';
 import 'package:novelty/screens/settings/reader_settings_page.dart';
+import 'package:novelty/share/shared_link_listener.dart';
 import 'package:novelty/sites/novel_source.dart';
 
 part 'router.g.dart';
@@ -84,7 +85,8 @@ class AppShellRouteData extends StatefulShellRouteData {
     GoRouterState state,
     StatefulNavigationShell navigationShell,
   ) {
-    return ScaffoldPage(child: navigationShell);
+    // 共有ボタンから渡された作品を開く（フォークで追加）
+    return SharedLinkListener(child: ScaffoldPage(child: navigationShell));
   }
 }
 

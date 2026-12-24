@@ -36,6 +36,7 @@ class AppSettings {
     this.tapZoneGuideOpacity = 0,
     this.bottomGuardPercent = 10,
     this.rankingCardView = false,
+    this.adultSitesEnabled = false,
     this.localGridEnabled = false,
     this.localGridColumns = 3,
     this.localGridShowNames = true,
@@ -133,6 +134,10 @@ class AppSettings {
   /// ランキングをカード（2列）で表示するか。フォークで追加。
   final bool rankingCardView;
 
+  /// 成人向けのサイトを使うか（年齢確認を通したときだけ true）。
+  /// フォークで追加。
+  final bool adultSitesEnabled;
+
   /// ローカル作品の一覧をグリッドで表示するか。
   final bool localGridEnabled;
 
@@ -183,6 +188,7 @@ class AppSettings {
     int? tapZoneGuideOpacity,
     int? bottomGuardPercent,
     bool? rankingCardView,
+    bool? adultSitesEnabled,
     bool? localGridEnabled,
     int? localGridColumns,
     bool? localGridShowNames,
@@ -216,6 +222,7 @@ class AppSettings {
       tapZoneGuideOpacity: tapZoneGuideOpacity ?? this.tapZoneGuideOpacity,
       bottomGuardPercent: bottomGuardPercent ?? this.bottomGuardPercent,
       rankingCardView: rankingCardView ?? this.rankingCardView,
+      adultSitesEnabled: adultSitesEnabled ?? this.adultSitesEnabled,
       localGridEnabled: localGridEnabled ?? this.localGridEnabled,
       localGridColumns: localGridColumns ?? this.localGridColumns,
       localGridShowNames: localGridShowNames ?? this.localGridShowNames,
@@ -253,6 +260,7 @@ class Settings extends _$Settings {
   static const _tapZoneGuideOpacityKey = 'tap_zone_guide_opacity';
   static const _bottomGuardPercentKey = 'bottom_guard_percent';
   static const _rankingCardViewKey = 'ranking_card_view';
+  static const _adultSitesEnabledKey = 'adult_sites_enabled';
   static const _localGridEnabledKey = 'local_grid_enabled';
   static const _localGridColumnsKey = 'local_grid_columns';
   static const _localGridShowNamesKey = 'local_grid_show_names';
@@ -320,6 +328,8 @@ class Settings extends _$Settings {
         await repo.getInt(_tapZoneGuideOpacityKey) ?? 0;
     final bottomGuardPercent = await repo.getInt(_bottomGuardPercentKey) ?? 10;
     final rankingCardView = await repo.getBool(_rankingCardViewKey) ?? false;
+    final adultSitesEnabled =
+        await repo.getBool(_adultSitesEnabledKey) ?? false;
     final localGridEnabled = await repo.getBool(_localGridEnabledKey) ?? false;
     final localGridColumns = await repo.getInt(_localGridColumnsKey) ?? 3;
     final localGridShowNames =
@@ -353,6 +363,7 @@ class Settings extends _$Settings {
       tapZoneGuideOpacity: tapZoneGuideOpacity,
       bottomGuardPercent: bottomGuardPercent,
       rankingCardView: rankingCardView,
+      adultSitesEnabled: adultSitesEnabled,
       localGridEnabled: localGridEnabled,
       localGridColumns: localGridColumns,
       localGridShowNames: localGridShowNames,
@@ -469,6 +480,15 @@ class Settings extends _$Settings {
     'ranking card view',
     (repo) => repo.setBool(_rankingCardViewKey, enabled),
     (s) => s.copyWith(rankingCardView: enabled),
+  );
+
+  /// 成人向けのサイトを使うかを保存する。
+  ///
+  /// true にするのは、年齢確認の画面で本人が答えたときだけ。
+  Future<void> setAdultSitesEnabled({required bool enabled}) => _save(
+    'adult sites',
+    (repo) => repo.setBool(_adultSitesEnabledKey, enabled),
+    (s) => s.copyWith(adultSitesEnabled: enabled),
   );
 
   /// ローカル作品のグリッド表示の設定をまとめて保存する。

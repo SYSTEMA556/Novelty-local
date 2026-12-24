@@ -4,6 +4,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:novelty/database/database.dart';
 import 'package:novelty/models/novel_info_extension.dart';
 import 'package:novelty/models/novel_search_query.dart';
+import 'package:novelty/sites/adult_sites.dart';
 import 'package:novelty/widgets/novel_list_tile.dart';
 
 /// 小説検索画面
@@ -26,6 +27,7 @@ class SearchPage extends HookConsumerWidget {
     // クエリ全体の状態を保持する
     final query = useState(initialQuery ?? const NovelSearchQuery());
     final db = ref.watch(appDatabaseProvider);
+    final sources = ref.watch(visibleSourcesProvider);
 
     // 検索実行
     final searchFuture = useMemoized(() async {
@@ -57,6 +59,9 @@ class SearchPage extends HookConsumerWidget {
 
       // NovelSearchQuery に基づいてメモリ内で絞り込む
       final filteredNovels = novels.where((novel) {
+        // 成人向けは、設定で切ってある間は出さない
+        if (!sources.contains(novel.source)) return false;
+
         final q = query.value;
 
         // ジャンルで絞り込み

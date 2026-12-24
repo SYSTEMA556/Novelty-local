@@ -19,8 +19,8 @@ void main() {
       );
     });
 
-    test('登録エントリは現時点で2件（narou / kakuyomu）', () {
-      expect(defaultNovelSiteRegistry, hasLength(2));
+    test('登録エントリは現時点で3件（narou / kakuyomu / novel18）', () {
+      expect(defaultNovelSiteRegistry, hasLength(3));
     });
 
     test('登録済みエントリのキーと実装の source が一致する', () {

@@ -12,6 +12,7 @@ import 'package:novelty/reading_records/ui/reading_record_tab.dart';
 import 'package:novelty/repositories/novel_repository.dart';
 import 'package:novelty/router/router.dart';
 import 'package:novelty/screens/search_page.dart';
+import 'package:novelty/sites/adult_sites.dart';
 import 'package:novelty/sites/novel_site_registry.dart';
 import 'package:novelty/sites/novel_source.dart';
 import 'package:novelty/theme/novelty_design.dart';
@@ -28,11 +29,18 @@ class LibraryPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final libraryNovelsAsync = ref.watch(libraryNovelsProvider);
-    final filter = ref.watch(libraryFilterStateProvider);
+    // 成人向けは、設定で切ってある間は出さない
+    final sources = ref.watch(visibleSourcesProvider);
+    final savedFilter = ref.watch(libraryFilterStateProvider);
+    final filter = sources.contains(savedFilter.source ?? NovelSource.narou)
+        ? savedFilter
+        : LibraryFilterState(showOnlyOngoing: savedFilter.showOnlyOngoing);
 
     // フィルタリング処理
     final filteredNovelsAsync = libraryNovelsAsync.whenData((novels) {
       return novels.cast<Novel>().where((novel) {
+        if (!sources.contains(novel.source)) return false;
+
         // サイト絞り込みフィルタ
         if (filter.source != null && novel.source != filter.source) {
           return false;
@@ -231,7 +239,7 @@ class LibraryPage extends ConsumerWidget {
                       Expanded(
                         child: Center(
                           child: AppBarSourceDropdown(
-                            sources: NovelSource.values,
+                            sources: sources,
                             selected: filter.source,
                             allLabel: 'すべて',
                             onChanged: (source) {
@@ -269,7 +277,7 @@ class LibraryPage extends ConsumerWidget {
                             checked: filter.source == null,
                             child: const Text('すべて'),
                           ),
-                          for (final source in NovelSource.values)
+                          for (final source in sources)
                             CheckedPopupMenuItem(
                               value: source.name,
                               checked: filter.source == source,
@@ -288,6 +296,7 @@ class LibraryPage extends ConsumerWidget {
                             useSafeArea: true,
                             builder: (context) => SearchModal(
                               initialQuery: const NovelSearchQuery(),
+                              sources: sources,
                               onSearch: (query) {
                                 Navigator.pop(context);
                                 unawaited(

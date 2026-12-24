@@ -96,7 +96,8 @@ class NovelListTile extends HookWidget {
           );
         }
       },
-      [item.ncode],
+      // なろう以外は ncode が無いので、サイトと作品 ID でも見分ける
+      [item.source, item.workId, item.ncode],
     );
 
     // ステータスに応じた色とラベル定義

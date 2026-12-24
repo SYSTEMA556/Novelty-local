@@ -21,6 +21,13 @@ void main() {
       );
     });
 
+    test('なろうR18はworkIdで作品URLを組み立てる', () {
+      expect(
+        buildWorkUrl(NovelSource.novel18, workId: 'N1234AB'),
+        'https://novel18.syosetu.com/n1234ab/',
+      );
+    });
+
     test('なろうはncodeがnullでもクラッシュしない（空URL）', () {
       expect(
         buildWorkUrl(NovelSource.narou),

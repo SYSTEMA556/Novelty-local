@@ -1,7 +1,9 @@
 package moe.l4ph.novelty
 
+import android.content.Intent
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
 
 // 読み上げを通知・車のボタンで操作できるよう、audio_service の Activity を土台にする
 // （フォークで変更）。この土台では、画面を閉じてもアプリの中身（FlutterEngine）は
@@ -15,6 +17,36 @@ class MainActivity : AudioServiceActivity() {
             voicevox = VoicevoxBridge(applicationContext, messenger)
             voicevoxMessenger = messenger
         }
+        // 共有で渡された文字は、Flutter 側の準備ができたら取りに来る
+        shareChannel = MethodChannel(messenger, SHARE_CHANNEL).apply {
+            setMethodCallHandler { call, result ->
+                if (call.method == "take") {
+                    result.success(pendingShare)
+                    pendingShare = null
+                } else {
+                    result.notImplemented()
+                }
+            }
+        }
+        // 「最近使ったアプリ」から戻ったときは、前に渡された文字がもう一度届くので除く
+        val fromHistory =
+            intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (!fromHistory) receiveShare(intent)
+    }
+
+    // もう開いているところへ共有された
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        receiveShare(intent)
+    }
+
+    private fun receiveShare(intent: Intent) {
+        val text = intent.getStringExtra(EXTRA_SHARED_TEXT) ?: return
+        // 画面を作り直したときに、もう一度開かないように外しておく
+        intent.removeExtra(EXTRA_SHARED_TEXT)
+        pendingShare = text
+        // 画面を閉じても Flutter は動き続けていることがあるので、届いたことを毎回知らせる
+        shareChannel?.invokeMethod("arrived", null)
     }
 
     // メモリが足りなくなってきたら、VOICEVOX の声のモデルを外して空ける
@@ -23,7 +55,13 @@ class MainActivity : AudioServiceActivity() {
         if (level >= TRIM_MEMORY_RUNNING_LOW) voicevox?.trimMemory(level)
     }
 
+    private var shareChannel: MethodChannel? = null
+
     companion object {
+        const val EXTRA_SHARED_TEXT = "moe.l4ph.novelty.SHARED_TEXT"
+        private const val SHARE_CHANNEL = "novelty/share"
+        private var pendingShare: String? = null
+
         // VOICEVOX の読み上げ（フォークで追加）。画面を作り直しても使い回す
         private var voicevox: VoicevoxBridge? = null
         private var voicevoxMessenger: Any? = null

@@ -14,6 +14,7 @@ import 'package:novelty/local_library/data/local_library_providers.dart';
 import 'package:novelty/read_aloud/playlist/playlist_player.dart';
 import 'package:novelty/read_aloud/playlist/read_aloud_playlist.dart';
 import 'package:novelty/repositories/novel_repository.dart';
+import 'package:novelty/sites/adult_sites.dart';
 
 /// 連続再生リストを見る・並べ替える・再生するシートを出す。
 Future<void> showReadAloudPlaylistSheet(BuildContext context) {
@@ -221,6 +222,9 @@ class _EntryTile extends ConsumerWidget {
         localWork?.title ?? '（本棚にない作品）',
         localWork?.author,
       ),
+      WebPlaylistEntry(:final source)
+          when !ref.watch(visibleSourcesProvider).contains(source) =>
+        ('（成人向けの作品）', null),
       WebPlaylistEntry(:final source, :final workId) => () {
         final info = ref
             .watch(novelInfoWithCacheProvider(source, workId))

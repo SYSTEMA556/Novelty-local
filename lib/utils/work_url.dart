@@ -5,6 +5,7 @@ import 'package:novelty/utils/ncode_utils.dart';
 ///
 /// - なろう: `https://ncode.syosetu.com/{ncode}/`
 /// - カクヨム: `https://kakuyomu.jp/works/{workId}`
+/// - なろうR18: `https://novel18.syosetu.com/{workId}/`
 String buildWorkUrl(
   NovelSource source, {
   String? ncode,
@@ -15,5 +16,8 @@ String buildWorkUrl(
       return '${source.baseUrl}/${ncode?.toNormalizedNcode() ?? ''}/';
     case NovelSource.kakuyomu:
       return '${source.baseUrl}/works/${workId ?? ''}';
+    case NovelSource.novel18:
+      final code = (workId ?? ncode)?.toNormalizedNcode() ?? '';
+      return '${source.baseUrl}/$code/';
   }
 }

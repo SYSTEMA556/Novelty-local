@@ -9,6 +9,7 @@ import 'package:novelty/domain/ranking_filter_state.dart';
 import 'package:novelty/domain/search_state.dart';
 import 'package:novelty/models/novel_search_query.dart';
 import 'package:novelty/router/router.dart';
+import 'package:novelty/sites/adult_sites.dart';
 import 'package:novelty/sites/novel_site.dart';
 import 'package:novelty/sites/novel_site_registry.dart';
 import 'package:novelty/sites/novel_source.dart';
@@ -96,6 +97,7 @@ class _ExplorePageState extends ConsumerState<ExplorePage>
         useSafeArea: true,
         builder: (context) => SearchModal(
           initialQuery: _searchQuery,
+          sources: ref.read(visibleSourcesProvider),
           onSearch: (newQuery) {
             Navigator.pop(context);
             setState(() {
@@ -145,6 +147,13 @@ class _ExplorePageState extends ConsumerState<ExplorePage>
 
   @override
   Widget build(BuildContext context) {
+    final sources = ref.watch(visibleSourcesProvider);
+    // 成人向けを見ている間に設定で切られたら、なろうへ戻す
+    // （ランキングの種類は同じなので、タブは作り直さなくてよい）
+    if (!sources.contains(_source)) _source = NovelSource.narou;
+    if (!sources.contains(_searchQuery.source)) {
+      _searchQuery = const NovelSearchQuery();
+    }
     final searchState = ref.watch(searchStateProvider);
     final isOfflineMode = ref.watch(isOfflineModeProvider);
 
@@ -170,7 +179,7 @@ class _ExplorePageState extends ConsumerState<ExplorePage>
                 Expanded(
                   child: Center(
                     child: AppBarSourceDropdown(
-                      sources: NovelSource.values,
+                      sources: sources,
                       selected: _source,
                       onChanged: (source) {
                         if (source != null) {

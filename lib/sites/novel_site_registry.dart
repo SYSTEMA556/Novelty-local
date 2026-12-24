@@ -1,5 +1,6 @@
 import 'package:novelty/sites/kakuyomu/kakuyomu_site.dart';
 import 'package:novelty/sites/narou/narou_site.dart';
+import 'package:novelty/sites/narou/novel18_site.dart';
 import 'package:novelty/sites/novel_site.dart';
 import 'package:novelty/sites/novel_source.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -13,6 +14,7 @@ final Map<NovelSource, NovelSite> defaultNovelSiteRegistry =
     <NovelSource, NovelSite>{
       NovelSource.narou: const NarouSite(),
       NovelSource.kakuyomu: KakuyomuSite(),
+      NovelSource.novel18: Novel18Site(),
     };
 
 /// サイト種別とサイト実装の対応を提供するプロバイダ。

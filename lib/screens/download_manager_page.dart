@@ -5,7 +5,7 @@ import 'package:novelty/models/novel_download_summary.dart';
 import 'package:novelty/models/novel_info.dart';
 import 'package:novelty/models/novel_info_extension.dart';
 import 'package:novelty/repositories/novel_repository.dart';
-import 'package:novelty/sites/novel_source.dart';
+import 'package:novelty/sites/adult_sites.dart';
 import 'package:novelty/widgets/novel_list_tile.dart';
 
 /// ダウンロード管理画面
@@ -46,6 +46,7 @@ class _DownloadingTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final db = ref.watch(appDatabaseProvider);
+    final sources = ref.watch(visibleSourcesProvider);
 
     return StreamBuilder<List<NovelDownloadSummary>>(
       stream: db.watchDownloadingNovels(),
@@ -58,7 +59,11 @@ class _DownloadingTab extends ConsumerWidget {
           return Center(child: Text('エラー: ${snapshot.error}'));
         }
 
-        final downloads = snapshot.data ?? [];
+        // 成人向けは、設定で切ってある間は出さない
+        final downloads = [
+          for (final summary in snapshot.data ?? <NovelDownloadSummary>[])
+            if (sources.contains(summary.source)) summary,
+        ];
 
         if (downloads.isEmpty) {
           return const Center(
@@ -89,6 +94,7 @@ class _CompletedTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final db = ref.watch(appDatabaseProvider);
+    final sources = ref.watch(visibleSourcesProvider);
 
     return StreamBuilder<List<NovelDownloadSummary>>(
       stream: db.watchCompletedDownloads(),
@@ -101,7 +107,11 @@ class _CompletedTab extends ConsumerWidget {
           return Center(child: Text('エラー: ${snapshot.error}'));
         }
 
-        final downloads = snapshot.data ?? [];
+        // 成人向けは、設定で切ってある間は出さない
+        final downloads = [
+          for (final summary in snapshot.data ?? <NovelDownloadSummary>[])
+            if (sources.contains(summary.source)) summary,
+        ];
 
         if (downloads.isEmpty) {
           return const Center(
@@ -139,7 +149,7 @@ class _DownloadListItem extends ConsumerWidget {
     final db = ref.watch(appDatabaseProvider);
 
     return FutureBuilder<Novel?>(
-      future: db.getNovel(NovelSource.narou, summary.ncode),
+      future: db.getNovel(summary.source, summary.ncode),
       builder: (context, snapshot) {
         final novelInfo = snapshot.data;
 
@@ -147,13 +157,13 @@ class _DownloadListItem extends ConsumerWidget {
         final novelData =
             novelInfo?.toModel() ??
             NovelInfo(
+              source: summary.source,
               workId: summary.ncode,
-              ncode: summary.ncode,
               title: summary.ncode,
             );
 
         final progressAsync = ref.watch(
-          downloadProgressProvider(NovelSource.narou, summary.ncode),
+          downloadProgressProvider(summary.source, summary.ncode),
         );
 
         return Column(
@@ -248,7 +258,7 @@ class _CompletedListItem extends ConsumerWidget {
     final db = ref.watch(appDatabaseProvider);
 
     return FutureBuilder<Novel?>(
-      future: db.getNovel(NovelSource.narou, summary.ncode),
+      future: db.getNovel(summary.source, summary.ncode),
       builder: (context, snapshot) {
         final novelInfo = snapshot.data;
 
@@ -256,8 +266,8 @@ class _CompletedListItem extends ConsumerWidget {
         final novelData =
             novelInfo?.toModel() ??
             NovelInfo(
+              source: summary.source,
               workId: summary.ncode,
-              ncode: summary.ncode,
               title: summary.ncode,
             );
 
