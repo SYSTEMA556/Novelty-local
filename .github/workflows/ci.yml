@@ -202,7 +202,7 @@ jobs:
           else
             gh release create apk-latest novelty-local.apk \
               --target "$GITHUB_SHA" --prerelease \
-              --title "Novelty-local 最新ビルド" --notes "$notes"
+              --title "書音コネリ 最新ビルド" --notes "$notes"
           fi
 
   # Windows 版（フォークで追加）。Android 版と同じく VOICEVOX（公式の C API の DLL）と

@@ -1,6 +1,6 @@
-# サードパーティのライセンス表記（Novelty-local）
+# サードパーティのライセンス表記（書音コネリ／旧 Novelty-local）
 
-このフォーク（Novelty-local）で追加した外部のソフトウェア・データのライセンスと利用規約をまとめます。
+このフォーク（書音コネリ／旧 Novelty-local）で追加した外部のソフトウェア・データのライセンスと利用規約をまとめます。
 Novelty 本体のライセンスは [LICENSE](LICENSE)（PolyForm Noncommercial License 1.0.0）を見てください。
 
 ## クレジット

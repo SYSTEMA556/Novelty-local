@@ -1,179 +1,41 @@
-# Novelty-local
-
 <p align="center">
-  <img src="docs/novelty-local/images/hero.png" alt="Novelty-local：読む。聴く。本棚・再生中・読書の記録の画面" width="100%">
+  <img src="assets/app_icon/shoon.png" alt="書音コネリのアイコン。深緑に丸眼鏡の文学少女と金色のしおり" width="160">
 </p>
-
+<h1 align="center">書音コネリ</h1>
+<p align="center"><b>Shoon Koneri</b></p>
+<p align="center"><b>文字に声を。物語に命を。</b></p>
 <p align="center">
-  スマホや PC にある小説（TXT・EPUB）と、なろう・カクヨムの作品を、<br>
-  <b>読んで、そのまま声で聴ける</b>読書アプリです。
+  自分の本棚を、読む場所にも、聴く場所にも。<br>
+  TXT・EPUB・なろう・カクヨムに対応した、日本語小説のための読書・朗読アプリ。
 </p>
 
 <p align="center">
   <a href="https://github.com/SYSTEMA556/Novelty-local/releases/download/apk-latest/novelty-local.apk"><img src="docs/novelty-local/images/download-android.png" alt="Android 版 APK をダウンロード" height="56"></a>
   <a href="https://github.com/SYSTEMA556/Novelty-local/releases/download/apk-latest/novelty-local-setup.exe"><img src="docs/novelty-local/images/download-windows.png" alt="Windows 版インストーラーをダウンロード" height="56"></a>
 </p>
-
 <p align="center">
-  <a href="#最新アップデート">最新アップデート</a> ・
-  <a href="#画面で見る">画面で見る</a> ・
-  <a href="docs/novelty-local/README.md">使い方</a> ・
-  <a href="https://github.com/SYSTEMA556/Novelty-local/releases/tag/apk-latest">最新版の情報</a> ・
-  <a href="https://github.com/SYSTEMA556/Novelty-local/releases/download/apk-latest/novelty-local-windows.zip">Windows 版 ZIP</a> ・
-  <a href="docs/novelty-local/ARCHITECTURE.md">設計</a>
+  <a href="#はじめかた">はじめかた</a> ・ <a href="#画面で見る">画面で見る</a> ・
+  <a href="#できること">機能一覧</a> ・ <a href="#最新アップデート">更新情報</a> ・
+  <a href="docs/novelty-local/README.md">詳しい使い方</a>
 </p>
-
----
-
-## 最新アップデート
-
-**2026年12月24日 — 本棚をもっと自分らしく。聴きたいときに、すぐ聴けるように。**
-
-今回の更新では、文庫本のような本棚と読み上げ画面を整えたうえで、表紙のカスタマイズや音声の事前生成、保存データの管理を充実させました。すでにお使いの方も、新しく使い始める方も、以下から変更点と操作方法を確認できます。
-
-| 今回の主な改修 | 何ができるようになった？ |
-|---|---|
-| **表紙のカスタマイズ** | 画像検索で見つけた絵や端末の画像を、好きな本の表紙に設定 |
-| **最大30冊の表紙を連続設定** | 最近読んだ本・評価の高い本・最近追加した本から、順番に表紙を選ぶ |
-| **読み上げ音声の事前生成** | 30分・1時間・2時間・4時間分の VOICEVOX 音声を先に生成 |
-| **本棚・プレイヤーのデザイン刷新** | 明朝体、文庫の装丁、紙の色、深い墨色と真鍮色、広い画面への対応 |
-| **Web 小説の取り込み・保存管理** | URL の共有から作品を開く、ダウンロード間隔を調整、読んだ話の自動保存を切り替える |
-| **安定性の改善** | 文字を大きくしても操作しやすく、読み上げ速度や作品選択などの不具合を修正 |
-
-### 1. 好きな絵で、自分だけの本棚に
-
-<table>
-  <tr>
-    <td width="50%" align="center" valign="top">
-      <a href="docs/novelty-local/images/updates/2026-12-24/cover-picker.png"><img src="docs/novelty-local/images/updates/2026-12-24/cover-picker.png" alt="表紙を変えるメニュー。ネットで探す、端末の画像から選ぶ、ブラウザーで探す" width="250"></a><br>
-      <b>好きな絵を表紙に</b><br>画像を選ぶだけで装丁を変更
-    </td>
-    <td width="50%" align="center" valign="top">
-      <a href="docs/novelty-local/images/updates/2026-12-24/cover-batch.png"><img src="docs/novelty-local/images/updates/2026-12-24/cover-batch.png" alt="表紙をまとめて選ぶ。最近読んだ本、評価の高い本、最近追加した本の候補を選べる画面" width="250"></a><br>
-      <b>表紙の連続設定</b><br>最大30冊を一度に選択
-    </td>
-  </tr>
-</table>
-
-**新機能：1タップで表紙を設定（Android）**
-
-1. ローカル本棚の作品を長押しして「表紙を変える」を選びます。Web 小説の場合は作品画面の右上のメニューから選びます。
-2. 「ネットで探す」を押すと、作品名と作者名を入力した画像検索がアプリ内で開きます。
-3. 気に入った画像を1回押すと、そのまま表紙に設定されます。
-
-端末に保存した画像から選ぶ方法は Windows でも利用できます。「元の表紙に戻す」で、アプリが自動生成した装丁に戻せます。設定した表紙は、本棚、再生画面、ミニプレイヤー、しおり、読書記録、通知に反映されます。
-
-**新機能：最大30冊の表紙をまとめて選ぶ（Android）**
-
-本棚の右上の︙から「表紙をまとめて選ぶ」を開きます。「最近読んだ本」「評価の高い本」「最近追加した本」のいずれかを選ぶと、表紙がまだ設定されていない本が最大30冊候補になります。1冊の表紙を選ぶと、自動で次の本に進みます。
-
-合う画像がなければ「とばす」、途中で終了したいときは「終わる」を選択できます。とばした作品は次回の候補から外れ、設定済みの表紙は残ります。
 
 > [!NOTE]
-> 画像検索にはインターネット接続が必要です。選んだ画像は端末内に保存され、読書データのバックアップにも含まれます。画像の著作権に注意し、利用が認められた範囲でお楽しみください。
-
-### 2. 聴く前に、音声を用意しておく
-
-<table>
-  <tr>
-    <td width="50%" align="center" valign="top">
-      <a href="docs/novelty-local/images/updates/2026-12-24/presynth.png"><img src="docs/novelty-local/images/updates/2026-12-24/presynth.png" alt="先に声を作っておく。30分、1時間、2時間、4時間の選択と、充電中だけ作る設定" width="250"></a><br>
-      <b>読み上げ音声の事前生成</b>
-    </td>
-    <td width="50%" align="center" valign="top">
-      <a href="docs/novelty-local/images/updates/2026-12-24/data-storage.png"><img src="docs/novelty-local/images/updates/2026-12-24/data-storage.png" alt="データとストレージ。バックアップ、自動保存、ダウンロード間隔の設定" width="250"></a><br>
-      <b>保存容量・ダウンロード管理</b>
-    </td>
-  </tr>
-</table>
-
-**新機能：VOICEVOX 音声を先に生成**
-
-通勤や移動中、音声が生成されるまで待つ時間を減らすため、聴く前に音声をまとめて作っておけます。
-
-- 「再生中」画面の「先に作る」から、**30分・1時間・2時間・4時間**を選択。
-- 現在の声、速度、配役、読み方の辞書で生成し、音声キャッシュに保存。
-- Android では充電中だけ生成する設定があり、画面を消しても処理を継続できます。読み上げ中や電池が熱いときは休止し、キャッシュ上限に近づけば停止します。
-- Windows ではアプリを開いている間に生成します。
-- Web 小説は、続きの話も読み込んで準備します。
-
-生成済みの音声を再利用できるため、準備を済ませた範囲は再生時の合成待ちが減ります。保存容量の目安は1時間あたり約165 MB（音声や設定によって変わります）。
-
-**改善：自動保存とダウンロードの間隔**
-
-「データとストレージ」から「読んだ話を自動で保存する」をオフにすると、以後は手動でダウンロードした話だけを保存する運用に切り替えられます。既に保存した話を一括削除する設定ではありません。
-
-また、Web 小説の一括ダウンロードは1話ごとに **1・2・3・5秒** の間隔を設定できるようになりました。サイトへの負担にも配慮しています。
-
-### 3. Web 小説との連携を強化
-
-- **共有から開く（Android）**：ブラウザーなどから作品ページを共有し、「Novelty で開く」を選ぶとアプリ内の作品画面を開けます。なろうの話のURLでは、その話まで開きます。
-- **年齢制限付きサイトの表示設定**：18歳以上の利用者が年齢確認のうえで有効にできる機能を追加。初期状態では無効です。無効に戻すと対象作品は各一覧から非表示になり、保存済みのデータは消去されません。
-- **作品の取得や表示を改善**：1話だけの連載を短編と誤判定して本文を開けなかった問題、カクヨムのダウンロード一覧で題名が番号になる問題、別作品が誤って開く場合がある問題を修正しました。
-- **ライブラリに追加する操作を明確化**：サイト自体への評価と混同しないよう、本棚への追加を分かりやすくしました。
-- **ヘルプ・アプリ情報を整備**：このフォークの解説書、配布先、ライセンスや同梱物への案内を更新しました。
-
-### 4. 文庫本のような、新しい読書空間（2026年12月23日〜24日）
-
-<p align="center">
-  <a href="docs/novelty-local/images/updates/2026-12-24/desktop-library.png"><img src="docs/novelty-local/images/updates/2026-12-24/desktop-library.png" alt="広い画面に合わせた本棚。続きを聴くカードと最近追加した作品を横並びにし、その下に本を5列表示" width="850"></a><br>
-  <sub>PC向けの広い画面：再開カードと最近の本を横並びにし、一覧の表示領域を広く確保。</sub>
-</p>
-
-<table>
-  <tr>
-    <td width="50%" align="center" valign="top">
-      <a href="docs/novelty-local/images/updates/2026-12-24/library-dark.png"><img src="docs/novelty-local/images/updates/2026-12-24/library-dark.png" alt="本棚のダークモード。墨色の背景と落ち着いた色の文庫本の表紙" width="250"></a><br>
-      <b>落ち着いたダークモード</b>
-    </td>
-    <td width="50%" align="center" valign="top">
-      <a href="docs/novelty-local/images/updates/2026-12-24/large-text.png"><img src="docs/novelty-local/images/updates/2026-12-24/large-text.png" alt="文字を拡大したスマートフォン用本棚。横にスクロールするタブと拡大表示された作品情報" width="250"></a><br>
-      <b>文字を拡大しても使いやすい</b>
-    </td>
-  </tr>
-</table>
-
-- **作品ごとの装丁**：作者ごとの和の色に、作品名から決まる紙色・幾何学模様を組み合わせ、同じ作者の本も見分けやすくしました。明朝体の縦書き、控えめな影、背表紙を思わせる仕立てを採用。
-- **読書と朗読に合った配色**：ライトテーマは温かみのある紙色、ダークテーマは深い墨色。プレイヤーには真鍮を思わせる金色の操作ボタンを採用しました。
-- **本棚の見通し**：「続きを聴く」カードから再生を再開し、最近追加した本を横にスクロール。6列の高密度表示にも対応します。ローカルの検索とWeb小説の検索を分け、必要な操作だけを表示します。
-- **朗読画面**：作品名、著者、現在の文章、再生位置、残り時間、前後30秒の操作をひとつの画面に集約。一時停止中や停止中の状態も分かるようにしました。
-- **閲覧・読書記録・設定の統一**：紙色や余白、見出し、タグなどを整え、画面を切り替えても同じアプリとして使えるデザインにしました。
-- **スマートフォンとPCに対応**：狭い画面、大きな文字、広い画面で配置を調整。文字を拡大した場合はライブラリのタブを横にスクロールして選択できます。
-
-<p align="center">
-  <a href="docs/novelty-local/images/updates/2026-12-24/ranking-cards.png"><img src="docs/novelty-local/images/updates/2026-12-24/ranking-cards.png" alt="本棚に合わせた紙色のランキングカード。作品名、ジャンル、紹介文が並ぶ" width="280"></a><br>
-  <sub>「見つける」のランキングカードも紙色に統一し、作品を比較しやすく。</sub>
-</p>
-
-### 5. 読み上げの操作と安定性を向上
-
-- 登場人物の名前を本文から検出する候補を増やし、台詞と地の文の読み分けを改善。
-- 変更前の速度で生成した先読みが残らないようにし、速度変更後は新しい速度で先読みを再開。
-- 再生中に変更した速さが、別の設定を変更したときに戻ってしまう不具合を修正。
-- スリープタイマーが満了した後に、古い停止予約の表示が残らないように改善。
-- 文字を大きくした場合も再生操作が押し出されにくいよう、表紙サイズと操作領域を調整。
-
-### 検証・配布情報
-
-この更新記録の対象ビルド：[`e0898e7`（2026年12月24日配布）](https://github.com/SYSTEMA556/Novelty-local/commit/e0898e78b5f8bf9aa5b4de0d7650b3c604611f07)。
-
-| 検証項目 | 結果 |
-|---|---|
-| Flutter 静的解析 | 指摘 0 件 |
-| 通常の自動テスト | 756 件成功（画面生成 25 件は別途実行） |
-| 縦書きの自動テスト | 144 件成功 |
-| 画面レンダリング | 25 画面成功 |
-| Android APK | ビルド・配布成功 |
-| Windows 版 | ビルド・インストーラー／ZIP の配布成功 |
-
-[検証結果（GitHub Actions）](https://github.com/SYSTEMA556/Novelty-local/actions/runs/51517907032) ・ [画面生成結果](https://github.com/SYSTEMA556/Novelty-local/actions/runs/51517906956) ・ [全画面の画像](https://github.com/SYSTEMA556/Novelty-local/tree/cab08546d5aaa8ef6705018c1441b9a0bf82cbd4)
-
-<sub>掲載画像は対象ビルドの自動テストで生成した実装画面です。テストデータを使用しています。ビルド・自動テストの成功は、すべての端末での実機動作を保証するものではありません。</sub>
-
-> [!TIP]
-> 次のアップデートでも、この「最新アップデート」の先頭に日付・追加機能・改善点・操作手順を追記し、過去の更新記録を残していきます。より詳しい使い方は [解説書](docs/novelty-local/README.md)、最新の配布ファイルは [ダウンロードページ](https://github.com/SYSTEMA556/Novelty-local/releases/tag/apk-latest) から確認できます。
+> 書音コネリは旧 Novelty-local の新しい製品名です。現在のダウンロード先は従来と同じです。新名称・アイコンが入ったビルドの配布状況は [リリース](https://github.com/SYSTEMA556/Novelty-local/releases/tag/apk-latest) をご確認ください。
 
 ---
+
+## 読書を、もっと自由に
+
+<table>
+  <tr>
+    <td width="104" align="center" valign="middle"><img src="assets/app_icon/shoon.png" width="88" alt="笑顔のコネリちゃん"></td>
+    <td valign="middle"><b>こんにちは、コネリです。</b><br>今日も、お気に入りの物語を読みましょう。<br>目で読む日も、耳で聴く日も、あなたの本棚に寄り添います。</td>
+  </tr>
+</table>
+
+| 自分の本棚 | 声で楽しむ | 読書を記録する |
+|---|---|---|
+| 手元の TXT・DRM のない EPUB をフォルダごと登録。なろう・カクヨムの作品も一緒に管理。 | VOICEVOX で地の文と台詞を読み分け、作った音声を再利用。画面を消しても聴ける。 | しおり、読了、評価、メモ、タグ。お気に入りの作品と読書の思い出を残す。 |
 
 ## 画面で見る
 
@@ -216,14 +78,17 @@
 
 <sub>画面は、青空文庫の作品名や、書き下ろしの架空の作品を使った見本のデータです。</sub>
 
+<sub>画面はこれまでの配布・検証ビルドの実装画像です。新しいブランド名が反映されていない画像もあります。</sub>
+
 ## はじめかた
 
-1. **入れる**：上のボタンから落として開きます。Android 版は ARM64 のスマホ向けです（POCO F6 で使うことを想定しています）。
-2. **本を並べる**：「ライブラリ」→「ローカル」の ＋ から、小説の入ったフォルダを選びます。
-3. **聴く**：本を開いて画面の真ん中をタップし、上のバーの読み上げボタンを押します。
+1. **インストール** — [Android APK](https://github.com/SYSTEMA556/Novelty-local/releases/download/apk-latest/novelty-local.apk)（ARM64）または [Windows インストーラー](https://github.com/SYSTEMA556/Novelty-local/releases/download/apk-latest/novelty-local-setup.exe) を取得。Windows は [ZIP 版](https://github.com/SYSTEMA556/Novelty-local/releases/download/apk-latest/novelty-local-windows.zip) も利用できます。
+2. **本棚を作る** — 「ライブラリ」→「ローカル」の＋から、小説を保存したフォルダを選択。または「見つける」から Web 小説を探します。
+3. **読む・聴く** — 本を開いて本文を読み、画面中央をタップして読み上げボタンを押すと朗読を開始できます。
+4. **好みに合わせる** — 閲覧設定で縦書き・横書き・文字・行間・色調を、読み上げ設定で声や速さを調整します。
 
 > [!TIP]
-> 新しい版を入れる前に、「その他」→「データとストレージ」から読書データをバックアップしておくと安心です。
+> 旧版から更新する前に「その他」→「データとストレージ」からバックアップを取ってください。改名にあたって Android の識別子・Windows のインストール先・既存の保存形式は変更しません。同じ配布元の署名付きビルドを使って更新してください。
 
 ## できること
 
@@ -272,123 +137,219 @@
 - **Windows 版**
   - インストーラー付き。VOICEVOX と英単語の読みも同梱。
 
-くわしくは [解説書](docs/novelty-local/README.md) を見てください。
+詳しくは [解説書](docs/novelty-local/README.md) を見てください。
 
 </details>
 
-## このリポジトリについて
+## 最新アップデート
+
+### 書音コネリへのリブランド（検証中）
+
+- 製品名を **書音コネリ / Shoon Koneri** に変更。
+- 深緑・生成り・金色のしおりを使った手描き風の新アイコンを採用。
+- Android のランチャー・共有メニュー、Windows のタイトル・インストーラー、アプリ情報画面に新ブランドを反映。
+- README と解説書を新製品名で刷新。既存の使い方・更新履歴・ライセンスは維持。
+- 既存のアプリ識別子・実行ファイル名・配布ファイル名・保存形式を維持。今回は機能ロジックを変更しません。
+
+### 表紙の連続設定をさらに強化（ソースの更新）
+
+画像検索の1枚目で自動設定する「おまかせ」が追加され、30・100・300・500冊から選べます。処理間隔を設け、失敗した作品は理由を表示してスキップし、完了した分は順次保存されます。従来の手動選択も利用できます。画像検索・利用は提供元の条件と著作権を守ってください。
+
+[変更コミット](https://github.com/SYSTEMA556/Novelty-local/commit/f07bd8990b333bcaa0472b2e9542bfb81088d092)
+
+<details>
+<summary><b>これまでの詳しい更新内容と検証記録（2026年12月24日）</b></summary>
+
+### 2026年12月24日 — 既存の機能拡張とUI刷新
+
+**2026年12月24日 — 本棚をもっと自分らしく。聴きたいときに、すぐ聴けるように。**
+
+今回の更新では、文庫本のような本棚と読み上げ画面を整えたうえで、表紙のカスタマイズや音声の事前生成、保存データの管理を充実させました。すでにお使いの方も、新しく使い始める方も、以下から変更点と操作方法を確認できます。
+
+| 今回の主な改修 | 何ができるようになった？ |
+|---|---|
+| **表紙のカスタマイズ** | 画像検索で見つけた絵や端末の画像を、好きな本の表紙に設定 |
+| **最大30冊の表紙を連続設定（当時）** | 最近読んだ本・評価の高い本・最近追加した本から、順番に表紙を選ぶ |
+| **読み上げ音声の事前生成** | 30分・1時間・2時間・4時間分の VOICEVOX 音声を先に生成 |
+| **本棚・プレイヤーのデザイン刷新** | 明朝体、文庫の装丁、紙の色、深い墨色と真鍮色、広い画面への対応 |
+| **Web 小説の取り込み・保存管理** | URL の共有から作品を開く、ダウンロード間隔を調整、読んだ話の自動保存を切り替える |
+| **安定性の改善** | 文字を大きくしても操作しやすく、読み上げ速度や作品選択などの不具合を修正 |
+
+#### 1. 好きな絵で、自分だけの本棚に
+
+<table>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <a href="docs/novelty-local/images/updates/2026-12-24/cover-picker.png"><img src="docs/novelty-local/images/updates/2026-12-24/cover-picker.png" alt="表紙を変えるメニュー。ネットで探す、端末の画像から選ぶ、ブラウザーで探す" width="250"></a><br>
+      <b>好きな絵を表紙に</b><br>画像を選ぶだけで装丁を変更
+    </td>
+    <td width="50%" align="center" valign="top">
+      <a href="docs/novelty-local/images/updates/2026-12-24/cover-batch.png"><img src="docs/novelty-local/images/updates/2026-12-24/cover-batch.png" alt="表紙をまとめて選ぶ。最近読んだ本、評価の高い本、最近追加した本の候補を選べる画面" width="250"></a><br>
+      <b>表紙の連続設定</b><br>最大30冊を一度に選択
+    </td>
+  </tr>
+</table>
+
+**新機能：1タップで表紙を設定（Android）**
+
+1. ローカル本棚の作品を長押しして「表紙を変える」を選びます。Web 小説の場合は作品画面の右上のメニューから選びます。
+2. 「ネットで探す」を押すと、作品名と作者名を入力した画像検索がアプリ内で開きます。
+3. 気に入った画像を1回押すと、そのまま表紙に設定されます。
+
+端末に保存した画像から選ぶ方法は Windows でも利用できます。「元の表紙に戻す」で、アプリが自動生成した装丁に戻せます。設定した表紙は、本棚、再生画面、ミニプレイヤー、しおり、読書記録、通知に反映されます。
+
+**新機能：最大30冊の表紙をまとめて選ぶ（Android）**
+
+本棚の右上の︙から「表紙をまとめて選ぶ」を開きます。「最近読んだ本」「評価の高い本」「最近追加した本」のいずれかを選ぶと、表紙がまだ設定されていない本が最大30冊候補になります。1冊の表紙を選ぶと、自動で次の本に進みます。
+
+合う画像がなければ「とばす」、途中で終了したいときは「終わる」を選択できます。とばした作品は次回の候補から外れ、設定済みの表紙は残ります。
 
 > [!NOTE]
-> **[L4Ph/Novelty](https://github.com/L4Ph/Novelty) に、端末内テキストの本棚と読み上げを足した個人用のフォークです。**
-> 元の Novelty とは別物です。不具合は元のリポジトリに報告しないでください。元のリポジトリへ Pull Request は送りません。
+> 画像検索にはインターネット接続が必要です。選んだ画像は端末内に保存され、読書データのバックアップにも含まれます。画像の著作権に注意し、利用が認められた範囲でお楽しみください。
 
-- **権限**：下の「最小限の権限」に加えて、フォルダの取り込み（すべてのファイルへのアクセス）と、画面を消しても読み上げを続けるための権限を使います。
-- **声**：読み上げの声に **VOICEVOX:四国めたん・ずんだもん・春日部つむぎ・ナースロボ＿タイプＴ**（ほか追加した声） を使用しています。
-- **ライセンス**：元の Novelty と同じく非商用です。同梱物は [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)、本体は[下の「ライセンス」](#ライセンス)を見てください。
+#### 2. 聴く前に、音声を用意しておく
+
+<table>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <a href="docs/novelty-local/images/updates/2026-12-24/presynth.png"><img src="docs/novelty-local/images/updates/2026-12-24/presynth.png" alt="先に声を作っておく。30分、1時間、2時間、4時間の選択と、充電中だけ作る設定" width="250"></a><br>
+      <b>読み上げ音声の事前生成</b>
+    </td>
+    <td width="50%" align="center" valign="top">
+      <a href="docs/novelty-local/images/updates/2026-12-24/data-storage.png"><img src="docs/novelty-local/images/updates/2026-12-24/data-storage.png" alt="データとストレージ。バックアップ、自動保存、ダウンロード間隔の設定" width="250"></a><br>
+      <b>保存容量・ダウンロード管理</b>
+    </td>
+  </tr>
+</table>
+
+**新機能：VOICEVOX 音声を先に生成**
+
+通勤や移動中、音声が生成されるまで待つ時間を減らすため、聴く前に音声をまとめて作っておけます。
+
+- 「再生中」画面の「先に作る」から、**30分・1時間・2時間・4時間**を選択。
+- 現在の声、速度、配役、読み方の辞書で生成し、音声キャッシュに保存。
+- Android では充電中だけ生成する設定があり、画面を消しても処理を継続できます。読み上げ中や電池が熱いときは休止し、キャッシュ上限に近づけば停止します。
+- Windows ではアプリを開いている間に生成します。
+- Web 小説は、続きの話も読み込んで準備します。
+
+生成済みの音声を再利用できるため、準備を済ませた範囲は再生時の合成待ちが減ります。保存容量の目安は1時間あたり約165 MB（音声や設定によって変わります）。
+
+**改善：自動保存とダウンロードの間隔**
+
+「データとストレージ」から「読んだ話を自動で保存する」をオフにすると、以後は手動でダウンロードした話だけを保存する運用に切り替えられます。既に保存した話を一括削除する設定ではありません。
+
+また、Web 小説の一括ダウンロードは1話ごとに **1・2・3・5秒** の間隔を設定できるようになりました。サイトへの負担にも配慮しています。
+
+#### 3. Web 小説との連携を強化
+
+- **共有から開く（Android）**：ブラウザーなどから作品ページを共有し、「書音コネリで開く」を選ぶとアプリ内の作品画面を開けます。なろうの話のURLでは、その話まで開きます。
+- **年齢制限付きサイトの表示設定**：18歳以上の利用者が年齢確認のうえで有効にできる機能を追加。初期状態では無効です。無効に戻すと対象作品は各一覧から非表示になり、保存済みのデータは消去されません。
+- **作品の取得や表示を改善**：1話だけの連載を短編と誤判定して本文を開けなかった問題、カクヨムのダウンロード一覧で題名が番号になる問題、別作品が誤って開く場合がある問題を修正しました。
+- **ライブラリに追加する操作を明確化**：サイト自体への評価と混同しないよう、本棚への追加を分かりやすくしました。
+- **ヘルプ・アプリ情報を整備**：このフォークの解説書、配布先、ライセンスや同梱物への案内を更新しました。
+
+#### 4. 文庫本のような、新しい読書空間（2026年12月23日〜24日）
+
+<p align="center">
+  <a href="docs/novelty-local/images/updates/2026-12-24/desktop-library.png"><img src="docs/novelty-local/images/updates/2026-12-24/desktop-library.png" alt="広い画面に合わせた本棚。続きを聴くカードと最近追加した作品を横並びにし、その下に本を5列表示" width="850"></a><br>
+  <sub>PC向けの広い画面：再開カードと最近の本を横並びにし、一覧の表示領域を広く確保。</sub>
+</p>
+
+<table>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <a href="docs/novelty-local/images/updates/2026-12-24/library-dark.png"><img src="docs/novelty-local/images/updates/2026-12-24/library-dark.png" alt="本棚のダークモード。墨色の背景と落ち着いた色の文庫本の表紙" width="250"></a><br>
+      <b>落ち着いたダークモード</b>
+    </td>
+    <td width="50%" align="center" valign="top">
+      <a href="docs/novelty-local/images/updates/2026-12-24/large-text.png"><img src="docs/novelty-local/images/updates/2026-12-24/large-text.png" alt="文字を拡大したスマートフォン用本棚。横にスクロールするタブと拡大表示された作品情報" width="250"></a><br>
+      <b>文字を拡大しても使いやすい</b>
+    </td>
+  </tr>
+</table>
+
+- **作品ごとの装丁**：作者ごとの和の色に、作品名から決まる紙色・幾何学模様を組み合わせ、同じ作者の本も見分けやすくしました。明朝体の縦書き、控えめな影、背表紙を思わせる仕立てを採用。
+- **読書と朗読に合った配色**：ライトテーマは温かみのある紙色、ダークテーマは深い墨色。プレイヤーには真鍮を思わせる金色の操作ボタンを採用しました。
+- **本棚の見通し**：「続きを聴く」カードから再生を再開し、最近追加した本を横にスクロール。6列の高密度表示にも対応します。ローカルの検索とWeb小説の検索を分け、必要な操作だけを表示します。
+- **朗読画面**：作品名、著者、現在の文章、再生位置、残り時間、前後30秒の操作をひとつの画面に集約。一時停止中や停止中の状態も分かるようにしました。
+- **閲覧・読書記録・設定の統一**：紙色や余白、見出し、タグなどを整え、画面を切り替えても同じアプリとして使えるデザインにしました。
+- **スマートフォンとPCに対応**：狭い画面、大きな文字、広い画面で配置を調整。文字を拡大した場合はライブラリのタブを横にスクロールして選択できます。
+
+<p align="center">
+  <a href="docs/novelty-local/images/updates/2026-12-24/ranking-cards.png"><img src="docs/novelty-local/images/updates/2026-12-24/ranking-cards.png" alt="本棚に合わせた紙色のランキングカード。作品名、ジャンル、紹介文が並ぶ" width="280"></a><br>
+  <sub>「見つける」のランキングカードも紙色に統一し、作品を比較しやすく。</sub>
+</p>
+
+#### 5. 読み上げの操作と安定性を向上
+
+- 登場人物の名前を本文から検出する候補を増やし、台詞と地の文の読み分けを改善。
+- 変更前の速度で生成した先読みが残らないようにし、速度変更後は新しい速度で先読みを再開。
+- 再生中に変更した速さが、別の設定を変更したときに戻ってしまう不具合を修正。
+- スリープタイマーが満了した後に、古い停止予約の表示が残らないように改善。
+- 文字を大きくした場合も再生操作が押し出されにくいよう、表紙サイズと操作領域を調整。
+
+#### 検証・配布情報（当時のビルド）
+
+この更新記録の対象ビルド：[`e0898e7`（2026年12月24日配布）](https://github.com/SYSTEMA556/Novelty-local/commit/e0898e78b5f8bf9aa5b4de0d7650b3c604611f07)。
+
+| 検証項目 | 結果 |
+|---|---|
+| Flutter 静的解析 | 指摘 0 件 |
+| 通常の自動テスト | 756 件成功（画面生成 25 件は別途実行） |
+| 縦書きの自動テスト | 144 件成功 |
+| 画面レンダリング | 25 画面成功 |
+| Android APK | ビルド・配布成功 |
+| Windows 版 | ビルド・インストーラー／ZIP の配布成功 |
+
+[検証結果（GitHub Actions）](https://github.com/SYSTEMA556/Novelty-local/actions/runs/51517907032) ・ [画面生成結果](https://github.com/SYSTEMA556/Novelty-local/actions/runs/51517906956) ・ [全画面の画像](https://github.com/SYSTEMA556/Novelty-local/tree/cab08546d5aaa8ef6705018c1441b9a0bf82cbd4)
+
+<sub>掲載画像は対象ビルドの自動テストで生成した実装画面です。テストデータを使用しています。ビルド・自動テストの成功は、すべての端末での実機動作を保証するものではありません。</sub>
+
+> [!TIP]
+> 次のアップデートでも、この「最新アップデート」の先頭に日付・追加機能・改善点・操作手順を追記し、過去の更新記録を残していきます。より詳しい使い方は [解説書](docs/novelty-local/README.md)、最新の配布ファイルは [ダウンロードページ](https://github.com/SYSTEMA556/Novelty-local/releases/tag/apk-latest) から確認できます。
 
 ---
 
-## 元プロジェクト Novelty の紹介
+</details>
 
-[![DeepWiki](https://img.shields.io/badge/DeepWiki-L4Ph%2FNovelty-blue.svg?logo=data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACwAAAAyCAYAAAAnWDnqAAAAAXNSR0IArs4c6QAAA05JREFUaEPtmUtyEzEQhtWTQyQLHNak2AB7ZnyXZMEjXMGeK/AIi+QuHrMnbChYY7MIh8g01fJoopFb0uhhEqqcbWTp06/uv1saEDv4O3n3dV60RfP947Mm9/SQc0ICFQgzfc4CYZoTPAswgSJCCUJUnAAoRHOAUOcATwbmVLWdGoH//PB8mnKqScAhsD0kYP3j/Yt5LPQe2KvcXmGvRHcDnpxfL2zOYJ1mFwrryWTz0advv1Ut4CJgf5uhDuDj5eUcAUoahrdY/56ebRWeraTjMt/00Sh3UDtjgHtQNHwcRGOC98BJEAEymycmYcWwOprTgcB6VZ5JK5TAJ+fXGLBm3FDAmn6oPPjR4rKCAoJCal2eAiQp2x0vxTPB3ALO2CRkwmDy5WohzBDwSEFKRwPbknEggCPB/imwrycgxX2NzoMCHhPkDwqYMr9tRcP5qNrMZHkVnOjRMWwLCcr8ohBVb1OMjxLwGCvjTikrsBOiA6fNyCrm8V1rP93iVPpwaE+gO0SsWmPiXB+jikdf6SizrT5qKasx5j8ABbHpFTx+vFXp9EnYQmLx02h1QTTrl6eDqxLnGjporxl3NL3agEvXdT0WmEost648sQOYAeJS9Q7bfUVoMGnjo4AZdUMQku50McDcMWcBPvr0SzbTAFDfvJqwLzgxwATnCgnp4wDl6Aa+Ax283gghmj+vj7feE2KBBRMW3FzOpLOADl0Isb5587h/U4gGvkt5v60Z1VLG8BhYjbzRwyQZemwAd6cCR5/XFWLYZRIMpX39AR0tjaGGiGzLVyhse5C9RKC6ai42ppWPKiBagOvaYk8lO7DajerabOZP46Lby5wKjw1HCRx7p9sVMOWGzb/vA1hwiWc6jm3MvQDTogQkiqIhJV0nBQBTU+3okKCFDy9WwferkHjtxib7t3xIUQtHxnIwtx4mpg26/HfwVNVDb4oI9RHmx5WGelRVlrtiw43zboCLaxv46AZeB3IlTkwouebTr1y2NjSpHz68WNFjHvupy3q8TFn3Hos2IAk4Ju5dCo8B3wP7VPr/FGaKiG+T+v+TQqIrOqMTL1VdWV1DdmcbO8KXBz6esmYWYKPwDL5b5FA1a0hwapHiom0r/cKaoqr+27/XcrS5UwSMbQAAAABJRU5ErkJggg==)](https://deepwiki.com/L4Ph/Novelty)
+## ドキュメント
 
-[![Release](https://img.shields.io/badge/Download-%E3%83%80%E3%82%A6%E3%83%B3%E3%83%AD%E3%83%BC%E3%83%89-084887)](https://github.com/L4Ph/Novelty/releases/latest)
-[![Beta](https://img.shields.io/badge/Beta-%E5%8F%82%E5%8A%A0-0e34a0)](https://groups.google.com/g/novelty-app)
+| 内容 | リンク |
+|---|---|
+| 操作方法・詳しい機能一覧 | [ユーザーガイド](docs/novelty-local/README.md) |
+| 機能構成・データ保存・ビルド | [アーキテクチャ](docs/novelty-local/ARCHITECTURE.md) |
+| 最新版・配布状況 | [リリース](https://github.com/SYSTEMA556/Novelty-local/releases/tag/apk-latest) |
+| 不具合や提案 | [Issues](https://github.com/SYSTEMA556/Novelty-local/issues) |
+| 個人情報の扱い | [プライバシーポリシー](PRIVACY_POLICY.md) |
 
-**モダンで、シンプルに。そして透明性高く。**
+## 開発
 
-![縦書き読書画面](https://novelty.l4ph.moe/tategaki.webp)
-
-「小説家になろう」「カクヨム」の作品を読むためにゼロから再設計された、Flutter製のクロスプラットフォーム小説ビューアーです。
-
-## 概要
-
-Noveltyは、最高の読書体験を提供するために開発された、**小説家になろう・カクヨムに対応**したクライアントアプリケーションです。
-**オフラインファースト**の設計思想に基づき、ネットワーク接続が不安定な環境や圏外でも、保存されたライブラリからストレスなく読書を継続できます。
-
-サイト抽象レイヤー（`NovelSource` / `NovelSite`）により、なろう・カクヨムを同じ操作感で利用でき、
-将来のプロバイダ追加にも対応しています（[docs/architecture/multi_provider.md](docs/architecture/multi_provider.md)）。
-
-複雑な要求や機能を削ぎ落とし、読書に集中できるシンプルさを追求しながら、現代の読書スタイルに求められる必須機能を備えています。
-
-## 主な機能
-
-### 読書体験の追求
-*   **縦書き・横書きの完全対応**: 日本語の小説に最適な縦書き表示をサポートしています。好みに合わせて横書きへの切り替えも瞬時に行えます。
-*   **詳細なカスタマイズ**: フォントサイズ、フォントの種類、行間などを自由に調整し、自分だけの最適な読書環境を構築できます。
-
-### 快適な作品探索
-*   **ランキング機能**: なろう・カクヨムの**プロバイダ切替**に対応。各サイトのランキング種別（日間・週間・月間など）から人気の作品を簡単に見つけられます。
-*   **高度な検索**: キーワード、ジャンル、文字数、完結区分など、詳細な条件を指定して作品を検索可能です（なろう）。カクヨムはキーワード検索に対応しています。
-
-### ライブラリとデータ管理
-*   **オフライン閲覧**: 徹底したオフラインファースト設計により、作品を一度ダウンロードすれば、通信環境に依存せずいつでもどこでも読書を楽しめます。
-*   **閲覧履歴の自動同期**: 読書の進捗は自動的に記録され、どこまで読んだかを忘れることはありません。
-*   **バックアップと復元**: ライブラリや履歴データをファイルとしてエクスポート・インポートする機能を搭載しており、機種変更時も安心です。
-
-### プライバシーとセキュリティ
-*   **最小限の権限**: ユーザーのプライバシーを最大限尊重するため、**アプリケーションデータのバックアップおよび復元に必要なファイルアクセス権限以外、一切のデバイス権限（カメラ、位置情報、連絡先、マイクなど）を要求しません。**
-
-## 技術スタック
-
-本アプリケーションは、モダンで堅牢な技術選択に基づき開発されています。
-
-*   **Framework**: Flutter
-*   **Language**: Dart
-*   **State Management**: Riverpod
-*   **Routing**: GoRouter
-*   **Database**: Drift (SQLite)
-*   **API Client**: Dio
-*   **CI/CD**: GitHub Actions
-
-## 開発環境のセットアップ
-
-### 前提条件
-*   Flutter (stable channel)
-
-### インストール手順
-
-1.  **リポジトリのクローン**
-    ```bash
-    git clone https://github.com/L4Ph/Novelty.git
-    cd Novelty
-    ```
-
-
-2.  **依存関係のインストール**
-    ```bash
-    flutter pub get
-    ```
-
-3.  **コード生成の実行**
-    ```bash
-    dart run build_runner build -d
-    ```
-
-### アプリケーションの実行
+Flutter / Dart、Riverpod、GoRouter、Drift（SQLite）、Dio を使用。GitHub Actions でビルドとテストを行っています。
 
 ```bash
+git clone -b feat/local-text-file https://github.com/SYSTEMA556/Novelty-local.git
+cd Novelty-local
+flutter pub get
+dart run build_runner build -d
+flutter analyze
+flutter test
 flutter run
 ```
 
-## APIとドキュメント
+音声エンジンの同梱・配布用ビルドなど、プラットフォーム固有の手順は [設計メモ](docs/novelty-local/ARCHITECTURE.md) と CI の設定を参照してください。
 
-本プロジェクトが利用するAPIや、データ構造に関するドキュメントはリポジトリ内に含まれています。
+## このリポジトリについて
 
-*   なろう小説API (小説情報・ランキング)
-*   なろう小説HTML構造 (トップページ・本文ページ)
+書音コネリ（旧 Novelty-local）は、[L4Ph/Novelty](https://github.com/L4Ph/Novelty) にローカル本棚・朗読・読書記録などを加えた非公式の個人用フォークです。元プロジェクトの開発者に深く感謝します。本フォークへの不具合報告は [こちらの Issues](https://github.com/SYSTEMA556/Novelty-local/issues) へお願いします。
 
-## コントリビューション
-
-バグ報告、機能提案、プルリクエストなど、あらゆるコントリビューションを歓迎します。
+- 本棚の取り込みにファイルアクセス権限、読み上げ継続や進捗通知に必要な権限を使用します。詳細は[プライバシーポリシー](PRIVACY_POLICY.md)を参照。
+- 音声には **VOICEVOX:四国めたん・ずんだもん・春日部つむぎ・ナースロボ＿タイプＴ** などを使用します。追加音声にも個別の利用条件があります。
+- 元プロジェクトの機能・権利表記については [L4Ph/Novelty](https://github.com/L4Ph/Novelty) を参照してください。
 
 ## ライセンス
 
-*   **アプリケーション本体**: [PolyForm Noncommercial 1.0.0](./LICENSE)
-    *   非商用利用に限り、自由な再配布、改変を許可します。
-*   **packagesディレクトリ**: [MIT License](./packages/LICENSE)
-    *   商用利用を含む自由な利用が可能です。
+- アプリケーション本体：[PolyForm Noncommercial License 1.0.0](LICENSE)（非商用）
+- packages：[MIT License](packages/LICENSE)
+- 同梱物・音声・フォントなど：[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
 
----
-
-*「小説家になろう」は株式会社ヒナプロジェクトの登録商標です。本アプリは非公式のクライアントアプリです。*
+「小説家になろう」は株式会社ヒナプロジェクトの登録商標です。本アプリは各小説投稿サイト・VOICEVOX の公式アプリではありません。

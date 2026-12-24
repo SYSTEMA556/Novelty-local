@@ -321,7 +321,7 @@ class _AppWithSettings extends ConsumerWidget {
         final darkColorSchema = noveltyEditorialScheme(Brightness.dark);
 
         return MaterialApp.router(
-          title: 'Novelty',
+          title: '書音コネリ',
           locale: appLocale,
           supportedLocales: appSupportedLocales,
           localizationsDelegates: appLocalizationsDelegates,

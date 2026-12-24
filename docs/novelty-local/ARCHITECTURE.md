@@ -1,6 +1,6 @@
-# Novelty-local 設計メモ（開発者向け）
+# 書音コネリ 設計メモ（開発者向け）
 
-フォーク「Novelty-local」で足した部分の設計をまとめたものです。元の Novelty の設計は
+フォーク「書音コネリ」で足した部分の設計をまとめたものです。元の Novelty の設計は
 [docs/architecture/](../architecture/) と [docs/adr/](../adr/)、用語は [CONTEXT.md](../../CONTEXT.md) を見てください。
 利用者向けのやさしい解説は [README.md](README.md) にあります。
 

@@ -1,5 +1,5 @@
 name: novelty
-description: "A new Flutter project."
+description: "書音コネリ (Shoon Koneri) — 読書・朗読アプリ"
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: "none" # Remove this line if you wish to publish to pub.dev
@@ -91,6 +91,7 @@ dev_dependencies:
 flutter:
   assets:
     - assets/app_icon/base.svg
+    - assets/app_icon/shoon.png
     - assets/fonts/OFL.txt
     - assets/dict/readings.tsv.gz
   # The following line ensures that the Material Icons font is

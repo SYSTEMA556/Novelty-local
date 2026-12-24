@@ -101,7 +101,7 @@ class ReadAloudMedia {
         id: 'now-reading',
         title: controller.mediaTitle ?? '読み上げ',
         artist: controller.mediaSubtitle,
-        album: 'Novelty',
+        album: '書音コネリ',
         // 選んだ表紙の絵があれば、通知・ロック画面・車の画面にも出す
         artUri: CustomCovers.of(controller.dictionaryScope)?.uri,
       ),

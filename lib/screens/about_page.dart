@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// "アプリについて"ページのウィジェット。
@@ -35,15 +34,27 @@ class _AboutPageState extends State<AboutPage> {
         children: [
           const SizedBox(height: 32),
           Center(
-            child: SvgPicture.asset(
-              'assets/app_icon/base.svg',
-              width: 100,
-              height: 100,
-              colorFilter: ColorFilter.mode(
-                Theme.of(context).colorScheme.primary,
-                BlendMode.srcIn,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(24),
+              child: Image.asset(
+                'assets/app_icon/shoon.png',
+                width: 112,
+                height: 112,
+                semanticLabel: '書音コネリのアイコン',
               ),
             ),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            '書音コネリ',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.headlineSmall,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Shoon Koneri',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyMedium,
           ),
           const SizedBox(height: 32),
           ListTile(
@@ -79,7 +90,7 @@ class _AboutPageState extends State<AboutPage> {
             onTap: () {
               showLicensePage(
                 context: context,
-                applicationName: 'Novelty',
+                applicationName: '書音コネリ',
                 applicationLegalese: '© ${DateTime.now().year} L4Ph',
               );
             },
