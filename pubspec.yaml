@@ -92,6 +92,7 @@ flutter:
   assets:
     - assets/app_icon/base.svg
     - assets/app_icon/shoon.png
+    - assets/koneri_secrets/
     - assets/fonts/OFL.txt
     - assets/dict/readings.tsv.gz
   # The following line ensures that the Material Icons font is

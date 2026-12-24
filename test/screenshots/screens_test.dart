@@ -21,6 +21,10 @@ import 'package:novelty/covers/cover_batch_sheet.dart';
 import 'package:novelty/covers/cover_sheet.dart';
 import 'package:novelty/covers/custom_covers.dart';
 import 'package:novelty/database/database.dart';
+import 'package:novelty/koneri_secrets/koneri_card.dart';
+import 'package:novelty/koneri_secrets/koneri_dialog.dart';
+import 'package:novelty/koneri_secrets/koneri_loading.dart';
+import 'package:novelty/koneri_secrets/koneri_secrets.dart';
 import 'package:novelty/local_library/data/local_library_models.dart';
 import 'package:novelty/local_library/data/local_library_store.dart';
 import 'package:novelty/local_library/meta/kanji_reader.dart';
@@ -745,6 +749,58 @@ void main() {
       },
     );
     CustomCovers.files.value = const {};
+  });
+
+  for (final (name, size, scale, text) in [
+    ('28_koneri', const Size(393, 852), 1.0, 0),
+    ('29_koneri_wide', const Size(852, 393), 1.0, 20),
+    ('30_koneri_large_text', const Size(360, 640), 2.0, 20),
+  ]) {
+    screen('コネリちゃんのヒミツ $name', (tester) async {
+      await shoot(
+        tester,
+        name,
+        const LibraryPage(),
+        logicalSize: size,
+        textScale: scale,
+        then: (t) async {
+          const all = KoneriSecrets.builtIn;
+          await t.runAsync(() => KoneriSecrets.replace([all[text]]));
+          await t.tap(find.byType(KoneriButton).first);
+          await t.pump();
+          await t.pump(const Duration(milliseconds: 500));
+        },
+      );
+      KoneriSecrets.reset();
+      koneriDialogOpen.value = false;
+    });
+  }
+
+  screen('読み込み中のコネリちゃん', (tester) async {
+    await shoot(
+      tester,
+      '31_koneri_loading',
+      const Scaffold(body: KoneriLoading()),
+    );
+  });
+
+  screen('10種類の表情', (tester) async {
+    await shoot(
+      tester,
+      '32_koneri_faces',
+      Scaffold(
+        body: Center(
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final face in KoneriExpression.values)
+                KoneriPortrait(expression: face, size: 112),
+            ],
+          ),
+        ),
+      ),
+    );
   });
 
   screen('データとストレージ', (tester) async {

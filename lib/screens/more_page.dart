@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:novelty/domain/search_state.dart';
+import 'package:novelty/koneri_secrets/koneri_dialog.dart';
 import 'package:novelty/router/router.dart';
 import 'package:novelty/theme/novelty_design.dart';
 import 'package:novelty/utils/settings_provider.dart';
@@ -39,13 +40,16 @@ class _MorePageState extends ConsumerState<MorePage> {
               ),
               child: Row(
                 children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(NoveltyRadius.m),
-                    child: Image.asset(
-                      'assets/app_icon/shoon.png',
-                      width: 52,
-                      height: 52,
-                      cacheWidth: 208,
+                  // 押すと、コネリちゃんのヒミツ
+                  KoneriButton(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(NoveltyRadius.m),
+                      child: Image.asset(
+                        'assets/app_icon/shoon.png',
+                        width: 52,
+                        height: 52,
+                        cacheWidth: 208,
+                      ),
                     ),
                   ),
                   const SizedBox(width: NoveltySpace.l),

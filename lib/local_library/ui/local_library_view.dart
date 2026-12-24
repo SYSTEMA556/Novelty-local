@@ -13,6 +13,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:novelty/covers/cover_batch_sheet.dart';
 import 'package:novelty/covers/cover_sheet.dart';
 import 'package:novelty/covers/custom_covers.dart';
+import 'package:novelty/koneri_secrets/koneri_loading.dart';
 import 'package:novelty/local_library/data/local_library_models.dart';
 import 'package:novelty/local_library/data/local_library_providers.dart';
 import 'package:novelty/local_library/meta/author_profiles.dart';
@@ -557,7 +558,7 @@ class LocalLibraryView extends HookConsumerWidget {
         toolbar,
         Expanded(
           child: worksAsync.when(
-            loading: () => const Center(child: CircularProgressIndicator()),
+            loading: () => const KoneriLoading(),
             error: (e, _) => Center(child: Text('読み込めませんでした: $e')),
             data: (all) {
               if (all.isEmpty) {

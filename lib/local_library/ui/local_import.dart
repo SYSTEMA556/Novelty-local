@@ -10,6 +10,7 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:novelty/koneri_secrets/koneri_loading.dart';
 import 'package:novelty/local_library/data/local_library_models.dart';
 import 'package:novelty/local_library/data/local_library_providers.dart';
 import 'package:novelty/local_library/import/folder_scan.dart';
@@ -309,6 +310,9 @@ Future<void> _runWithProgress(
                   LinearProgressIndicator(value: total == 0 ? 0 : done / total),
                   const SizedBox(height: 12),
                   Text('$done / $total $unit'),
+                  const SizedBox(height: 12),
+                  // 待つ間のひとこと（フォークで追加）
+                  const KoneriLoadingCard(),
                 ],
               );
             },

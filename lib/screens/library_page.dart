@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:novelty/bookmarks/ui/pins_tab.dart';
 import 'package:novelty/database/database.dart';
 import 'package:novelty/domain/library_filter_state.dart';
+import 'package:novelty/koneri_secrets/koneri_dialog.dart';
+import 'package:novelty/koneri_secrets/koneri_loading.dart';
 import 'package:novelty/local_library/ui/local_library_view.dart';
 import 'package:novelty/models/novel_info_extension.dart';
 import 'package:novelty/models/novel_search_query.dart';
@@ -193,7 +195,7 @@ class LibraryPage extends ConsumerWidget {
                           );
                         },
                         loading: () =>
-                            const Center(child: CircularProgressIndicator()),
+                            const KoneriLoading(),
                         error: (err, stack) =>
                             Center(child: Text('Error: $err')),
                       ),
@@ -256,7 +258,8 @@ class LibraryPage extends ConsumerWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  actions: webTab ? [
+                  actions: [
+                    if (webTab) ...[
                     if (!showSiteText)
                       PopupMenuButton<String>(
                         tooltip: 'サイトを選択（'
@@ -318,7 +321,11 @@ class LibraryPage extends ConsumerWidget {
                       tooltip: 'Web小説を絞り込む',
                       onPressed: showFilterSheet,
                     ),
-                  ] : null,
+                    ],
+                    // コネリちゃんのヒミツ（フォークで追加）
+                    const KoneriButton(),
+                    const SizedBox(width: NoveltySpace.xs),
+                  ],
                 ),
                 body: child,
               );

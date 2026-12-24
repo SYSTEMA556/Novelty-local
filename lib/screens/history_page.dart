@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:novelty/database/database.dart';
+import 'package:novelty/koneri_secrets/koneri_dialog.dart';
 import 'package:novelty/local_library/ui/local_bookmarks_page.dart';
 import 'package:novelty/repositories/novel_repository.dart';
 import 'package:novelty/router/router.dart';
@@ -25,6 +26,7 @@ class HistoryPage extends ConsumerWidget {
       child: Scaffold(
       appBar: AppBar(
         title: const Text('履歴'),
+        actions: const [KoneriButton(), SizedBox(width: 4)],
         // Web小説とローカル作品の履歴をタブで切り替える
         bottom: const TabBar(
           tabs: [

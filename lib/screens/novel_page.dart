@@ -5,6 +5,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:narou_parser/narou_parser.dart';
 import 'package:novelty/bookmarks/ui/pinned_bookmarks_sheet.dart';
+import 'package:novelty/koneri_secrets/koneri_loading.dart';
 import 'package:novelty/models/episode.dart';
 import 'package:novelty/models/novel_info.dart';
 import 'package:novelty/read_aloud/playlist/playlist_player.dart';
@@ -626,7 +627,7 @@ class NovelPage extends HookConsumerWidget {
           },
           loading: () => Scaffold(
             appBar: AppBar(),
-            body: const Center(child: CircularProgressIndicator()),
+            body: const KoneriLoading(),
           ),
           error: (e, s) => Scaffold(
             appBar: AppBar(),
@@ -636,7 +637,7 @@ class NovelPage extends HookConsumerWidget {
       },
       loading: () => Scaffold(
         appBar: AppBar(),
-        body: const Center(child: CircularProgressIndicator()),
+        body: const KoneriLoading(),
       ),
       error: (e, s) => Scaffold(
         appBar: AppBar(),

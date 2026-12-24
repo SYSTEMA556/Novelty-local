@@ -8,6 +8,8 @@ import 'package:novelty/covers/custom_covers.dart';
 import 'package:novelty/database/database.dart';
 import 'package:novelty/database/database_initialization.dart';
 import 'package:novelty/database/database_maintenance.dart';
+import 'package:novelty/koneri_secrets/koneri_secrets.dart';
+import 'package:novelty/koneri_secrets/koneri_sync.dart';
 import 'package:novelty/local_library/meta/kanji_reader.dart';
 import 'package:novelty/read_aloud/pronunciation/reading_dictionary.dart';
 import 'package:novelty/read_aloud/read_aloud_media.dart';
@@ -45,6 +47,9 @@ Future<void> main() async {
   } on Object catch (error) {
     debugPrint('選んだ表紙を読み込めませんでした: $error');
   }
+
+  // コネリちゃんのヒミツ。起動は待たせない
+  unawaited(KoneriSecrets.load());
 
   runApp(
     const ProviderScope(
@@ -335,7 +340,9 @@ class _AppWithSettings extends ConsumerWidget {
           routerConfig: router,
           builder: (context, child) => ImportSwapResultHandler(
             child: DatabaseMaintenanceOverlay(
-              child: NetworkFallbackSnackbar(child: child!),
+              child: KoneriSyncHost(
+                child: NetworkFallbackSnackbar(child: child!),
+              ),
             ),
           ),
         );

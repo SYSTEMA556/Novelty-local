@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:narou_parser/narou_parser.dart';
+import 'package:novelty/koneri_secrets/koneri_loading.dart';
 import 'package:novelty/local_library/data/local_library_models.dart';
 import 'package:novelty/local_library/data/local_library_providers.dart';
 import 'package:novelty/local_library/ui/local_text_reader_page.dart';
@@ -173,7 +174,7 @@ class LocalWorkReaderPage extends HookConsumerWidget {
       );
     }
     if (current == null) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return const Scaffold(body: KoneriLoading());
     }
     return LocalTextReaderPage(
       // 作品が替わったら、しおり・表示位置を新しく作り直す
