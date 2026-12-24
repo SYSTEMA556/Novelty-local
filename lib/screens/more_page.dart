@@ -177,7 +177,7 @@ class _MorePageState extends ConsumerState<MorePage> {
       title: '成人向け（18歳以上）',
       children: [
         SettingsSwitchTile(
-          icon: Icons.no_adult_content,
+          icon: Icons.eighteen_up_rating_outlined,
           color: const Color(0xFF8E2A4B),
           title: '成人向けサイトを使う',
           subtitle: 'ノクターン・ムーンライト・ミッドナイトノベルズ',
@@ -252,7 +252,7 @@ class _AdultConfirmDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      icon: const Icon(Icons.no_adult_content),
+      icon: const Icon(Icons.eighteen_up_rating_outlined),
       title: const Text('18歳以上ですか？'),
       content: const Text(
         'ここから先のサイトには、18歳未満の方が見てはいけない作品が含まれます。\n\n'
