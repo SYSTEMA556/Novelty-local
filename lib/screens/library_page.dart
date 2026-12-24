@@ -19,6 +19,7 @@ import 'package:novelty/sites/novel_site_registry.dart';
 import 'package:novelty/sites/novel_source.dart';
 import 'package:novelty/theme/novelty_design.dart';
 import 'package:novelty/widgets/app_bar_source_dropdown.dart';
+import 'package:novelty/widgets/edge_scrollbar.dart';
 import 'package:novelty/widgets/novel_list_tile.dart';
 import 'package:novelty/widgets/ranking_filter_sheet.dart';
 import 'package:novelty/widgets/search_modal.dart';
@@ -137,61 +138,66 @@ class LibraryPage extends ConsumerWidget {
                               ),
                             );
                           }
-                          return ListView.builder(
-                            itemCount: novels.length,
-                            itemBuilder: (context, index) {
-                              final novel = novels[index];
+                          return EdgeScrollbar(
+                            builder: (context, controller) => ListView.builder(
+                              controller: controller,
+                              itemCount: novels.length,
+                              itemBuilder: (context, index) {
+                                final novel = novels[index];
 
-                              // NovelListTileを使用するため、NovelInfoに変換
-                              final novelData = novel.toModel();
+                                // NovelListTileを使用するため、NovelInfoに変換
+                                final novelData = novel.toModel();
 
-                              return NovelListTile(
-                                item: novelData,
-                                onLongPress: () {
-                                  unawaited(
-                                    showDialog<void>(
-                                      context: context,
-                                      builder: (context) => AlertDialog(
-                                        title: const Text('削除の確認'),
-                                        content: Text(
-                                          '"${novel.title}"をライブラリから削除しますか？',
-                                        ),
-                                        actions: [
-                                          TextButton(
-                                            onPressed: () =>
-                                                Navigator.pop(context),
-                                            child: const Text('キャンセル'),
+                                return NovelListTile(
+                                  item: novelData,
+                                  onLongPress: () {
+                                    unawaited(
+                                      showDialog<void>(
+                                        context: context,
+                                        builder: (context) => AlertDialog(
+                                          title: const Text('削除の確認'),
+                                          content: Text(
+                                            '"${novel.title}"をライブラリから削除しますか？',
                                           ),
-                                          TextButton(
-                                            onPressed: () async {
-                                              await ref
-                                                  .read(novelRepositoryProvider)
-                                                  .removeFromLibrary(
-                                                    novel.source,
-                                                    novel.workId,
-                                                  );
-                                              if (context.mounted) {
-                                                Navigator.pop(context);
-                                                ScaffoldMessenger.of(
-                                                  context,
-                                                ).showSnackBar(
-                                                  const SnackBar(
-                                                    content: Text(
-                                                      'ライブラリから削除しました',
+                                          actions: [
+                                            TextButton(
+                                              onPressed: () =>
+                                                  Navigator.pop(context),
+                                              child: const Text('キャンセル'),
+                                            ),
+                                            TextButton(
+                                              onPressed: () async {
+                                                await ref
+                                                    .read(
+                                                      novelRepositoryProvider,
+                                                    )
+                                                    .removeFromLibrary(
+                                                      novel.source,
+                                                      novel.workId,
+                                                    );
+                                                if (context.mounted) {
+                                                  Navigator.pop(context);
+                                                  ScaffoldMessenger.of(
+                                                    context,
+                                                  ).showSnackBar(
+                                                    const SnackBar(
+                                                      content: Text(
+                                                        'ライブラリから削除しました',
+                                                      ),
                                                     ),
-                                                  ),
-                                                );
-                                              }
-                                            },
-                                            child: const Text('削除'),
-                                          ),
-                                        ],
+                                                  );
+                                                }
+                                              },
+                                              child: const Text('削除'),
+                                            ),
+                                          ],
+                                        ),
                                       ),
-                                    ),
-                                  );
-                                },
-                              );
-                            },
+                                    );
+                                  },
+                                );
+                              },
+                            ),
                           );
                         },
                         loading: () =>

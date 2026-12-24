@@ -17,7 +17,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:narou_parser/narou_parser.dart';
 import 'package:novelty/aozora/aozora_catalog.dart';
-import 'package:novelty/aozora/aozora_page.dart';
 import 'package:novelty/bookmarks/ui/pins_tab.dart';
 import 'package:novelty/covers/cover_batch.dart';
 import 'package:novelty/covers/cover_batch_sheet.dart';
@@ -46,6 +45,7 @@ import 'package:novelty/read_aloud/voicevox/voicevox_models.dart';
 import 'package:novelty/reading_records/reading_journal.dart';
 import 'package:novelty/reading_records/ui/reading_record_tab.dart';
 import 'package:novelty/screens/data_storage_page.dart';
+import 'package:novelty/screens/explore_page.dart';
 import 'package:novelty/screens/library_page.dart';
 import 'package:novelty/screens/more_page.dart';
 import 'package:novelty/screens/settings/reader_settings_page.dart';
@@ -343,6 +343,30 @@ void main() {
       prefs: grid,
       verifyLocalTab: true,
       then: (t) => tab(t, 'ローカル'),
+    );
+  });
+
+  screen('本棚（追加順）', (tester) async {
+    await shoot(
+      tester,
+      '35_library_added',
+      const LibraryPage(),
+      prefs: grid,
+      then: (t) async {
+        await tab(t, 'ローカル');
+        for (var i = 0; i < 12; i++) {
+          await t.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 300)),
+          );
+          await t.pump(const Duration(milliseconds: 300));
+        }
+        await t.tap(find.byTooltip('並び替え'));
+        await t.pump();
+        await t.pump(const Duration(seconds: 1));
+        await t.tap(find.text('追加順').last);
+        await t.pump();
+        await t.pump(const Duration(seconds: 1));
+      },
     );
   });
 
@@ -816,7 +840,10 @@ void main() {
     );
   });
 
-  for (final (name, query) in [('33_aozora', ''), ('34_aozora_search', '漱石')]) {
+  for (final (name, kana) in [
+    ('33_aozora', false),
+    ('34_aozora_title', true),
+  ]) {
     screen('青空文庫 $name', (tester) async {
       AozoraWork work(
         String id,
@@ -843,18 +870,34 @@ void main() {
           work('5', '夢十夜', '夏目漱石', writing: '旧字旧仮名'),
           work('6', '走れメロス', '太宰治'),
           work('7', '山月記', '中島敦'),
+          for (var i = 8; i < 60; i++)
+            work('$i', '${'あかさたなはまやらわ'[i % 10]}の話 $i', '作者'),
         ], fetchedAt: DateTime.now()),
       );
       await shoot(
         tester,
         name,
-        const AozoraPage(),
-        then: query.isEmpty
-            ? null
-            : (t) async {
-                await t.enterText(find.byType(TextField), query);
-                await t.pump();
-              },
+        const ExplorePage(),
+        then: (t) async {
+          await t.tap(find.byKey(const Key('app_bar_source_dropdown')));
+          await t.pump(const Duration(seconds: 1));
+          await t.tap(find.text('青空文庫').last);
+          await t.pump(const Duration(seconds: 1));
+          for (var i = 0; i < 4; i++) {
+            await t.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 300)),
+            );
+            await t.pump(const Duration(milliseconds: 300));
+          }
+          if (kana) {
+            await t.tap(find.byTooltip('並び替え'));
+            await t.pump();
+            await t.pump(const Duration(seconds: 1));
+            await t.tap(find.text('作品名順').last);
+            await t.pump();
+            await t.pump(const Duration(seconds: 1));
+          }
+        },
       );
     });
   }

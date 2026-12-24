@@ -34,6 +34,27 @@ void main() {
       expect(find.byIcon(Icons.public), findsNothing);
     });
 
+    testWidgets('幅が足りなくても、はみ出さない', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 90,
+                child: AppBarSourceDropdown(
+                  sources: NovelSource.values,
+                  selected: NovelSource.narou,
+                  onChanged: (_) {},
+                  onAozora: () {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('サイトを切り替えるとonChangedが呼ばれる', (tester) async {
       NovelSource? changed;
       await tester.pumpWidget(buildSubject(onChanged: (s) => changed = s));

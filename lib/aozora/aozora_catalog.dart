@@ -9,6 +9,7 @@ import 'dart:io';
 
 import 'package:archive/archive.dart';
 import 'package:flutter/foundation.dart';
+import 'package:novelty/local_library/meta/kana_index.dart';
 
 /// 青空文庫の1作品。
 @immutable
@@ -97,11 +98,67 @@ class AozoraWork {
   /// 本棚でのファイル名（同じ作品を二重に入れない目印）。
   String get fileName => 'aozora_$id.txt';
 
+  /// 作品名のよみがな（無ければ作品名）。
+  String get titleSortText => titleReading.isEmpty ? title : titleReading;
+
+  /// 作者のよみがな（無ければ作者名）。
+  String get authorSortText => authorReading.isEmpty ? author : authorReading;
+
   late final String _titleKey = aozoraSearchKey('$title$subtitle');
   late final String _readingKey = aozoraSearchKey(titleReading);
   late final String _peopleKey = aozoraSearchKey(
     '$author $authorReading $translator',
   );
+}
+
+/// 青空文庫の一覧の並び順。
+enum AozoraSort {
+  /// 新しく公開された順（探しているときは、題名の合い方が近い順）。
+  newest('新しい順'),
+
+  /// 作品名のよみがな順。
+  title('作品名順'),
+
+  /// 作者のよみがな順。
+  author('作者順');
+
+  const AozoraSort(this.label);
+
+  /// 表示名。
+  final String label;
+
+  /// [work] の、右端の索引の見出し（よみがな順でなければ空）。
+  String indexOf(AozoraWork work) => switch (this) {
+    AozoraSort.newest => '',
+    AozoraSort.title => KanaIndex.labelOf(work.titleSortText),
+    AozoraSort.author =>
+      work.author.isEmpty
+          ? KanaIndex.unknownLabel
+          : KanaIndex.labelOf(work.authorSortText),
+  };
+
+  /// [works] をこの順に並べる。
+  List<AozoraWork> apply(List<AozoraWork> works) {
+    if (this == AozoraSort.newest) return works;
+    // 比べるたびに作ると遅いので、鍵は先に1回だけ作る
+    final keyed = [
+      for (final work in works)
+        (
+          order: KanaIndex.orderOf(indexOf(work)),
+          author: this == AozoraSort.author
+              ? KanaIndex.sortKey(work.authorSortText)
+              : '',
+          title: KanaIndex.sortKey(work.titleSortText),
+          work: work,
+        ),
+    ]..sort((a, b) {
+      final byLabel = a.order.compareTo(b.order);
+      if (byLabel != 0) return byLabel;
+      final byAuthor = a.author.compareTo(b.author);
+      return byAuthor != 0 ? byAuthor : a.title.compareTo(b.title);
+    });
+    return [for (final k in keyed) k.work];
+  }
 }
 
 /// 作品の一覧。

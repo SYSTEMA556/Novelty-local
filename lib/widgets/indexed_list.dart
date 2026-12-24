@@ -3,12 +3,14 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:novelty/widgets/edge_scrollbar.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 
 /// 右端にインデックス（#・A〜Z・あ〜わ など）を表示するリスト。
 ///
 /// 見出しをタップ、または指でなぞると、その見出しの先頭の項目へ飛ぶ。
 /// なぞっている間は画面中央に見出しを大きく表示する。
+/// 見出しを出さない並び順では、代わりに文字の無いバーを出す。
 class IndexedList extends HookWidget {
   /// コンストラクタ。
   const IndexedList({
@@ -41,15 +43,17 @@ class IndexedList extends HookWidget {
   @override
   Widget build(BuildContext context) {
     final controller = useMemoized(ItemScrollController.new);
+    final positions = useMemoized(ItemPositionsListener.create);
 
     // 見出し → その見出しの最初の項目の位置
     final firstIndex = useMemoized(() {
       final map = <String, int>{};
+      if (!showIndex) return map;
       for (var i = 0; i < itemCount; i++) {
         map.putIfAbsent(labelOf(i), () => i);
       }
       return map;
-    }, [itemCount, labelOf]);
+    }, [itemCount, labelOf, showIndex]);
     final labels = firstIndex.keys.toList();
     final hasIndex = showIndex && labels.length > 1;
     final active = useState<String?>(null);
@@ -69,15 +73,30 @@ class IndexedList extends HookWidget {
 
     return Stack(
       children: [
-        ScrollablePositionedList.builder(
-          itemCount: itemCount + offset,
-          itemBuilder: (context, index) => headerWidget != null && index == 0
-              ? headerWidget
-              : itemBuilder(context, index - offset),
-          itemScrollController: controller,
-          // インデックスと項目が重ならないよう右側を空ける
-          padding: EdgeInsets.only(right: hasIndex ? barWidth : 0),
+        ScrollConfiguration(
+          // Windows で、標準のバーと二重にしない
+          behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+          child: ScrollablePositionedList.builder(
+            itemCount: itemCount + offset,
+            itemBuilder: (context, index) => headerWidget != null && index == 0
+                ? headerWidget
+                : itemBuilder(context, index - offset),
+            itemScrollController: controller,
+            itemPositionsListener: positions,
+            // インデックスやバーと項目が重ならないよう右側を空ける
+            padding: EdgeInsets.only(
+              right: hasIndex ? barWidth : EdgeBar.gutter,
+            ),
+          ),
         ),
+        if (!hasIndex)
+          Positioned.fill(
+            child: PositionedListBar(
+              itemCount: itemCount + offset,
+              controller: controller,
+              positions: positions,
+            ),
+          ),
         if (hasIndex)
           Positioned(
             top: 0,

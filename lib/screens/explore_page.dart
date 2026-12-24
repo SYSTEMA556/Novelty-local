@@ -33,6 +33,9 @@ class ExplorePage extends ConsumerStatefulWidget {
 class _ExplorePageState extends ConsumerState<ExplorePage>
     with TickerProviderStateMixin {
   NovelSource _source = NovelSource.narou;
+
+  // 青空文庫を見ているか（フォークで追加）
+  bool _aozora = false;
   late TabController _tabController;
   NovelSearchQuery _searchQuery = const NovelSearchQuery();
   late final VoidCallback _tabListener;
@@ -71,6 +74,7 @@ class _ExplorePageState extends ConsumerState<ExplorePage>
 
   /// プロバイダを切り替える。
   void _switchSource(NovelSource source) {
+    if (_aozora) setState(() => _aozora = false);
     if (source == _source) {
       return;
     }
@@ -161,6 +165,7 @@ class _ExplorePageState extends ConsumerState<ExplorePage>
     final cardView =
         ref.watch(settingsProvider.select((s) => s.value?.rankingCardView)) ??
         false;
+    final showAozora = _aozora && !searchState.isSearching;
     return PopScope(
       canPop: !searchState.isSearching,
       onPopInvokedWithResult: (didPop, _) {
@@ -187,45 +192,49 @@ class _ExplorePageState extends ConsumerState<ExplorePage>
                           _switchSource(source);
                         }
                       },
+                      aozoraSelected: _aozora,
+                      onAozora: () => setState(() => _aozora = true),
                     ),
                   ),
                 ),
             ],
           ),
-          actions: [
-            if (searchState.isSearching)
-              IconButton(
-                icon: const Icon(Icons.clear),
-                onPressed: () {
-                  ref.read(searchStateProvider.notifier).reset();
-                },
-              ),
-            IconButton(
-              icon: const Icon(Icons.search),
-              onPressed: isOfflineMode
-                  ? () => _showOfflineDisabledSnackBar(context)
-                  : _showSearchModal,
-            ),
-            // ランキングのカード表示⇔一覧表示（フォークで追加）
-            if (!searchState.isSearching)
-              IconButton(
-                icon: Icon(cardView ? Icons.view_list : Icons.grid_view),
-                tooltip: cardView ? '一覧で表示' : 'カードで表示',
-                onPressed: () => unawaited(
-                  ref
-                      .read(settingsProvider.notifier)
-                      .setRankingCardView(enabled: !cardView),
-                ),
-              ),
-            if (!searchState.isSearching)
-              IconButton(
-                icon: const Icon(Icons.filter_list),
-                onPressed: isOfflineMode
-                    ? () => _showOfflineDisabledSnackBar(context)
-                    : _showRankingFilterDialog,
-              ),
-          ],
-          bottom: searchState.isSearching
+          actions: showAozora
+              ? const [AozoraRefreshButton()]
+              : [
+                  if (searchState.isSearching)
+                    IconButton(
+                      icon: const Icon(Icons.clear),
+                      onPressed: () {
+                        ref.read(searchStateProvider.notifier).reset();
+                      },
+                    ),
+                  IconButton(
+                    icon: const Icon(Icons.search),
+                    onPressed: isOfflineMode
+                        ? () => _showOfflineDisabledSnackBar(context)
+                        : _showSearchModal,
+                  ),
+                  // ランキングのカード表示⇔一覧表示（フォークで追加）
+                  if (!searchState.isSearching)
+                    IconButton(
+                      icon: Icon(cardView ? Icons.view_list : Icons.grid_view),
+                      tooltip: cardView ? '一覧で表示' : 'カードで表示',
+                      onPressed: () => unawaited(
+                        ref
+                            .read(settingsProvider.notifier)
+                            .setRankingCardView(enabled: !cardView),
+                      ),
+                    ),
+                  if (!searchState.isSearching)
+                    IconButton(
+                      icon: const Icon(Icons.filter_list),
+                      onPressed: isOfflineMode
+                          ? () => _showOfflineDisabledSnackBar(context)
+                          : _showRankingFilterDialog,
+                    ),
+                ],
+          bottom: searchState.isSearching || showAozora
               ? null
               : PreferredSize(
                   preferredSize: const Size.fromHeight(48),
@@ -244,28 +253,21 @@ class _ExplorePageState extends ConsumerState<ExplorePage>
                   : _EnrichedSearchResults(
                       onModifySearch: _showSearchModal,
                     )
-            : Column(
+            : showAozora
+            ? const AozoraBrowser()
+            : isOfflineMode
+            ? const _OfflineExploreBody()
+            : TabBarView(
+                controller: _tabController,
                 children: [
-                  // 青空文庫（フォークで追加）
-                  const AozoraEntryTile(),
-                  const Divider(height: 1),
-                  Expanded(
-                    child: isOfflineMode
-                        ? const _OfflineExploreBody()
-                        : TabBarView(
-                            controller: _tabController,
-                            children: [
-                              for (final type in _rankingTypes)
-                                RankingList(
-                                  source: _source,
-                                  rankingType: type.id,
-                                  key: PageStorageKey<String>(
-                                    '${_source.dbId}_${type.id}',
-                                  ),
-                                ),
-                            ],
-                          ),
-                  ),
+                  for (final type in _rankingTypes)
+                    RankingList(
+                      source: _source,
+                      rankingType: type.id,
+                      key: PageStorageKey<String>(
+                        '${_source.dbId}_${type.id}',
+                      ),
+                    ),
                 ],
               ),
       ),

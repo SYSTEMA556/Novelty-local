@@ -13,6 +13,8 @@ class AppBarSourceDropdown extends StatelessWidget {
     required this.selected,
     required this.onChanged,
     this.allLabel,
+    this.onAozora,
+    this.aozoraSelected = false,
     super.key,
   });
 
@@ -34,26 +36,47 @@ class AppBarSourceDropdown extends StatelessWidget {
   /// 指定した場合のみ、先頭に「すべて」(値は `null`)の選択肢が追加される。
   final String? allLabel;
 
+  /// 「青空文庫」が選ばれたとき（渡した場合だけ選択肢に出る）。フォークで追加。
+  ///
+  /// 青空文庫は端末の中の一覧から探すので、[NovelSource] とは別に扱う。
+  final VoidCallback? onAozora;
+
+  /// 「青空文庫」を選んでいるか。
+  final bool aozoraSelected;
+
+  static const _aozora = 'aozora';
+
   @override
   Widget build(BuildContext context) {
-    return DropdownButtonHideUnderline(
-      child: DropdownButton<NovelSource?>(
-        key: const Key('app_bar_source_dropdown'),
-        value: selected,
-        isDense: true,
-        icon: const Icon(Icons.arrow_drop_down),
-        items: [
-          if (allLabel != null)
-            DropdownMenuItem(
-              child: Text(allLabel!),
-            ),
-          for (final source in sources)
-            DropdownMenuItem(
-              value: source,
-              child: Text(source.label),
-            ),
-        ],
-        onChanged: onChanged,
+    // 狭い画面では、サイト名が切れないよう全体を少し縮める
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<Object?>(
+          key: const Key('app_bar_source_dropdown'),
+          value: aozoraSelected ? _aozora : selected,
+          isDense: true,
+          icon: const Icon(Icons.arrow_drop_down),
+          items: [
+            if (allLabel != null)
+              DropdownMenuItem(
+                child: Text(allLabel!),
+              ),
+            for (final source in sources)
+              DropdownMenuItem(
+                value: source,
+                child: Text(source.label),
+              ),
+            if (onAozora != null)
+              const DropdownMenuItem(
+                value: _aozora,
+                child: Text('青空文庫'),
+              ),
+          ],
+          onChanged: (value) => value == _aozora
+              ? onAozora?.call()
+              : onChanged(value as NovelSource?),
+        ),
       ),
     );
   }

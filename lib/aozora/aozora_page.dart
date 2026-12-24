@@ -10,37 +10,82 @@ import 'package:novelty/local_library/data/local_library_providers.dart';
 import 'package:novelty/local_library/data/local_library_store.dart';
 import 'package:novelty/local_library/ui/local_work_reader_page.dart';
 import 'package:novelty/theme/novelty_design.dart';
+import 'package:novelty/widgets/indexed_list.dart';
 
 /// 青空文庫の画面を開く（フォークで追加）。
 Future<void> openAozoraPage(BuildContext context) => Navigator.of(context).push(
   MaterialPageRoute<void>(builder: (_) => const AozoraPage()),
 );
 
-/// 「見つける」などに置く、青空文庫への入り口。
-class AozoraEntryTile extends StatelessWidget {
-  /// コンストラクタ。
-  const AozoraEntryTile({super.key});
-
-  @override
-  Widget build(BuildContext context) => ListTile(
-    leading: const Icon(Icons.auto_stories_outlined),
-    title: const Text('青空文庫から探す'),
-    subtitle: const Text('夏目漱石や太宰治などの名作を、無料で本棚へ'),
-    trailing: const Icon(Icons.chevron_right),
-    onTap: () => unawaited(openAozoraPage(context)),
-  );
-}
-
-/// 青空文庫の作品を探して、読む・本棚に入れる画面。
-class AozoraPage extends ConsumerStatefulWidget {
+/// 青空文庫だけの画面（本棚の「＋」から開く）。
+class AozoraPage extends StatelessWidget {
   /// コンストラクタ。
   const AozoraPage({super.key});
 
   @override
-  ConsumerState<AozoraPage> createState() => _AozoraPageState();
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: const Text('青空文庫'),
+      actions: const [AozoraRefreshButton()],
+    ),
+    body: const AozoraBrowser(),
+  );
 }
 
-class _AozoraPageState extends ConsumerState<AozoraPage> {
+/// 作品の一覧を新しくするボタン。
+class AozoraRefreshButton extends ConsumerStatefulWidget {
+  /// コンストラクタ。
+  const AozoraRefreshButton({super.key});
+
+  @override
+  ConsumerState<AozoraRefreshButton> createState() =>
+      _AozoraRefreshButtonState();
+}
+
+class _AozoraRefreshButtonState extends ConsumerState<AozoraRefreshButton> {
+  bool _refreshing = false;
+
+  Future<void> _refresh() async {
+    setState(() => _refreshing = true);
+    var message = '作品の一覧を新しくしました';
+    try {
+      await ref.read(aozoraCatalogProvider.notifier).refresh();
+    } on Object catch (e) {
+      debugPrint('青空文庫の一覧を新しくできませんでした: $e');
+      message = aozoraErrorMessage(e);
+    }
+    if (!mounted) return;
+    setState(() => _refreshing = false);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    icon: _refreshing
+        ? const SizedBox.square(
+            dimension: 20,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          )
+        : const Icon(Icons.refresh),
+    tooltip: '作品の一覧を新しくする',
+    onPressed: _refreshing || !ref.watch(aozoraCatalogProvider).hasValue
+        ? null
+        : () => unawaited(_refresh()),
+  );
+}
+
+/// 青空文庫の作品を探して、読む・本棚に入れる所。
+class AozoraBrowser extends ConsumerStatefulWidget {
+  /// コンストラクタ。
+  const AozoraBrowser({super.key});
+
+  @override
+  ConsumerState<AozoraBrowser> createState() => _AozoraBrowserState();
+}
+
+class _AozoraBrowserState extends ConsumerState<AozoraBrowser> {
   // 最初に見せる作者（押すとその作者で探す）
   static const _authors = [
     '夏目漱石',
@@ -57,10 +102,10 @@ class _AozoraPageState extends ConsumerState<AozoraPage> {
 
   final _query = TextEditingController();
   bool _modernOnly = false;
-  bool _refreshing = false;
+  AozoraSort _sort = AozoraSort.newest;
 
   // 同じ条件では探し直さない（受け取り中の印が変わるだけで描き直すため）
-  (AozoraCatalog, String, bool)? _searched;
+  (AozoraCatalog, String, bool, AozoraSort)? _searched;
   List<AozoraWork> _found = const [];
 
   @override
@@ -70,10 +115,12 @@ class _AozoraPageState extends ConsumerState<AozoraPage> {
   }
 
   List<AozoraWork> _search(AozoraCatalog catalog) {
-    final condition = (catalog, _query.text, _modernOnly);
+    final condition = (catalog, _query.text, _modernOnly, _sort);
     if (_searched != condition) {
       _searched = condition;
-      _found = catalog.search(_query.text, modernOnly: _modernOnly);
+      _found = _sort.apply(
+        catalog.search(_query.text, modernOnly: _modernOnly),
+      );
     }
     return _found;
   }
@@ -109,51 +156,25 @@ class _AozoraPageState extends ConsumerState<AozoraPage> {
     if (await _save(work) != null) _notify('『${work.title}』を本棚に入れました');
   }
 
-  Future<void> _refresh() async {
-    setState(() => _refreshing = true);
-    try {
-      await ref.read(aozoraCatalogProvider.notifier).refresh();
-      _notify('作品の一覧を新しくしました');
-    } on Object catch (e) {
-      debugPrint('青空文庫の一覧を新しくできませんでした: $e');
-      _notify(aozoraErrorMessage(e));
-    }
-    if (mounted) setState(() => _refreshing = false);
-  }
-
   @override
   Widget build(BuildContext context) {
     final catalog = ref.watch(aozoraCatalogProvider);
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('青空文庫'),
-        actions: [
-          if (catalog.hasValue)
-            IconButton(
-              icon: const Icon(Icons.refresh),
-              tooltip: '作品の一覧を新しくする',
-              onPressed: _refreshing ? null : () => unawaited(_refresh()),
-            ),
-        ],
-      ),
-      body: switch (catalog) {
-        AsyncValue(:final value?) => _list(value),
-        AsyncValue(:final error?) => NoveltyEmptyState(
-          icon: Icons.cloud_off_outlined,
-          title: '作品の一覧を受け取れませんでした',
-          message: aozoraErrorMessage(error),
-          action: FilledButton(
-            onPressed: () => ref.invalidate(aozoraCatalogProvider),
-            child: const Text('もう一度試す'),
-          ),
+    return switch (catalog) {
+      AsyncValue(:final value?) => _list(value),
+      AsyncValue(:final error?) => NoveltyEmptyState(
+        icon: Icons.cloud_off_outlined,
+        title: '作品の一覧を受け取れませんでした',
+        message: aozoraErrorMessage(error),
+        action: FilledButton(
+          onPressed: () => ref.invalidate(aozoraCatalogProvider),
+          child: const Text('もう一度試す'),
         ),
-        _ => const KoneriLoading(),
-      },
-    );
+      ),
+      _ => const KoneriLoading(),
+    };
   }
 
   Widget _list(AozoraCatalog catalog) {
-    final theme = Theme.of(context);
     final found = _search(catalog);
     final downloading = ref.watch(aozoraDownloadsProvider);
     final owned = {
@@ -164,7 +185,6 @@ class _AozoraPageState extends ConsumerState<AozoraPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (_refreshing) const LinearProgressIndicator(),
         Padding(
           padding: const EdgeInsets.fromLTRB(
             NoveltySpace.l,
@@ -190,81 +210,99 @@ class _AozoraPageState extends ConsumerState<AozoraPage> {
           ),
         ),
         Expanded(
-          child: CustomScrollView(
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            slivers: [
-              SliverPadding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: NoveltySpace.l,
-                ),
-                sliver: SliverToBoxAdapter(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (blank)
-                        Wrap(
-                          spacing: NoveltySpace.s,
-                          children: [
-                            for (final author in _authors)
-                              ActionChip(
-                                label: Text(author),
-                                onPressed: () => _searchFor(author),
-                              ),
-                          ],
-                        ),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              blank
-                                  ? '新しく公開された順・${found.length}作品'
-                                  : '${found.length}作品',
-                              style: theme.textTheme.bodySmall,
-                            ),
-                          ),
-                          FilterChip(
-                            label: const Text('新字新仮名だけ'),
-                            selected: _modernOnly,
-                            onSelected: (on) =>
-                                setState(() => _modernOnly = on),
-                          ),
-                        ],
-                      ),
-                    ],
+          // 一覧を動かしたら、キーボードをしまう
+          child: NotificationListener<ScrollStartNotification>(
+            onNotification: (scroll) {
+              if (scroll.dragDetails != null) {
+                FocusManager.instance.primaryFocus?.unfocus();
+              }
+              return false;
+            },
+            child: IndexedList(
+              // 条件を変えたら、一番上から見せる
+              key: ValueKey((_query.text, _modernOnly, _sort)),
+              header: _header(blank: blank, empty: found.isEmpty),
+              itemCount: found.length,
+              // 文字の索引が意味を持つのは、よみがな順のときだけ
+              showIndex: _sort != AozoraSort.newest,
+              labelOf: (i) => _sort.indexOf(found[i]),
+              itemBuilder: (context, i) {
+                final work = found[i];
+                return _WorkTile(
+                  work: work,
+                  owned: owned.contains(
+                    LocalLibraryStore.idForFileName(work.fileName),
                   ),
-                ),
-              ),
-              if (found.isEmpty)
-                const SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: NoveltyEmptyState(
-                    icon: Icons.search_off,
-                    title: '合う作品がありません',
-                    message: '言葉を短くするか、よみがなで試してください',
-                  ),
-                )
-              else
-                SliverList.builder(
-                  itemCount: found.length,
-                  itemBuilder: (context, i) {
-                    final work = found[i];
-                    return _WorkTile(
-                      work: work,
-                      owned: owned.contains(
-                        LocalLibraryStore.idForFileName(work.fileName),
-                      ),
-                      downloading: downloading.contains(work.id),
-                      onRead: () => unawaited(_read(work)),
-                      onDownload: () => unawaited(_download(work)),
-                    );
-                  },
-                ),
-            ],
+                  downloading: downloading.contains(work.id),
+                  onRead: () => unawaited(_read(work)),
+                  onDownload: () => unawaited(_download(work)),
+                );
+              },
+            ),
           ),
         ),
       ],
     );
   }
+
+  // 一覧の上に置き、一緒に流れるもの
+  Widget _header({required bool blank, required bool empty}) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: NoveltySpace.l),
+        child: Wrap(
+          spacing: NoveltySpace.s,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            if (blank)
+              for (final author in _authors)
+                ActionChip(
+                  label: Text(author),
+                  onPressed: () => _searchFor(author),
+                ),
+          ],
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: NoveltySpace.l),
+        child: Wrap(
+          spacing: NoveltySpace.s,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            PopupMenuButton<AozoraSort>(
+              tooltip: '並び替え',
+              initialValue: _sort,
+              onSelected: (sort) => setState(() => _sort = sort),
+              itemBuilder: (_) => [
+                for (final sort in AozoraSort.values)
+                  PopupMenuItem(value: sort, child: Text(sort.label)),
+              ],
+              child: Chip(
+                avatar: const Icon(Icons.swap_vert, size: 18),
+                label: Text(_sort.label),
+              ),
+            ),
+            FilterChip(
+              label: const Text('新字新仮名だけ'),
+              selected: _modernOnly,
+              onSelected: (on) => setState(() => _modernOnly = on),
+            ),
+            Text(
+              '${_found.length}作品',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
+        ),
+      ),
+      if (empty)
+        const NoveltyEmptyState(
+          icon: Icons.search_off,
+          title: '合う作品がありません',
+          message: '言葉を短くするか、よみがなで試してください',
+        ),
+    ],
+  );
 }
 
 class _WorkTile extends StatelessWidget {

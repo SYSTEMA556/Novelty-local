@@ -589,8 +589,6 @@ class LocalLibraryView extends HookConsumerWidget {
                       heads: shown,
                       positions: positions,
                       journal: journal,
-                      // 右端に索引が出ているときは、その分の余白がもうある
-                      besideIndex: sort.value == LocalSort.title,
                       authorOf: (work) => profiles.effectiveName(work.author),
                       onOpen: (work) => unawaited(openLocalWork(context, work)),
                       onPlay: (work) => unawaited(
@@ -1694,7 +1692,6 @@ class _ShelfHome extends HookWidget {
   const _ShelfHome({
     required this.works,
     required this.heads,
-    required this.besideIndex,
     required this.positions,
     required this.journal,
     required this.authorOf,
@@ -1706,7 +1703,6 @@ class _ShelfHome extends HookWidget {
 
   // 版違いを1つにまとめた一覧（「最近追加した作品」に同じ本を並べない）
   final List<LocalWork> heads;
-  final bool besideIndex;
   final Map<String, ReadingPosition> positions;
   final Map<String, JournalEntry> journal;
   final String? Function(LocalWork work) authorOf;
@@ -1773,10 +1769,11 @@ class _ShelfHome extends HookWidget {
       ],
     );
     return Padding(
-      padding: EdgeInsets.fromLTRB(
+      padding: const EdgeInsets.fromLTRB(
         NoveltySpace.l,
         NoveltySpace.m,
-        besideIndex ? NoveltySpace.xs : NoveltySpace.l,
+        // 右端の索引やバーの分の余白がもうある
+        NoveltySpace.xs,
         0,
       ),
       child: LayoutBuilder(

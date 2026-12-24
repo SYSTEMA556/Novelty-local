@@ -140,6 +140,23 @@ void main() {
       expect(titles('こころ', modernOnly: true), ['こころ']);
     });
 
+    test('よみがな順に並べ、そのときだけ索引の見出しを持つ', () {
+      List<String> sorted(AozoraSort sort) => [
+        for (final w in sort.apply(catalog.works)) w.title,
+      ];
+      expect(sorted(AozoraSort.newest), titles(''));
+      expect(
+        sorted(AozoraSort.title),
+        ['赤毛連盟', 'こころ', '心の花', '吾輩は猫である'],
+      );
+      expect(
+        sorted(AozoraSort.author),
+        ['赤毛連盟', 'こころ', '吾輩は猫である', '心の花'],
+      );
+      expect(AozoraSort.newest.indexOf(catalog.works.first), isEmpty);
+      expect(AozoraSort.title.indexOf(catalog.works.first), 'あ');
+    });
+
     test('一覧でないものは受け付けない', () {
       expect(() => parseAozoraCsv(''), throwsFormatException);
       expect(
@@ -276,7 +293,7 @@ void main() {
           child: const MaterialApp(home: AozoraPage()),
         ),
       );
-      await waitFor(find.text('新しく公開された順・4作品'));
+      await waitFor(find.text('4作品'));
 
       await tester.enterText(find.byType(TextField), 'ねこ');
       await tester.pump();

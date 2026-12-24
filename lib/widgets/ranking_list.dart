@@ -10,6 +10,7 @@ import 'package:novelty/router/router.dart';
 import 'package:novelty/sites/novel_site_registry.dart';
 import 'package:novelty/sites/novel_source.dart';
 import 'package:novelty/utils/settings_provider.dart';
+import 'package:novelty/widgets/edge_scrollbar.dart';
 import 'package:novelty/widgets/novel_card.dart';
 import 'package:novelty/widgets/novel_list_tile.dart';
 
@@ -97,28 +98,31 @@ class RankingList extends HookConsumerWidget {
               .read(rankingProvider(source, rankingType).notifier)
               .refresh();
         },
-        child: GridView.builder(
+        child: EdgeScrollbar(
           controller: scrollController,
-          padding: const EdgeInsets.all(8),
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            mainAxisSpacing: 8,
-            crossAxisSpacing: 8,
-            // 題名3行＋ひとこと＋札が収まる高さ（空きを作りすぎない）
-            childAspectRatio: 0.86,
+          builder: (context, _) => GridView.builder(
+            controller: scrollController,
+            padding: const EdgeInsets.all(8),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
+              // 題名3行＋ひとこと＋札が収まる高さ（空きを作りすぎない）
+              childAspectRatio: 0.86,
+            ),
+            itemCount:
+                rankingState.novels.length +
+                (rankingState.isLoadingMore ? 1 : 0),
+            itemBuilder: (context, index) {
+              if (index == rankingState.novels.length) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              return RankingCard(
+                novel: rankingState.novels[index],
+                rank: index + 1,
+              );
+            },
           ),
-          itemCount:
-              rankingState.novels.length +
-              (rankingState.isLoadingMore ? 1 : 0),
-          itemBuilder: (context, index) {
-            if (index == rankingState.novels.length) {
-              return const Center(child: CircularProgressIndicator());
-            }
-            return RankingCard(
-              novel: rankingState.novels[index],
-              rank: index + 1,
-            );
-          },
         ),
       );
     }
@@ -127,29 +131,32 @@ class RankingList extends HookConsumerWidget {
       onRefresh: () async {
         await ref.read(rankingProvider(source, rankingType).notifier).refresh();
       },
-      child: ListView.builder(
+      child: EdgeScrollbar(
         controller: scrollController,
-        // アイテム数 + ローディングインジケータ（必要な場合）
-        itemCount:
-            rankingState.novels.length + (rankingState.isLoadingMore ? 1 : 0),
-        itemBuilder: (context, index) {
-          if (index == rankingState.novels.length) {
-            return const Padding(
-              padding: EdgeInsets.all(16),
-              child: Center(child: CircularProgressIndicator()),
+        builder: (context, _) => ListView.builder(
+          controller: scrollController,
+          // アイテム数 + ローディングインジケータ（必要な場合）
+          itemCount:
+              rankingState.novels.length + (rankingState.isLoadingMore ? 1 : 0),
+          itemBuilder: (context, index) {
+            if (index == rankingState.novels.length) {
+              return const Padding(
+                padding: EdgeInsets.all(16),
+                child: Center(child: CircularProgressIndicator()),
+              );
+            }
+
+            final novel = rankingState.novels[index];
+            // 順位は現在のリストのインデックス + 1
+            final rank = index + 1;
+
+            return NovelListTile(
+              item: novel,
+              rank: rank,
+              // enrichedData: ... ライブラリ状態が必要ならここで取得
             );
-          }
-
-          final novel = rankingState.novels[index];
-          // 順位は現在のリストのインデックス + 1
-          final rank = index + 1;
-
-          return NovelListTile(
-            item: novel,
-            rank: rank,
-            // enrichedData: ... ライブラリ状態が必要ならここで取得
-          );
-        },
+          },
+        ),
       ),
     );
   }
