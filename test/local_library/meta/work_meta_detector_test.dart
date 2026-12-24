@@ -227,10 +227,10 @@ void main() {
       expect(
         WorkMetaDetector.detect(
           fileName: '題.txt',
-          head: '題\n著者：佐藤\n本文',
+          head: '題\n著者：オーナー\n本文',
           rules: rules,
         ),
-        const WorkMeta(title: '題', author: '佐藤'),
+        const WorkMeta(title: '題', author: 'オーナー'),
       );
     });
 

@@ -183,7 +183,7 @@ void main() {
       final a = writeSource('山田_海辺の話.txt', utf8.encode('本文'));
       final b = writeSource(
         '00001_20140101_1200_題.txt',
-        utf8.encode('<div class="info">\n「題」\n作者:佐藤\n</div>\n'),
+        utf8.encode('<div class="info">\n「題」\n作者:オーナー\n</div>\n'),
       );
 
       await store.importFiles([a, b]);
@@ -191,7 +191,7 @@ void main() {
       final works = {for (final w in await store.loadWorks()) w.fileName: w};
       expect(works['山田_海辺の話.txt']!.author, '山田');
       expect(works['山田_海辺の話.txt']!.title, '海辺の話');
-      expect(works['00001_20140101_1200_題.txt']!.author, '佐藤');
+      expect(works['00001_20140101_1200_題.txt']!.author, 'オーナー');
       expect(works['00001_20140101_1200_題.txt']!.title, '題');
     });
 
