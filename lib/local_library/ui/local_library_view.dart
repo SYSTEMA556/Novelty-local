@@ -6,9 +6,11 @@ library;
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:novelty/covers/cover_batch_sheet.dart';
 import 'package:novelty/covers/cover_sheet.dart';
 import 'package:novelty/covers/custom_covers.dart';
 import 'package:novelty/local_library/data/local_library_models.dart';
@@ -491,6 +493,8 @@ class LocalLibraryView extends HookConsumerWidget {
                       ),
                     ),
                   );
+                case 'covers':
+                  unawaited(showCoverBatchSheet(context));
                 case 'display':
                   unawaited(showLocalDisplayDialog(context, ref));
                 case 'maintenance':
@@ -503,30 +507,39 @@ class LocalLibraryView extends HookConsumerWidget {
                   );
               }
             },
-            itemBuilder: (_) => const [
-              PopupMenuItem(
+            itemBuilder: (_) => [
+              const PopupMenuItem(
                 value: 'playlist',
                 child: ListTile(
                   leading: Icon(Icons.queue_music),
                   title: Text('連続再生リスト'),
                 ),
               ),
-              PopupMenuItem(
+              const PopupMenuItem(
                 value: 'reading',
                 child: ListTile(
                   leading: Icon(Icons.history),
                   title: Text('読みかけの作品'),
                 ),
               ),
-              PopupMenuItem(
+              // アプリの中の画像検索は Android だけ
+              if (defaultTargetPlatform == TargetPlatform.android)
+                const PopupMenuItem(
+                  value: 'covers',
+                  child: ListTile(
+                    leading: Icon(Icons.collections_outlined),
+                    title: Text('表紙をまとめて選ぶ'),
+                  ),
+                ),
+              const PopupMenuItem(
                 value: 'display',
                 child: ListTile(
                   leading: Icon(Icons.grid_view_rounded),
                   title: Text('表示の設定'),
                 ),
               ),
-              PopupMenuDivider(),
-              PopupMenuItem(
+              const PopupMenuDivider(),
+              const PopupMenuItem(
                 value: 'maintenance',
                 child: ListTile(
                   leading: Icon(Icons.inventory_2_outlined),

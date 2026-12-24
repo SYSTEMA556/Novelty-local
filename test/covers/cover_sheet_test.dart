@@ -42,7 +42,10 @@ void main() {
       call,
     ) async {
       asked.add(call.method);
-      return picked.path;
+      return {
+        'files': {0: picked.path},
+        'skipped': <int>[],
+      };
     });
     addTearDown(
       () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -79,7 +82,7 @@ void main() {
     });
     await tester.pump();
 
-    expect(asked, ['pickCover']);
+    expect(asked, ['pickCovers']);
     expect(CustomCovers.of('local:a'), isNotNull);
     expect(picked.existsSync(), isFalse);
     expect(find.text('元の表紙に戻す'), findsOneWidget);

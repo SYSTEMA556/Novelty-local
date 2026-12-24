@@ -2,11 +2,15 @@ package moe.l4ph.novelty
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.text.TextUtils
 import android.util.Base64
 import android.util.Log
 import android.view.Gravity
@@ -23,6 +27,7 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -33,7 +38,9 @@ import org.json.JSONArray
  * 表紙の絵を選ぶ画面（フォークで追加）。
  *
  * 画像検索のページをそのまま出し、押された絵だけを受け取って
- * [ShareActivity.imageFile] に置く。選ぶのは本人で、アプリが勝手に集めはしない。
+ * [pickedFile] に置く。選ぶのは本人で、アプリが勝手に集めはしない。
+ *
+ * 何冊かまとめて頼まれたときは、1冊選ぶ（とばす）たびに次の本の検索を開く。
  *
  * 押した絵には、縮小した絵と、元の大きな絵の場所の両方が付いていることが多い。
  * 元の絵から順に試し、取れなければ縮小した絵を使う。
@@ -45,22 +52,41 @@ class CoverPickerActivity : Activity() {
     // 絵を取りに行っている間は、次の絵を押しても受け付けない
     @Volatile private var loading = false
 
+    // 頼まれた本（検索のページと題名）と、今どこまで進んだか
+    private var pages: List<Uri> = emptyList()
+    private var titles: List<String> = emptyList()
+    private var index = 0
+
+    // 次の本の検索を頼んでから、そのページが始まるまで
+    private var waiting = false
+    private val picked = ArrayList<Int>()
+    private val skipped = ArrayList<Int>()
+    private lateinit var caption: TextView
+
     @SuppressLint("SetJavaScriptEnabled", "AddJavascriptInterface")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val address = intent.getStringExtra(EXTRA_URL)?.let(Uri::parse)
-        if (address == null || !isSearchPage(address)) {
+        pages = intent.getStringArrayExtra(EXTRA_URLS).orEmpty().map(Uri::parse)
+        titles = intent.getStringArrayExtra(EXTRA_TITLES).orEmpty().toList()
+        if (pages.isEmpty() || pages.size != titles.size || !pages.all(::isSearchPage)) {
             finish()
             return
         }
+        folder(this).deleteRecursively()
+        folder(this).mkdirs()
         web = WebView(this).apply {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             addJavascriptInterface(Bridge(), "NoveltyCover")
             webViewClient = object : WebViewClient() {
-                override fun onPageFinished(view: WebView, url: String?) {
-                    view.evaluateJavascript(PICK_SCRIPT, null)
+                override fun onPageStarted(view: WebView, url: String?, icon: Bitmap?) {
+                    waiting = false
                 }
+
+                // 画面に出たらすぐ押せるように、読み終わる前にも仕掛けておく
+                override fun onPageCommitVisible(view: WebView, url: String?) = ready(view)
+
+                override fun onPageFinished(view: WebView, url: String?) = ready(view)
 
                 // 検索のページから外へは出ない（絵を選ぶためだけの画面なので）
                 override fun shouldOverrideUrlLoading(
@@ -79,7 +105,48 @@ class CoverPickerActivity : Activity() {
             )
         }
         setContentView(layout())
-        web.loadUrl(address.toString())
+        open()
+    }
+
+    private fun ready(view: WebView) {
+        // 前の本のページが後から読み終わっても、数えない
+        if (waiting) return
+        view.evaluateJavascript(PICK_SCRIPT, null)
+        loading = false
+        busy.visibility = View.GONE
+    }
+
+    // 今の番の本の検索を開く
+    private fun open() {
+        caption.text =
+            if (pages.size == 1) {
+                "表紙にする絵を押してください"
+            } else {
+                "${index + 1} / ${pages.size}　${titles[index]}"
+            }
+        waiting = true
+        web.loadUrl(pages[index].toString())
+    }
+
+    // 次の本へ。もう無ければ終わる
+    private fun next(chosen: Boolean) {
+        (if (chosen) picked else skipped).add(index)
+        // 途中で戻るボタンを押されても、選んだ分は渡せるようにしておく
+        setResult(
+            RESULT_OK,
+            Intent()
+                .putExtra(EXTRA_PICKED, picked.toIntArray())
+                .putExtra(EXTRA_SKIPPED, skipped.toIntArray()),
+        )
+        index++
+        if (index >= pages.size) {
+            finish()
+            return
+        }
+        // 次のページが出るまで、前の本の絵を押せないようにする
+        loading = true
+        busy.visibility = View.VISIBLE
+        open()
     }
 
     override fun onDestroy() {
@@ -95,26 +162,25 @@ class CoverPickerActivity : Activity() {
         val header = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
             setBackgroundColor(HEADER_COLOR)
-            addView(
-                TextView(context).apply {
-                    text = "表紙にする絵を押してください"
-                    setTextColor(Color.WHITE)
-                    textSize = 16f
-                    setPadding(space, space, space, space)
-                },
-                LinearLayout.LayoutParams(0, WRAP, 1f),
-            )
-            addView(
-                TextView(context).apply {
-                    text = "閉じる"
-                    setTextColor(Color.WHITE)
-                    textSize = 16f
-                    setPadding(space, space, space, space)
-                    setOnClickListener { finish() }
-                },
-            )
+            fun label(words: String, onClick: (() -> Unit)?) = TextView(context).apply {
+                text = words
+                setTextColor(Color.WHITE)
+                textSize = 16f
+                setPadding(space, space, space, space)
+                if (onClick != null) setOnClickListener { onClick() }
+            }
+            caption = label("", null).apply {
+                maxLines = 2
+                ellipsize = TextUtils.TruncateAt.END
+            }
+            addView(caption, LinearLayout.LayoutParams(0, WRAP, 1f))
+            if (pages.size > 1) {
+                // 絵を取りに行っている間に押されたら、その絵は使わずに次へ進む
+                addView(label("とばす") { next(chosen = false) })
+            }
+            addView(label(if (pages.size > 1) "終わる" else "閉じる") { finish() })
         }
-        val pages = FrameLayout(this).apply {
+        val body = FrameLayout(this).apply {
             addView(web, FrameLayout.LayoutParams(MATCH, MATCH))
             addView(busy, FrameLayout.LayoutParams(MATCH, MATCH))
         }
@@ -122,7 +188,7 @@ class CoverPickerActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(HEADER_COLOR)
             addView(header, LinearLayout.LayoutParams(MATCH, WRAP))
-            addView(pages, LinearLayout.LayoutParams(MATCH, 0, 1f))
+            addView(body, LinearLayout.LayoutParams(MATCH, 0, 1f))
             // 時計や戻るボタンと重ならないようにする
             setOnApplyWindowInsetsListener { view, insets ->
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -163,16 +229,16 @@ class CoverPickerActivity : Activity() {
         loading = true
         busy.visibility = View.VISIBLE
         val agent = web.settings.userAgentString
+        val at = index
         thread(name = "cover-pick") {
             val image = urls.firstNotNullOfOrNull { load(it, agent) }
             val saved = image != null && runCatching {
-                ShareActivity.imageFile(this).writeBytes(image)
+                pickedFile(this, at).writeBytes(image)
             }.isSuccess
             runOnUiThread {
-                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (isFinishing || isDestroyed || at != index) return@runOnUiThread
                 if (saved) {
-                    setResult(RESULT_OK)
-                    finish()
+                    next(chosen = true)
                 } else {
                     loading = false
                     busy.visibility = View.GONE
@@ -236,7 +302,16 @@ class CoverPickerActivity : Activity() {
     }
 
     companion object {
-        const val EXTRA_URL = "url"
+        const val EXTRA_URLS = "urls"
+        const val EXTRA_TITLES = "titles"
+        const val EXTRA_PICKED = "picked"
+        const val EXTRA_SKIPPED = "skipped"
+
+        private fun folder(context: Context) = File(context.cacheDir, "cover_picks")
+
+        /** [index] 番目の本に選ばれた絵を置く場所。 */
+        fun pickedFile(context: Context, index: Int) = File(folder(context), "$index")
+
         private const val TAG = "CoverPicker"
         private const val HEADER_COLOR = 0xFF20282B.toInt()
         private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT

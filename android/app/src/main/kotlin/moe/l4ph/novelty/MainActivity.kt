@@ -25,7 +25,11 @@ class MainActivity : AudioServiceActivity() {
                         result.success(pendingShare)
                         pendingShare = null
                     }
-                    "pickCover" -> pickCover(call.argument<String>("url"), result)
+                    "pickCovers" -> pickCovers(
+                        call.argument<List<String>>("urls").orEmpty(),
+                        call.argument<List<String>>("titles").orEmpty(),
+                        result,
+                    )
                     else -> result.notImplemented()
                 }
             }
@@ -36,14 +40,19 @@ class MainActivity : AudioServiceActivity() {
         if (!fromHistory) receiveShare(intent)
     }
 
-    // 表紙の絵を選ぶ画面を開き、選ばれた絵の場所を返す
-    private fun pickCover(url: String?, result: MethodChannel.Result) {
+    // 表紙の絵を選ぶ画面を開き、選ばれた絵の場所と、とばした本を返す
+    private fun pickCovers(
+        urls: List<String>,
+        titles: List<String>,
+        result: MethodChannel.Result,
+    ) {
         coverResult?.success(null)
         coverResult = result
         @Suppress("DEPRECATION")
         startActivityForResult(
             Intent(this, CoverPickerActivity::class.java)
-                .putExtra(CoverPickerActivity.EXTRA_URL, url),
+                .putExtra(CoverPickerActivity.EXTRA_URLS, urls.toTypedArray())
+                .putExtra(CoverPickerActivity.EXTRA_TITLES, titles.toTypedArray()),
             REQUEST_COVER,
         )
     }
@@ -55,9 +64,17 @@ class MainActivity : AudioServiceActivity() {
             super.onActivityResult(requestCode, resultCode, data)
             return
         }
-        val path = ShareActivity.imageFile(this)
-            .takeIf { resultCode == RESULT_OK && it.exists() }?.absolutePath
-        coverResult?.success(path)
+        fun numbers(name: String) =
+            (data?.getIntArrayExtra(name) ?: IntArray(0)).toList()
+        val files = numbers(CoverPickerActivity.EXTRA_PICKED).associateWith {
+            CoverPickerActivity.pickedFile(this, it).absolutePath
+        }
+        coverResult?.success(
+            mapOf(
+                "files" to files,
+                "skipped" to numbers(CoverPickerActivity.EXTRA_SKIPPED),
+            ),
+        )
         coverResult = null
     }
 

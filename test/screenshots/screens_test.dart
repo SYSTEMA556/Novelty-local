@@ -17,6 +17,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:narou_parser/narou_parser.dart';
 import 'package:novelty/bookmarks/ui/pins_tab.dart';
+import 'package:novelty/covers/cover_batch_sheet.dart';
 import 'package:novelty/covers/cover_sheet.dart';
 import 'package:novelty/database/database.dart';
 import 'package:novelty/local_library/data/local_library_models.dart';
@@ -630,6 +631,28 @@ void main() {
       ),
       then: (t) async {
         await t.tap(find.text('開く'));
+        await t.pump(const Duration(milliseconds: 500));
+      },
+    );
+  });
+
+  screen('表紙をまとめて選ぶ', (tester) async {
+    await shoot(
+      tester,
+      '24_cover_batch',
+      Builder(
+        builder: (context) => Scaffold(
+          body: Center(
+            child: TextButton(
+              onPressed: () => unawaited(showCoverBatchSheet(context)),
+              child: const Text('開く'),
+            ),
+          ),
+        ),
+      ),
+      then: (t) async {
+        await t.tap(find.text('開く'));
+        await t.pump(const Duration(milliseconds: 500));
         await t.pump(const Duration(milliseconds: 500));
       },
     );
