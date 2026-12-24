@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:novelty/domain/search_state.dart';
 import 'package:novelty/router/router.dart';
 import 'package:novelty/theme/novelty_design.dart';
@@ -40,20 +39,13 @@ class _MorePageState extends ConsumerState<MorePage> {
               ),
               child: Row(
                 children: [
-                  Container(
-                    width: 52,
-                    height: 52,
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: scheme.primaryContainer,
-                      borderRadius: BorderRadius.circular(NoveltyRadius.m),
-                    ),
-                    child: SvgPicture.asset(
-                      'assets/app_icon/base.svg',
-                      colorFilter: ColorFilter.mode(
-                        scheme.onPrimaryContainer,
-                        BlendMode.srcIn,
-                      ),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(NoveltyRadius.m),
+                    child: Image.asset(
+                      'assets/app_icon/shoon.png',
+                      width: 52,
+                      height: 52,
+                      cacheWidth: 208,
                     ),
                   ),
                   const SizedBox(width: NoveltySpace.l),
@@ -62,7 +54,7 @@ class _MorePageState extends ConsumerState<MorePage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Novelty-local',
+                          '書音コネリ',
                           style: theme.textTheme.titleLarge?.copyWith(
                             fontWeight: FontWeight.w800,
                           ),

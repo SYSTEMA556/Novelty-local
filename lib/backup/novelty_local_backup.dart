@@ -119,12 +119,12 @@ LocalBackupSummary restoreLocalBackup(Directory documents, List<int> bytes) {
   }
   final manifestFile = archive.findFile('manifest.json');
   if (manifestFile == null) {
-    throw const FormatException('Novelty-local のバックアップではありません');
+    throw const FormatException('書音コネリのバックアップではありません');
   }
   final manifest =
       jsonDecode(utf8.decode(manifestFile.content)) as Map<String, dynamic>;
   if (manifest['app'] != backupAppName) {
-    throw const FormatException('Novelty-local のバックアップではありません');
+    throw const FormatException('書音コネリのバックアップではありません');
   }
   if ((manifest['format'] as int? ?? 0) > backupFormatVersion) {
     throw const FormatException(
@@ -257,7 +257,7 @@ Future<LocalBackupSummary?> importLocalBackup() async {
   final result = await FilePicker.platform.pickFiles(
     type: FileType.custom,
     allowedExtensions: ['zip'],
-    dialogTitle: 'Novelty-local のバックアップを選択',
+    dialogTitle: '書音コネリのバックアップを選択',
   );
   final path = result?.files.singleOrNull?.path;
   if (path == null) return null;
