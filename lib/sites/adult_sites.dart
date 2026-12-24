@@ -9,7 +9,10 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:novelty/sites/novel_source.dart';
 import 'package:novelty/utils/settings_provider.dart';
 
-const _generalSources = [NovelSource.narou, NovelSource.kakuyomu];
+const List<NovelSource> _generalSources = [
+  NovelSource.narou,
+  NovelSource.kakuyomu,
+];
 
 /// 画面に出してよいサイトの一覧。
 final Provider<List<NovelSource>> visibleSourcesProvider = Provider((ref) {
