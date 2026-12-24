@@ -29,7 +29,7 @@
 <table>
   <tr>
     <td width="104" align="center" valign="middle"><img src="assets/app_icon/shoon.png" width="88" alt="笑顔のコネリちゃん"></td>
-    <td valign="middle"><b>こんにちは、コネリです。</b><br>今日も、お気に入りの物語を読みましょう。<br>目で読む日も、耳で聴く日も、あなたの本棚に寄り添います。</td>
+    <td valign="middle"><b>はじめまして！書音（しょおん）コネリです</b><br><br></td>
   </tr>
 </table>
 
