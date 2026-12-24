@@ -41,6 +41,41 @@ void main() {
     }
   });
 
+  testWidgets('8種類の装丁を明暗・コンパクト表示で描ける', (tester) async {
+    final titles = <int, String>{};
+    for (var i = 0; i < 64; i++) {
+      final title = '装丁試験$i';
+      titles.putIfAbsent(NoveltyBookPalette.motif(title), () => title);
+    }
+    expect(titles, hasLength(8));
+    for (final brightness in Brightness.values) {
+      for (final size in [48.0, 135.0]) {
+        for (final title in titles.values) {
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: noveltyTheme(noveltyEditorialScheme(brightness)),
+              home: Scaffold(
+                body: Center(
+                  child: SizedBox(
+                    width: size,
+                    child: BookCover(
+                      title: title,
+                      author: '作者',
+                      colorSeed: 'author',
+                      dense: size < 64,
+                      onTap: () {},
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+          expect(tester.takeException(), isNull);
+        }
+      }
+    }
+  });
+
   testWidgets('狭い表紙でもタップと長押しを保つ', (tester) async {
     var taps = 0;
     var longPresses = 0;

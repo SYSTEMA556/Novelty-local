@@ -266,6 +266,7 @@ class _StampCard extends StatelessWidget {
                         style: theme.textTheme.displaySmall?.copyWith(
                           fontFamily: novelBodyFontFamily,
                           fontWeight: FontWeight.w600,
+                          fontFeatures: const [FontFeature.tabularFigures()],
                           color: scheme.onPrimaryContainer,
                         ),
                       ),
@@ -372,16 +373,18 @@ class _Stamp extends StatelessWidget {
     return Tooltip(
       message: earned ? '$count冊を読み終えた' : '$count冊で もらえます',
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 300),
-        width: 42,
-        height: 42,
+        duration: MediaQuery.of(context).disableAnimations
+            ? Duration.zero
+            : const Duration(milliseconds: 260),
+        width: 46,
+        height: 46,
         alignment: Alignment.center,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           color: earned ? _color : scheme.surface.withValues(alpha: 0.5),
           border: Border.all(
             color: earned
-                ? Colors.white
+                ? const Color(0xFFF2DCB0)
                 : isNext
                 ? scheme.primary
                 : scheme.outlineVariant,
@@ -390,21 +393,30 @@ class _Stamp extends StatelessWidget {
           boxShadow: earned
               ? [
                   BoxShadow(
-                    color: _color.withValues(alpha: 0.5),
-                    blurRadius: 8,
+                    color: _color.withValues(alpha: 0.22),
+                    blurRadius: 5,
+                    offset: const Offset(0, 2),
                   ),
                 ]
               : null,
         ),
-        child: Text(
-          '$count',
-          style: TextStyle(
-            fontWeight: FontWeight.w900,
-            color: earned
-                ? Colors.white
-                : isNext
-                ? scheme.primary
-                : scheme.outline,
+        child: Padding(
+          padding: const EdgeInsets.all(5),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              '$count',
+              style: TextStyle(
+                fontFamily: novelBodyFontFamily,
+                fontWeight: FontWeight.w700,
+                fontFeatures: const [FontFeature.tabularFigures()],
+                color: earned
+                    ? Colors.white
+                    : isNext
+                    ? scheme.primary
+                    : scheme.onSurfaceVariant,
+              ),
+            ),
           ),
         ),
       ),

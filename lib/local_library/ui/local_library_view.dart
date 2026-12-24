@@ -1846,11 +1846,7 @@ class _ContinueCard extends StatelessWidget {
         onTap: onOpen,
         child: Ink(
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [NoveltyStage.glow(seed), NoveltyStage.background],
-            ),
+            gradient: NoveltyStage.spotlight(seed),
             borderRadius: BorderRadius.circular(NoveltyRadius.l),
             border: Border.all(
               color: NoveltyStage.accent.withValues(alpha: 0.24),
@@ -1860,7 +1856,7 @@ class _ContinueCard extends StatelessWidget {
           child: Row(
             children: [
               SizedBox(
-                width: 68,
+                width: 76,
                 child: BookCover(
                   dense: true,
                   title: displayTitleOf(work.title),
@@ -1881,7 +1877,7 @@ class _ContinueCard extends StatelessWidget {
                       style: theme.textTheme.labelMedium?.copyWith(
                         color: NoveltyStage.accent,
                         fontWeight: FontWeight.w600,
-                        letterSpacing: 0.4,
+                        letterSpacing: 0.7,
                       ),
                     ),
                     const SizedBox(height: NoveltySpace.xs),
@@ -1892,7 +1888,7 @@ class _ContinueCard extends StatelessWidget {
                       style: theme.textTheme.titleMedium?.copyWith(
                         color: NoveltyStage.text,
                         fontFamily: novelBodyFontFamily,
-                        fontSize: 18,
+                        fontSize: 19,
                         fontWeight: FontWeight.w600,
                         height: 1.25,
                       ),

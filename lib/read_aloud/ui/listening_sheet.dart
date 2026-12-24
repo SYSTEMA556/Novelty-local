@@ -174,89 +174,93 @@ class _PlayerState extends State<_Player> {
         borderRadius: const BorderRadius.vertical(
           top: Radius.circular(NoveltyRadius.l),
         ),
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [NoveltyStage.glow(seed), NoveltyStage.background],
-          stops: const [0, 0.68],
-        ),
+        gradient: NoveltyStage.spotlight(seed),
       ),
       child: SafeArea(
         top: false,
-        child: ListenableBuilder(
-          listenable: c,
-          builder: (context, _) {
-            final segments = c.document.segments;
-            final total = segments.length;
-            final last = (total - 1).clamp(1, 1 << 31).toDouble();
-            final position = (_preview ?? c.index.toDouble()).clamp(0.0, last);
-            final shownIndex = total == 0
-                ? 0
-                : position.round().clamp(0, total - 1);
-            final shownText = total == 0
-                ? ''
-                : (_preview == null
-                      ? c.currentSegment?.text
-                      : segments[shownIndex].text) ??
-                  '';
-            return LayoutBuilder(
-              builder: (context, constraints) {
-                final height = constraints.maxHeight;
-                // 文字を大きくしているときは、表紙を小さくして文に場所をゆずる
-                final textScale = MediaQuery.textScalerOf(context).scale(1);
-                // 上：表紙・題名・いま読んでいる文
-                final about = _About(
-                  controller: c,
-                  colorSeed: seed,
-                  coverWidth: (height * 0.215 / textScale).clamp(90, 235),
-                  text: shownText,
-                  previewing: _preview != null,
-                  onTapCover: () => _tap(
-                    () => unawaited(c.isPlaying ? c.pause() : c.resume()),
-                  ),
-                );
-                // 下：シークバーと操作。いつも同じ場所にあるよう、画面の下に固定する
-                final controls = _controls(
-                  context,
-                  position: position,
-                  last: last,
-                  shownIndex: shownIndex,
-                );
-                const side = EdgeInsets.symmetric(horizontal: NoveltySpace.xl);
-                // 横向きなど低い画面では固定する余裕がないので、全体を流す
-                if (height < 620) {
-                  return SingleChildScrollView(
-                    padding: side.copyWith(
-                      top: NoveltySpace.s,
-                      bottom: NoveltySpace.xl,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [_TopBar(controller: c), about, controls],
-                    ),
-                  );
-                }
-                return Padding(
-                  padding: side.copyWith(
-                    top: NoveltySpace.s,
-                    bottom: NoveltySpace.xl,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _TopBar(controller: c),
-                      Expanded(
-                        child: Center(
-                          child: SingleChildScrollView(child: about),
-                        ),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 620),
+            child: ListenableBuilder(
+              listenable: c,
+              builder: (context, _) {
+                final segments = c.document.segments;
+                final total = segments.length;
+                final last = (total - 1).clamp(1, 1 << 31).toDouble();
+                final position =
+                    (_preview ?? c.index.toDouble()).clamp(0.0, last);
+                final shownIndex = total == 0
+                    ? 0
+                    : position.round().clamp(0, total - 1);
+                final shownText = total == 0
+                    ? ''
+                    : (_preview == null
+                          ? c.currentSegment?.text
+                          : segments[shownIndex].text) ??
+                      '';
+                return LayoutBuilder(
+                  builder: (context, constraints) {
+                    final height = constraints.maxHeight;
+                    // 文字を大きくしているときは、表紙を小さくして文に場所をゆずる
+                    final textScale =
+                        MediaQuery.textScalerOf(context).scale(1);
+                    // 上：表紙・題名・いま読んでいる文
+                    final about = _About(
+                      controller: c,
+                      colorSeed: seed,
+                      coverWidth: (height * 0.235 / textScale).clamp(90, 250),
+                      text: shownText,
+                      previewing: _preview != null,
+                      onTapCover: () => _tap(
+                        () => unawaited(c.isPlaying ? c.pause() : c.resume()),
                       ),
-                      controls,
-                    ],
-                  ),
+                    );
+                    // 下：シークバーと操作。いつも同じ場所にあるよう、画面の下に固定する
+                    final controls = _controls(
+                      context,
+                      position: position,
+                      last: last,
+                      shownIndex: shownIndex,
+                    );
+                    const side = EdgeInsets.symmetric(
+                      horizontal: NoveltySpace.xl,
+                    );
+                    // 横向きなど低い画面では固定する余裕がないので、全体を流す
+                    if (height < 620) {
+                      return SingleChildScrollView(
+                        padding: side.copyWith(
+                          top: NoveltySpace.s,
+                          bottom: NoveltySpace.xl,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [_TopBar(controller: c), about, controls],
+                        ),
+                      );
+                    }
+                    return Padding(
+                      padding: side.copyWith(
+                        top: NoveltySpace.s,
+                        bottom: NoveltySpace.xl,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _TopBar(controller: c),
+                          Expanded(
+                            child: Center(
+                              child: SingleChildScrollView(child: about),
+                            ),
+                          ),
+                          controls,
+                        ],
+                      ),
+                    );
+                  },
                 );
               },
-            );
-          },
+            ),
+          ),
         ),
       ),
     );
@@ -386,14 +390,26 @@ class _About extends StatelessWidget {
       children: [
         const SizedBox(height: NoveltySpace.l),
         Center(
-          child: SizedBox(
-            width: coverWidth,
-            child: BookCover(
-              title: c.mediaTitle ?? '朗読',
-              author: c.mediaSubtitle,
-              colorSeed: colorSeed,
-              coverKey: c.dictionaryScope,
-              onTap: onTapCover,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(4),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.30),
+                  blurRadius: 28,
+                  offset: const Offset(0, 12),
+                ),
+              ],
+            ),
+            child: SizedBox(
+              width: coverWidth,
+              child: BookCover(
+                title: c.mediaTitle ?? '朗読',
+                author: c.mediaSubtitle,
+                colorSeed: colorSeed,
+                coverKey: c.dictionaryScope,
+                onTap: onTapCover,
+              ),
             ),
           ),
         ),
@@ -407,6 +423,7 @@ class _About extends StatelessWidget {
             fontFamily: novelBodyFontFamily,
             fontWeight: FontWeight.w600,
             color: NoveltyStage.text,
+            letterSpacing: 0.4,
             height: 1.35,
           ),
         ),
@@ -511,7 +528,9 @@ class _NowReading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
+      duration: MediaQuery.of(context).disableAnimations
+          ? Duration.zero
+          : const Duration(milliseconds: 180),
       padding: const EdgeInsets.symmetric(
         horizontal: NoveltySpace.l,
         vertical: NoveltySpace.m,
@@ -523,7 +542,7 @@ class _NowReading extends StatelessWidget {
         borderRadius: BorderRadius.circular(NoveltyRadius.s),
         border: Border.all(
           color: NoveltyStage.accent.withValues(
-            alpha: previewing ? 0.64 : 0.20,
+            alpha: previewing ? 0.72 : 0.28,
           ),
         ),
       ),
@@ -642,7 +661,10 @@ class _Pill extends StatelessWidget {
               ? NoveltyStage.accent.withValues(alpha: 0.18)
               : NoveltyStage.surfaceHigh,
           foregroundColor: active ? NoveltyStage.accent : NoveltyStage.text,
-          minimumSize: const Size(0, 44),
+          minimumSize: const Size(0, 48),
+          side: BorderSide(
+            color: NoveltyStage.accent.withValues(alpha: active ? 0.52 : 0.18),
+          ),
           padding: const EdgeInsets.symmetric(horizontal: NoveltySpace.m),
         ),
         icon: Icon(icon, size: 20),

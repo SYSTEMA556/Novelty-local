@@ -527,6 +527,22 @@ void main() {
     );
   });
 
+  screen('再生中の画面（デスクトップ）', (tester) async {
+    final controller = _listeningController();
+    addTearDown(controller.dispose);
+    await shoot(
+      tester,
+      '25_player_desktop',
+      _PlayerHost(controller: controller),
+      logicalSize: const Size(1100, 760),
+      then: (t) async {
+        await t.tap(find.text('開く'));
+        await t.pumpAndSettle();
+        expect(find.byTooltip('再開'), findsOneWidget);
+      },
+    );
+  });
+
   screen('配役のシート', (tester) async {
     VoicevoxModels.installed.value = {
       for (final v in voicevoxCharacters.take(6)) ?v.model,

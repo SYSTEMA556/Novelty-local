@@ -81,21 +81,40 @@ abstract final class NoveltyBookPalette {
     Color accent,
     Brightness brightness, {
     String title = '',
+    bool cloth = false,
   }) {
     final variant = _hash(title) % 7;
+    if (cloth) {
+      return Color.lerp(
+        const Color(0xFF171B1A),
+        accent,
+        0.38 + variant * 0.025,
+      )!;
+    }
     return brightness == Brightness.light
         ? Color.lerp(const Color(0xFFFBF4E6), accent, 0.05 + variant * 0.02)!
         : Color.lerp(const Color(0xFF191918), accent, 0.20 + variant * 0.03)!;
   }
 
-  /// 題名で決まる装丁模様。表示し直しても変わらない。
-  static int motif(String title) => _hash(title) % 4;
+  /// 一部の作品には、明暗テーマ共通の濃い布装丁を選ぶ。
+  /// 題名が同じなら設定や表示順を変えても装丁を維持する。
+  static bool isCloth(String title) =>
+      title.isNotEmpty && (_hash(title) >> 6) % 3 == 0;
 
-  /// 表紙の題名の色（紙の上で読める濃さ）。
-  static Color ink(Color accent, Brightness brightness) =>
-      brightness == Brightness.light
-      ? Color.lerp(accent, const Color(0xFF201A17), 0.62)!
-      : const Color(0xFFF5E9D6);
+  /// 題名で決まる8種類の装丁模様。表示し直しても変わらない。
+  static int motif(String title) => _hash(title) % 8;
+
+  /// 表紙の題名の色（装丁の地色に対する明暗差を保つ）。
+  static Color ink(
+    Color accent,
+    Brightness brightness, {
+    bool cloth = false,
+  }) {
+    if (cloth) return const Color(0xFFF3E0B7);
+    return brightness == Brightness.light
+        ? Color.lerp(accent, const Color(0xFF201A17), 0.62)!
+        : const Color(0xFFF5E9D6);
+  }
 
   /// 帯の色。白文字が埋もれないよう、色の明るさを抑える。
   static Color band(Color accent, Brightness brightness) => Color.lerp(
@@ -146,16 +165,16 @@ class NoveltyPill extends StatelessWidget {
 /// 主役の色は古い真鍮のような金色にそろえる。
 abstract final class NoveltyStage {
   /// 舞台の地（ほぼ黒）。
-  static const background = Color(0xFF151716);
+  static const background = Color(0xFF111614);
 
   /// 舞台の上の札。
-  static const surface = Color(0xFF222522);
+  static const surface = Color(0xFF202823);
 
   /// 札の上の、さらに一段明るい面。
-  static const surfaceHigh = Color(0xFF30342F);
+  static const surfaceHigh = Color(0xFF2D3730);
 
   /// 主役の色（再生ボタン・進み具合）。
-  static const accent = Color(0xFFD8B77B);
+  static const accent = Color(0xFFE0BE82);
 
   /// 主役の色の上の文字。
   static const onAccent = Color(0xFF211A10);
@@ -187,6 +206,14 @@ abstract final class NoveltyStage {
   /// 本の色を混ぜた、舞台の上のほうのにじみ。
   static Color glow(String colorSeed) =>
       Color.lerp(NoveltyBookPalette.accent(colorSeed), background, 0.62)!;
+
+  /// 本の背後に光を置き、舞台の端は暗く保つ。
+  static Gradient spotlight(String colorSeed) => RadialGradient(
+    center: const Alignment(-0.10, -0.55),
+    radius: 1.05,
+    colors: [glow(colorSeed), surface, background],
+    stops: const [0, 0.48, 1],
+  );
 }
 
 /// 画面の中の見出し（「タグ」「最近読み終えた本」など）。
@@ -210,6 +237,15 @@ class NoveltySectionTitle extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: NoveltySpace.s),
       child: Row(
         children: [
+          Container(
+            width: 3,
+            height: 17,
+            decoration: BoxDecoration(
+              color: theme.colorScheme.primary,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+          const SizedBox(width: NoveltySpace.s),
           Expanded(
             child: Text(
               text,
@@ -359,9 +395,10 @@ ThemeData noveltyTheme(ColorScheme scheme, {String? fontFamily}) {
       surfaceTintColor: Colors.transparent,
       scrolledUnderElevation: 0,
       titleTextStyle: TextStyle(
-        fontFamily: fontFamily,
-        fontSize: 21,
+        fontFamily: novelBodyFontFamily,
+        fontSize: 22,
         fontWeight: FontWeight.w600,
+        letterSpacing: 0.25,
         color: scheme.onSurface,
       ),
     ),
@@ -401,14 +438,14 @@ ThemeData noveltyTheme(ColorScheme scheme, {String? fontFamily}) {
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: scheme.surfaceContainerHigh,
+      fillColor: scheme.surfaceContainerLow,
       border: const OutlineInputBorder(
         borderRadius: medium,
         borderSide: BorderSide.none,
       ),
-      enabledBorder: const OutlineInputBorder(
+      enabledBorder: OutlineInputBorder(
         borderRadius: medium,
-        borderSide: BorderSide.none,
+        borderSide: BorderSide(color: scheme.outlineVariant),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: medium,
@@ -440,8 +477,11 @@ ThemeData noveltyTheme(ColorScheme scheme, {String? fontFamily}) {
       ),
     ),
     tabBarTheme: TabBarThemeData(
-      dividerColor: Colors.transparent,
+      dividerColor: scheme.outlineVariant.withValues(alpha: 0.65),
       indicatorSize: TabBarIndicatorSize.label,
+      indicatorColor: scheme.primary,
+      labelColor: scheme.primary,
+      unselectedLabelColor: scheme.onSurfaceVariant,
       labelStyle: TextStyle(
         fontFamily: fontFamily,
         fontWeight: FontWeight.w700,

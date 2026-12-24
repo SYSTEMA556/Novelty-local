@@ -21,18 +21,47 @@ void main() {
       );
       expect(_contrast(scheme.onPrimary, scheme.primary), greaterThan(4.5));
       for (final accent in NoveltyBookPalette.accents) {
-        for (final title in ['こころ', '吾輩は猫である', '草枕']) {
+        for (final title in [
+          'こころ', '吾輩は猫である', '草枕',
+          for (var i = 0; i < 128; i++) '装丁試験$i',
+        ]) {
           final paper = NoveltyBookPalette.paper(
             accent,
             brightness,
             title: title,
+            cloth: NoveltyBookPalette.isCloth(title),
           );
           expect(
-            _contrast(NoveltyBookPalette.ink(accent, brightness), paper),
+            _contrast(
+              NoveltyBookPalette.ink(
+                accent,
+                brightness,
+                cloth: NoveltyBookPalette.isCloth(title),
+              ),
+              paper,
+            ),
             greaterThan(4.5),
           );
         }
       }
+    }
+  });
+
+  test('装丁には布と紙、8種類の図案がある', () {
+    final titles = [for (var i = 0; i < 128; i++) '装丁試験$i'];
+    expect(titles.any(NoveltyBookPalette.isCloth), isTrue);
+    expect(titles.any((title) => !NoveltyBookPalette.isCloth(title)), isTrue);
+    expect(titles.map(NoveltyBookPalette.motif).toSet(), hasLength(8));
+    final accent = NoveltyBookPalette.accent('作者');
+    for (final title in titles.where(NoveltyBookPalette.isCloth)) {
+      expect(
+        NoveltyBookPalette.paper(
+          accent, Brightness.light, title: title, cloth: true,
+        ),
+        NoveltyBookPalette.paper(
+          accent, Brightness.dark, title: title, cloth: true,
+        ),
+      );
     }
   });
 
@@ -54,7 +83,7 @@ void main() {
       a,
       NoveltyBookPalette.paper(accent, Brightness.light, title: 'こころ'),
     );
-    expect(NoveltyBookPalette.motif('こころ'), inInclusiveRange(0, 3));
+    expect(NoveltyBookPalette.motif('こころ'), inInclusiveRange(0, 7));
     expect(
       NoveltyBookPalette.motif('こころ'),
       NoveltyBookPalette.motif('こころ'),

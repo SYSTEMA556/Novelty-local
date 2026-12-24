@@ -231,8 +231,14 @@ class BookCover extends StatelessWidget {
     final theme = Theme.of(context);
     final brightness = theme.brightness;
     final accent = NoveltyBookPalette.accent(colorSeed);
-    final paper = NoveltyBookPalette.paper(accent, brightness, title: title);
-    final ink = NoveltyBookPalette.ink(accent, brightness);
+    final cloth = NoveltyBookPalette.isCloth(title);
+    final paper = NoveltyBookPalette.paper(
+      accent,
+      brightness,
+      title: title,
+      cloth: cloth,
+    );
+    final ink = NoveltyBookPalette.ink(accent, brightness, cloth: cloth);
     final band = NoveltyBookPalette.band(accent, brightness);
     final authorText = author;
     final statusText = status;
@@ -240,8 +246,9 @@ class BookCover extends StatelessWidget {
     final detailsText = details;
     final progressValue = progress;
     final rankValue = rank;
-    final spine = Color.lerp(paper, Colors.black, 0.14)!;
-    final edge = Color.lerp(paper, ink, 0.16)!;
+    final spine = Color.lerp(paper, Colors.black, 0.22)!;
+    final highlight = Color.lerp(paper, Colors.white, cloth ? 0.05 : 0.20)!;
+    final edge = Color.lerp(paper, Colors.black, 0.08)!;
 
     return AspectRatio(
       aspectRatio: bookCoverAspectRatio,
@@ -267,8 +274,13 @@ class BookCover extends StatelessWidget {
                 color: Colors.black.withValues(
                   alpha: brightness == Brightness.light ? 0.18 : 0.42,
                 ),
-                blurRadius: 10,
+                blurRadius: 11,
                 offset: const Offset(1, 4),
+              ),
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.16),
+                blurRadius: 2,
+                offset: const Offset(1, 1),
               ),
             ],
           ),
@@ -283,8 +295,8 @@ class BookCover extends StatelessWidget {
                 // 左端を少し暗くして、本の「のど」に見せる
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
-                    colors: [spine, paper, paper, edge],
-                    stops: const [0, 0.045, 0.94, 1],
+                    colors: [spine, paper, highlight, paper, edge],
+                    stops: const [0, 0.055, 0.16, 0.94, 1],
                   ),
                 ),
                 child: LayoutBuilder(
@@ -303,7 +315,9 @@ class BookCover extends StatelessWidget {
                               title: title,
                               author: authorText,
                               ink: ink,
-                              accent: brightness == Brightness.dark
+                              accent: cloth
+                                  ? ink
+                                  : brightness == Brightness.dark
                                   ? Color.lerp(accent, ink, 0.40)!
                                   : accent,
                               band: band,
@@ -479,15 +493,15 @@ class _CoverOrnament extends CustomPainter {
     if (w <= 0 || h <= 0) return;
 
     final fine = Paint()
-      ..color = ink.withValues(alpha: 0.20)
+      ..color = ink.withValues(alpha: 0.25)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 0.65;
     final mark = Paint()
-      ..color = accent.withValues(alpha: 0.72)
+      ..color = accent.withValues(alpha: 0.82)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 0.9
       ..strokeCap = StrokeCap.round;
-    final pale = Paint()..color = accent.withValues(alpha: 0.18);
+    final pale = Paint()..color = accent.withValues(alpha: 0.24);
 
     final margin = w * 0.045;
     canvas
@@ -497,7 +511,12 @@ class _CoverOrnament extends CustomPainter {
       )
       // 細い綴じ目と、題名を邪魔しない左側の図案。
       ..drawLine(Offset(w * 0.028, 0), Offset(w * 0.028, h), fine);
-    final area = Rect.fromLTWH(w * 0.09, h * 0.10, w * 0.28, h * 0.34);
+    // 大判では二重の罫線、小さな表紙では1本に抑える。
+    if (w >= 88 && h >= 72) {
+      final inner = margin + 2.5;
+      canvas.drawRect(Rect.fromLTRB(inner, inner, w - inner, h - inner), fine);
+    }
+    final area = Rect.fromLTWH(w * 0.09, h * 0.10, w * 0.30, h * 0.41);
     if (area.width < 10 || area.height < 10) return;
     canvas
       ..save()
@@ -553,6 +572,77 @@ class _CoverOrnament extends CustomPainter {
           canvas
             ..drawPath(diamond, i == 1 ? pale : fine)
             ..drawPath(diamond, mark);
+        }
+      case 4:
+        // 木漏れ日：幹から伸びる枝と小さな葉。
+        final stem = Path()
+          ..moveTo(center.dx, area.bottom)
+          ..quadraticBezierTo(
+            center.dx - unit * 0.18, center.dy, center.dx, area.top,
+          );
+        canvas.drawPath(stem, mark);
+        for (var i = 0; i < 4; i++) {
+          final y = area.top + (i + 1) * area.height / 5;
+          final sign = i.isEven ? -1 : 1;
+          final leaf = Path()
+            ..moveTo(center.dx, y)
+            ..quadraticBezierTo(
+              center.dx + sign * unit * 0.45, y - unit * 0.30,
+              center.dx + sign * unit * 0.36, y - unit * 0.43,
+            )
+            ..quadraticBezierTo(
+              center.dx + sign * unit * 0.07, y - unit * 0.35,
+              center.dx, y,
+            );
+          canvas
+            ..drawPath(leaf, pale)
+            ..drawPath(leaf, mark);
+        }
+      case 5:
+        // 夜の窓：連なるアーチと月。
+        for (var i = 0; i < 3; i++) {
+          final shift = i * unit * 0.14;
+          final window = Path()
+            ..moveTo(area.left + shift, area.bottom)
+            ..lineTo(area.left + shift, center.dy)
+            ..quadraticBezierTo(
+              center.dx, area.top + shift,
+              area.right - shift, center.dy,
+            )
+            ..lineTo(area.right - shift, area.bottom);
+          canvas.drawPath(window, i == 0 ? mark : fine);
+        }
+        canvas.drawCircle(
+          Offset(center.dx, center.dy + unit * 0.12), unit * 0.11, pale,
+        );
+      case 6:
+        // 星座：小さな星を結んだ原図。
+        final stars = [
+          Offset(center.dx - unit * 0.29, area.top + unit * 0.24),
+          Offset(center.dx + unit * 0.22, center.dy - unit * 0.24),
+          Offset(center.dx - unit * 0.18, center.dy + unit * 0.14),
+          Offset(center.dx + unit * 0.28, area.bottom - unit * 0.24),
+        ];
+        final constellation = Path()
+          ..moveTo(stars.first.dx, stars.first.dy);
+        for (final star in stars.skip(1)) {
+          constellation.lineTo(star.dx, star.dy);
+        }
+        canvas.drawPath(constellation, fine);
+        for (final star in stars) {
+          canvas
+            ..drawCircle(star, unit * 0.055, pale)
+            ..drawCircle(star, unit * 0.055, mark);
+        }
+      case 7:
+        // 重なる扇：和紙に押した版画のような円弧。
+        for (var i = 0; i < 5; i++) {
+          final radius = unit * (0.12 + i * 0.085);
+          final arc = Rect.fromCircle(
+            center: Offset(center.dx, center.dy + unit * 0.24),
+            radius: radius,
+          );
+          canvas.drawArc(arc, math.pi, math.pi, false, i.isEven ? mark : fine);
         }
     }
     canvas.restore();
@@ -693,8 +783,14 @@ class BookSpine extends StatelessWidget {
   Widget build(BuildContext context) {
     final brightness = Theme.of(context).brightness;
     final accent = NoveltyBookPalette.accent(colorSeed);
-    final paper = NoveltyBookPalette.paper(accent, brightness, title: title);
-    final ink = NoveltyBookPalette.ink(accent, brightness);
+    final cloth = NoveltyBookPalette.isCloth(title);
+    final paper = NoveltyBookPalette.paper(
+      accent,
+      brightness,
+      title: title,
+      cloth: cloth,
+    );
+    final ink = NoveltyBookPalette.ink(accent, brightness, cloth: cloth);
     final band = NoveltyBookPalette.band(accent, brightness);
     final first = title.characters.isEmpty ? '' : title.characters.first;
     final progressValue = progress;
