@@ -62,12 +62,22 @@ Map<String, Object> _work({int episodes = 3, int type = 1}) => {
   'general_all_no': episodes,
 };
 
+String _tocRow(int i) => '''
+<div class="p-eplist__sublist">
+  <a class="p-eplist__subtitle" href="/n1234ab/$i/">第$i話</a>
+  <div class="p-eplist__update">2026/12/01 00:00</div>
+</div>
+''';
+
 String _toc(int count) => [
-  for (var i = 1; i <= count; i++)
-    '<div class="p-eplist__sublist">'
-        '<a class="p-eplist__subtitle" href="/n1234ab/$i/">第$i話</a>'
-        '<div class="p-eplist__update">2026/12/01 00:00</div></div>',
+  for (var i = 1; i <= count; i++) _tocRow(i),
 ].join();
+
+const _serialEpisode = '''
+<h1 class="p-novel__title p-novel__title--rensai">はじまり</h1>
+<div class="p-novel__number">1/1</div>
+<div class="p-novel__text"><p>本文</p></div>
+''';
 
 void main() {
   test('検索は成人向けの API に、掲載サイトで絞り込んで尋ねる', () async {
@@ -125,10 +135,7 @@ void main() {
         _work(episodes: 1),
       ],
       pages: {
-        'https://novel18.syosetu.com/n1234ab/1/':
-            '<h1 class="p-novel__title p-novel__title--rensai">はじまり</h1>'
-            '<div class="p-novel__number">1/1</div>'
-            '<div class="p-novel__text"><p>本文</p></div>',
+        'https://novel18.syosetu.com/n1234ab/1/': _serialEpisode,
       },
     );
     final episode = await _site(adapter).fetchEpisode('n1234ab', 1);

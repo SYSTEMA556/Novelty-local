@@ -12,7 +12,7 @@ import 'package:novelty/utils/settings_provider.dart';
 const _generalSources = [NovelSource.narou, NovelSource.kakuyomu];
 
 /// 画面に出してよいサイトの一覧。
-final visibleSourcesProvider = Provider<List<NovelSource>>((ref) {
+final Provider<List<NovelSource>> visibleSourcesProvider = Provider((ref) {
   final adult =
       ref.watch(settingsProvider.select((s) => s.value?.adultSitesEnabled)) ??
       false;
