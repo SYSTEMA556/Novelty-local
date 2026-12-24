@@ -95,6 +95,7 @@ class ReadAloudBar extends StatelessWidget {
                     BookSpine(
                       title: c.mediaTitle ?? '朗読',
                       colorSeed: seed,
+                      coverKey: c.dictionaryScope,
                     ),
                     const SizedBox(width: NoveltySpace.m),
                     Expanded(child: _BarTitle(controller: c, role: direction)),

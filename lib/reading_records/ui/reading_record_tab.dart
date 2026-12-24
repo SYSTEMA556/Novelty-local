@@ -10,6 +10,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:novelty/covers/custom_covers.dart';
 import 'package:novelty/local_library/data/local_library_models.dart';
 import 'package:novelty/local_library/data/local_library_providers.dart';
 import 'package:novelty/local_library/meta/work_title.dart';
@@ -523,6 +524,7 @@ class _BookTile extends ConsumerWidget {
       leading: BookSpine(
         title: book.title,
         colorSeed: local != null ? 'local:${local.author ?? ''}' : book.key,
+        coverKey: local != null ? CustomCovers.localKey(book.key) : book.key,
         size: 0.85,
       ),
       title: Text(book.title, maxLines: 1, overflow: TextOverflow.ellipsis),

@@ -109,6 +109,28 @@ void main() {
     expect(index[1]['titleReading'], 'びー');
   });
 
+  test('選んだ表紙の絵も保存し、戻すと同じ本の今の絵と入れ替わる', () {
+    final mark = 'a' * 40;
+    final other = 'b' * 40;
+    File cover(Directory root, String name) =>
+        File(p.join(root.path, 'covers', name));
+    cover(from, '${mark}_1.img')
+      ..parent.createSync(recursive: true)
+      ..writeAsBytesSync([1, 2, 3]);
+    cover(from, 'memo.txt').writeAsStringSync('関係ないファイル');
+    cover(to, '${mark}_9.img')
+      ..parent.createSync(recursive: true)
+      ..writeAsBytesSync([9]);
+    cover(to, '${other}_5.img').writeAsBytesSync([5]);
+
+    restoreLocalBackup(to, buildLocalBackup(from));
+
+    expect(cover(to, '${mark}_1.img').readAsBytesSync(), [1, 2, 3]);
+    expect(cover(to, '${mark}_9.img').existsSync(), isFalse);
+    expect(cover(to, '${other}_5.img').existsSync(), isTrue);
+    expect(cover(to, 'memo.txt').existsSync(), isFalse);
+  });
+
   test('ほかの zip は受け付けない', () {
     final archive = Archive()
       ..addFile(ArchiveFile('reader/x.json', 2, utf8.encode('{}')));

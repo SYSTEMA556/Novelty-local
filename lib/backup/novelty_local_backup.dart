@@ -7,6 +7,7 @@
 ///   読書位置、読みの辞書
 /// - `local_library/*.json`：ローカルの本棚の一覧・読書位置・しおり、作者の
 ///   読み取りルール、作者名の変更、連続再生リスト、読み込み設定
+/// - `covers/*.img`：自分で選んだ表紙の絵
 /// - `manifest.json`：どのアプリの、いつのバックアップか
 ///
 /// 本文（`local_library/texts/`）は入れない。大きすぎるうえ、元のファイルから
@@ -24,6 +25,7 @@ import 'dart:io';
 import 'package:archive/archive.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
+import 'package:novelty/covers/custom_covers.dart';
 import 'package:novelty/read_aloud/voice_cast.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -78,6 +80,15 @@ List<int> buildLocalBackup(Directory documents, {DateTime? now, String? cast}) {
       final name = '$folder/${p.basename(file.path)}';
       if (!name.endsWith('.json') || _skipped.contains(name)) continue;
       add(name, file.readAsBytesSync());
+      count++;
+    }
+  }
+  final covers = Directory(p.join(documents.path, CustomCovers.folderName));
+  if (covers.existsSync()) {
+    for (final file in covers.listSync().whereType<File>()) {
+      final name = p.basename(file.path);
+      if (!CustomCovers.fileNamePattern.hasMatch(name)) continue;
+      add('${CustomCovers.folderName}/$name', file.readAsBytesSync());
       count++;
     }
   }
@@ -140,8 +151,12 @@ LocalBackupSummary restoreLocalBackup(Directory documents, List<int> bytes) {
     if (!entry.isFile || name == 'manifest.json' || _skipped.contains(name)) {
       continue;
     }
-    // 決まった2つのフォルダの直下の json だけを戻す（それ以外は無視）
+    // 表紙の絵と、決まった2つのフォルダの直下の json だけを戻す（それ以外は無視）
     final parts = name.split('/');
+    if (parts.length == 2 && parts[0] == CustomCovers.folderName) {
+      if (_restoreCover(documents, parts[1], entry.content)) files++;
+      continue;
+    }
     if (parts.length != 2 ||
         !{'reader', 'local_library'}.contains(parts[0]) ||
         !parts[1].endsWith('.json') ||
@@ -162,6 +177,22 @@ LocalBackupSummary restoreLocalBackup(Directory documents, List<int> bytes) {
     mergedWorks: merged,
     createdAt: DateTime.tryParse(manifest['createdAt'] as String? ?? ''),
   );
+}
+
+// 表紙の絵を戻す。同じ本に今入っている絵は、バックアップのものに置き換える
+bool _restoreCover(Directory documents, String name, List<int> bytes) {
+  final match = CustomCovers.fileNamePattern.firstMatch(name);
+  if (match == null) return false;
+  final dir = Directory(p.join(documents.path, CustomCovers.folderName));
+  if (dir.existsSync()) {
+    for (final old in dir.listSync().whereType<File>()) {
+      if (p.basename(old.path).startsWith('${match.group(1)}_')) {
+        old.deleteSync();
+      }
+    }
+  }
+  _writeAtomically(File(p.join(dir.path, name)), bytes);
+  return true;
 }
 
 // 今の本棚の作品へ、バックアップの「手で直したもの」を写す
@@ -234,6 +265,7 @@ Future<LocalBackupSummary?> importLocalBackup() async {
   try {
     final bytes = await File(path).readAsBytes();
     final result = restoreLocalBackup(documents, bytes);
+    await CustomCovers.load();
     try {
       await VoiceCast.restore(result.cast);
     } on Object catch (e) {

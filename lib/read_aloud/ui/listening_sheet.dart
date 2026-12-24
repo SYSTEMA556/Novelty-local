@@ -392,6 +392,7 @@ class _About extends StatelessWidget {
               title: c.mediaTitle ?? '朗読',
               author: c.mediaSubtitle,
               colorSeed: colorSeed,
+              coverKey: c.dictionaryScope,
               onTap: onTapCover,
             ),
           ),

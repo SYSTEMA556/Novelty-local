@@ -14,6 +14,7 @@ import 'dart:async';
 import 'package:audio_service/audio_service.dart';
 import 'package:audio_session/audio_session.dart';
 import 'package:flutter/foundation.dart';
+import 'package:novelty/covers/custom_covers.dart';
 import 'package:novelty/read_aloud/read_aloud_controller.dart';
 import 'package:novelty/read_aloud/read_aloud_remote.dart';
 
@@ -101,6 +102,8 @@ class ReadAloudMedia {
         title: controller.mediaTitle ?? '読み上げ',
         artist: controller.mediaSubtitle,
         album: 'Novelty',
+        // 選んだ表紙の絵があれば、通知・ロック画面・車の画面にも出す
+        artUri: CustomCovers.of(controller.dictionaryScope)?.uri,
       ),
     );
     _publish();

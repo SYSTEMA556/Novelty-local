@@ -7,11 +7,14 @@
 /// - 下の帯：読み具合・評価・文字数と読み終えるまでの目安
 ///
 /// 表紙全体の縦横比は文庫本（105×148mm）に合わせる。
+/// 本人が選んだ絵（[CustomCovers]）があれば、描いた表紙の代わりに出す。
 library;
 
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:novelty/covers/custom_covers.dart';
 import 'package:novelty/theme/novelty_design.dart';
 import 'package:novelty/utils/font_family.dart';
 
@@ -130,6 +133,43 @@ class _VerticalChar extends StatelessWidget {
   }
 }
 
+/// 本人が選んだ絵。無い・開けないときは [fallback] を出す。
+class _ChosenCover extends StatelessWidget {
+  const _ChosenCover({required this.coverKey, required this.fallback});
+
+  final String? coverKey;
+  final Widget fallback;
+
+  @override
+  Widget build(BuildContext context) {
+    if (coverKey == null) return fallback;
+    return ValueListenableBuilder<Map<String, File>>(
+      valueListenable: CustomCovers.files,
+      builder: (context, _, _) {
+        final file = CustomCovers.of(coverKey);
+        if (file == null) return fallback;
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final ratio = MediaQuery.devicePixelRatioOf(context);
+            return Image.file(
+              file,
+              fit: BoxFit.cover,
+              // 題名は上のほうにあることが多いので、はみ出す分は下を切る
+              alignment: Alignment.topCenter,
+              width: constraints.maxWidth,
+              height: constraints.maxHeight,
+              // 並べても重くならないよう、出す大きさで読み込む
+              cacheWidth: math.max(1, (constraints.maxWidth * ratio).round()),
+              gaplessPlayback: true,
+              errorBuilder: (_, _, _) => fallback,
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
 /// 本の表紙。
 class BookCover extends StatelessWidget {
   /// コンストラクタ。
@@ -144,9 +184,13 @@ class BookCover extends StatelessWidget {
     this.progress,
     this.rank,
     this.onLongPress,
+    this.coverKey,
     this.dense = false,
     super.key,
   });
+
+  /// 本人が選んだ絵を引く鍵（[CustomCovers]）。null なら描いた表紙だけ。
+  final String? coverKey;
 
   /// 小さく並べるとき（横に流れる列・続きを聴くの札）。
   /// 文字を小さくし、帯は色と進み具合だけにする。
@@ -253,16 +297,19 @@ class BookCover extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Expanded(
-                          child: _CoverFace(
-                            title: title,
-                            author: authorText,
-                            ink: ink,
-                            accent: brightness == Brightness.dark
-                                ? Color.lerp(accent, ink, 0.40)!
-                                : accent,
-                            band: band,
-                            rank: rankValue,
-                            dense: compact,
+                          child: _ChosenCover(
+                            coverKey: coverKey,
+                            fallback: _CoverFace(
+                              title: title,
+                              author: authorText,
+                              ink: ink,
+                              accent: brightness == Brightness.dark
+                                  ? Color.lerp(accent, ink, 0.40)!
+                                  : accent,
+                              band: band,
+                              rank: rankValue,
+                              dense: compact,
+                            ),
                           ),
                         ),
                         // 作品情報は幅が取れる表紙だけ。全情報は支援機能から読める。
@@ -622,9 +669,13 @@ class BookSpine extends StatelessWidget {
     required this.title,
     required this.colorSeed,
     this.progress,
+    this.coverKey,
     this.size = 1,
     super.key,
   });
+
+  /// 本人が選んだ絵を引く鍵（[CustomCovers]）。
+  final String? coverKey;
 
   /// 題名。
   final String title;
@@ -657,15 +708,18 @@ class BookSpine extends StatelessWidget {
           child: Column(
             children: [
               Expanded(
-                child: Center(
-                  child: Text(
-                    first,
-                    textScaler: TextScaler.noScaling,
-                    style: TextStyle(
-                      fontFamily: novelBodyFontFamily,
-                      fontSize: 18 * size,
-                      color: ink,
-                      height: 1,
+                child: _ChosenCover(
+                  coverKey: coverKey,
+                  fallback: Center(
+                    child: Text(
+                      first,
+                      textScaler: TextScaler.noScaling,
+                      style: TextStyle(
+                        fontFamily: novelBodyFontFamily,
+                        fontSize: 18 * size,
+                        color: ink,
+                        height: 1,
+                      ),
                     ),
                   ),
                 ),

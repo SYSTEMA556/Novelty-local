@@ -17,6 +17,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:narou_parser/narou_parser.dart';
 import 'package:novelty/bookmarks/ui/pins_tab.dart';
+import 'package:novelty/covers/cover_sheet.dart';
 import 'package:novelty/database/database.dart';
 import 'package:novelty/local_library/data/local_library_models.dart';
 import 'package:novelty/local_library/data/local_library_store.dart';
@@ -599,6 +600,35 @@ void main() {
       ),
       then: (t) async {
         Presynth.useService = true;
+        await t.tap(find.text('開く'));
+        await t.pump(const Duration(milliseconds: 500));
+      },
+    );
+  });
+
+  screen('表紙を変える', (tester) async {
+    await shoot(
+      tester,
+      '23_cover_sheet',
+      Builder(
+        builder: (context) => Scaffold(
+          body: Center(
+            child: TextButton(
+              onPressed: () => unawaited(
+                showCoverSheet(
+                  context,
+                  coverKey: 'local:sample',
+                  title: '銀河鉄道の夜',
+                  author: '宮沢賢治',
+                  colorSeed: 'local:宮沢賢治',
+                ),
+              ),
+              child: const Text('開く'),
+            ),
+          ),
+        ),
+      ),
+      then: (t) async {
         await t.tap(find.text('開く'));
         await t.pump(const Duration(milliseconds: 500));
       },

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:novelty/covers/custom_covers.dart';
 import 'package:novelty/database/database.dart';
 import 'package:novelty/database/database_initialization.dart';
 import 'package:novelty/database/database_maintenance.dart';
@@ -37,6 +38,12 @@ Future<void> main() async {
     await VoiceCast.load();
   } on Object catch (error) {
     debugPrint('配役を読み込めませんでした: $error');
+  }
+
+  try {
+    await CustomCovers.load();
+  } on Object catch (error) {
+    debugPrint('選んだ表紙を読み込めませんでした: $error');
   }
 
   runApp(

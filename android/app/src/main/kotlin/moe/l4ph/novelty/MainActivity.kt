@@ -17,7 +17,7 @@ class MainActivity : AudioServiceActivity() {
             voicevox = VoicevoxBridge(applicationContext, messenger)
             voicevoxMessenger = messenger
         }
-        // 共有で渡された文字は、Flutter 側の準備ができたら取りに来る
+        // 共有で渡された文字や絵は、Flutter 側の準備ができたら取りに来る
         shareChannel = MethodChannel(messenger, SHARE_CHANNEL).apply {
             setMethodCallHandler { call, result ->
                 if (call.method == "take") {
@@ -41,10 +41,15 @@ class MainActivity : AudioServiceActivity() {
     }
 
     private fun receiveShare(intent: Intent) {
-        val text = intent.getStringExtra(EXTRA_SHARED_TEXT) ?: return
+        // 絵の置き場所は決まっている（外から好きなファイルを指せないように）
+        val image = ShareActivity.imageFile(this)
+            .takeIf { intent.getBooleanExtra(EXTRA_SHARED_IMAGE, false) && it.exists() }
+        val text = intent.getStringExtra(EXTRA_SHARED_TEXT)
+        if (image == null && text == null) return
         // 画面を作り直したときに、もう一度開かないように外しておく
         intent.removeExtra(EXTRA_SHARED_TEXT)
-        pendingShare = text
+        intent.removeExtra(EXTRA_SHARED_IMAGE)
+        pendingShare = mapOf("text" to text, "image" to image?.absolutePath)
         // 画面を閉じても Flutter は動き続けていることがあるので、届いたことを毎回知らせる
         shareChannel?.invokeMethod("arrived", null)
     }
@@ -59,8 +64,9 @@ class MainActivity : AudioServiceActivity() {
 
     companion object {
         const val EXTRA_SHARED_TEXT = "moe.l4ph.novelty.SHARED_TEXT"
+        const val EXTRA_SHARED_IMAGE = "moe.l4ph.novelty.SHARED_IMAGE"
         private const val SHARE_CHANNEL = "novelty/share"
-        private var pendingShare: String? = null
+        private var pendingShare: Map<String, String?>? = null
 
         // VOICEVOX の読み上げ（フォークで追加）。画面を作り直しても使い回す
         private var voicevox: VoicevoxBridge? = null

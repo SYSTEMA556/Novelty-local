@@ -227,6 +227,7 @@ class _BookPinsCard extends StatelessWidget {
                 BookSpine(
                   title: first.title,
                   colorSeed: first.colorSeed,
+                  coverKey: first.bookKey,
                   size: 0.8,
                 ),
                 const SizedBox(width: NoveltySpace.m),

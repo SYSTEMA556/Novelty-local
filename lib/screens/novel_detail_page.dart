@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:novelty/covers/cover_sheet.dart';
+import 'package:novelty/covers/custom_covers.dart';
 import 'package:novelty/models/download_result.dart';
 import 'package:novelty/models/episode.dart';
 import 'package:novelty/models/novel_info.dart';
@@ -15,6 +17,7 @@ import 'package:novelty/sites/novel_source.dart';
 import 'package:novelty/utils/clipboard_helper.dart';
 import 'package:novelty/utils/settings_provider.dart';
 import 'package:novelty/utils/work_url.dart';
+import 'package:novelty/widgets/book_cover.dart';
 
 /// 小説の詳細ページ
 class NovelDetailPage extends ConsumerStatefulWidget {
@@ -226,6 +229,7 @@ class _NovelDetailPageState extends ConsumerState<NovelDetailPage> {
     final colorScheme = Theme.of(context).colorScheme;
     final isOfflineMode = ref.watch(isOfflineModeProvider);
     // 連続再生リストに入っているか（フォークで追加）
+    final coverKey = webJournalKey(widget.source, widget.workId);
     final inPlaylist = (ref.watch(readAloudPlaylistProvider).value ?? const [])
         .contains(_playlistEntry.key);
     final isShortStory = novelInfo.generalAllNo == 1;
@@ -349,6 +353,18 @@ class _NovelDetailPageState extends ConsumerState<NovelDetailPage> {
                       unawaited(_togglePlaylist(inPlaylist: inPlaylist));
                       return;
                     }
+                    if (value == 'cover') {
+                      unawaited(
+                        showCoverSheet(
+                          context,
+                          coverKey: coverKey,
+                          title: novelInfo.title ?? '',
+                          author: novelInfo.writer,
+                          colorSeed: coverKey,
+                        ),
+                      );
+                      return;
+                    }
                     if (value == 'download') {
                       if (isOfflineMode) {
                         showOfflineDisabledSnackBar(context);
@@ -375,6 +391,17 @@ class _NovelDetailPageState extends ConsumerState<NovelDetailPage> {
                                   ? '連続再生リストから外す'
                                   : '連続再生リストに追加',
                             ),
+                          ],
+                        ),
+                      ),
+                      // 自分で選んだ表紙（フォークで追加）
+                      const PopupMenuItem(
+                        value: 'cover',
+                        child: Row(
+                          children: [
+                            Icon(Icons.image_outlined),
+                            SizedBox(width: 8),
+                            Text('表紙を変える'),
                           ],
                         ),
                       ),
@@ -449,6 +476,28 @@ class _NovelDetailPageState extends ConsumerState<NovelDetailPage> {
                         ),
                       ),
                     if (novelInfo.isPrivate) const SizedBox(height: 16),
+                    // 選んだ表紙（選んだときだけ）
+                    ValueListenableBuilder(
+                      valueListenable: CustomCovers.files,
+                      builder: (context, _, _) =>
+                          CustomCovers.of(coverKey) == null
+                          ? const SizedBox.shrink()
+                          : Center(
+                              child: Padding(
+                                padding: const EdgeInsets.only(bottom: 20),
+                                child: SizedBox(
+                                  width: 132,
+                                  child: BookCover(
+                                    dense: true,
+                                    title: novelInfo.title ?? '',
+                                    colorSeed: coverKey,
+                                    coverKey: coverKey,
+                                    onTap: () {},
+                                  ),
+                                ),
+                              ),
+                            ),
+                    ),
                     // Title
                     Text(
                       novelInfo.title ?? '',

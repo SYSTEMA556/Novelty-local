@@ -9,6 +9,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:novelty/covers/cover_sheet.dart';
+import 'package:novelty/covers/custom_covers.dart';
 import 'package:novelty/local_library/data/local_library_models.dart';
 import 'package:novelty/local_library/data/local_library_providers.dart';
 import 'package:novelty/local_library/meta/author_profiles.dart';
@@ -1059,6 +1061,7 @@ class _WorkGridTile extends ConsumerWidget {
     return BookCover(
       title: displayTitleOf(work.title),
       colorSeed: 'local:${author ?? ''}',
+      coverKey: CustomCovers.localKey(work.id),
       author: author,
       rank: rank,
       rating: entry?.rating,
@@ -1302,6 +1305,26 @@ Future<void> showLocalWorkActions(
           ),
           _PlaylistToggleTile(work: work, sheetContext: sheetContext),
           ListTile(
+            leading: const Icon(Icons.image_outlined),
+            title: const Text('表紙を変える'),
+            onTap: () {
+              Navigator.pop(sheetContext);
+              final author =
+                  (ref.read(authorProfilesProvider).value ??
+                          AuthorProfiles.empty)
+                      .effectiveName(work.author);
+              unawaited(
+                showCoverSheet(
+                  context,
+                  coverKey: CustomCovers.localKey(work.id),
+                  title: displayTitleOf(work.title),
+                  author: author,
+                  colorSeed: 'local:${author ?? ''}',
+                ),
+              );
+            },
+          ),
+          ListTile(
             leading: const Icon(Icons.edit_outlined),
             title: const Text('作者・作品名を修正'),
             onTap: () async {
@@ -1540,6 +1563,7 @@ class LocalWorkTile extends ConsumerWidget {
       leading: BookSpine(
         title: displayTitleOf(work.title),
         colorSeed: 'local:${author ?? ''}',
+        coverKey: CustomCovers.localKey(work.id),
         progress: pos?.progress,
       ),
       title: Text(
@@ -1724,6 +1748,7 @@ class _ShelfHome extends HookWidget {
                 title: displayTitleOf(work.title),
                 author: author,
                 colorSeed: 'local:${author ?? ''}',
+                coverKey: CustomCovers.localKey(work.id),
                 progress: positions[work.id]?.progress,
                 onTap: () => onOpen(work),
               );
@@ -1828,6 +1853,7 @@ class _ContinueCard extends StatelessWidget {
                   title: displayTitleOf(work.title),
                   author: authorText,
                   colorSeed: seed,
+                  coverKey: CustomCovers.localKey(work.id),
                   progress: progress,
                   onTap: onOpen,
                 ),
