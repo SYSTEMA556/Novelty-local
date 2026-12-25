@@ -676,4 +676,3 @@ class _RibbonPainter extends CustomPainter {
   @override
   bool shouldRepaint(_RibbonPainter old) => false;
 }
-

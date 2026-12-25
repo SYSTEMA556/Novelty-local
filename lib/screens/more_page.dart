@@ -280,4 +280,3 @@ class _AdultConfirmDialog extends StatelessWidget {
     );
   }
 }
-

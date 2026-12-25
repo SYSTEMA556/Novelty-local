@@ -542,4 +542,3 @@ class _BookmarkScope extends HookConsumerWidget {
     );
   }
 }
-

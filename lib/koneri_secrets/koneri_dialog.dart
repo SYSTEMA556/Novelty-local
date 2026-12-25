@@ -154,4 +154,3 @@ class _Face extends StatelessWidget {
     ),
   );
 }
-

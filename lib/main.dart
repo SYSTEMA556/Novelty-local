@@ -355,4 +355,3 @@ class _AppWithSettings extends ConsumerWidget {
     );
   }
 }
-

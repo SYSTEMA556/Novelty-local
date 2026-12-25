@@ -464,4 +464,3 @@ class _EnrichedSearchResults extends HookConsumerWidget {
     );
   }
 }
-
