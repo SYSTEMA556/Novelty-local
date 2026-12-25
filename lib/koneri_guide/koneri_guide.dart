@@ -158,7 +158,8 @@ class _KoneriGuideAnchorState extends State<KoneriGuideAnchor> {
   Widget build(BuildContext context) {
     final guide = KoneriGuideHost.maybeOf(context);
     final active =
-        TickerMode.valuesOf(context).enabled && (ModalRoute.of(context)?.isCurrent ?? false);
+        TickerMode.valuesOf(context).enabled &&
+        (ModalRoute.of(context)?.isCurrent ?? false);
     if (guide != null &&
         guide.value == widget.step &&
         active &&
@@ -357,18 +358,21 @@ class _CardPosition extends SingleChildLayoutDelegate {
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
-    final fullHeight = math.max(
+    final fullHeight = math.max<double>(
       0,
       constraints.maxHeight - insets.vertical - 32,
     );
-    final sideHeight = math.max(
+    final sideHeight = math.max<double>(
       hole.top - insets.top - 28,
       constraints.maxHeight - insets.bottom - hole.bottom - 28,
     );
     return BoxConstraints(
-      maxWidth: math.min(440, math.max(0, constraints.maxWidth - 32)),
+      maxWidth: math.min<double>(
+        440,
+        math.max<double>(0, constraints.maxWidth - 32),
+      ),
       maxHeight: sideHeight >= 220
-          ? math.min(fullHeight, sideHeight)
+          ? math.min<double>(fullHeight, sideHeight)
           : fullHeight,
     );
   }
