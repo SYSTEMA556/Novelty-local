@@ -14,13 +14,22 @@
   <a href="https://github.com/SYSTEMA556/shoon-koneri/releases/download/apk-latest/shoon-koneri-setup.exe"><img src="docs/novelty-local/images/download-windows.png" alt="Windows 版インストーラーをダウンロード" height="56"></a>
 </p>
 <p align="center">
-  <a href="#はじめかた">はじめかた</a> ・ <a href="#画面で見る">画面で見る</a> ・
+  <a href="https://github.com/SYSTEMA556/shoon-koneri/releases/download/apk-latest/shoon-koneri.apk"><b>Android APK（ARM64）</b></a> ・
+  <a href="https://github.com/SYSTEMA556/shoon-koneri/releases/download/apk-latest/shoon-koneri-setup.exe"><b>Windows インストーラー</b></a> ・
+  <a href="https://github.com/SYSTEMA556/shoon-koneri/releases/download/apk-latest/shoon-koneri-windows.zip">Windows ZIP 版</a>
+</p>
+<p align="center">
+  <a href="https://github.com/SYSTEMA556/shoon-koneri/releases/tag/apk-latest">配布ページ・ビルド日時</a> ・
+  <a href="https://github.com/SYSTEMA556/shoon-koneri/actions/workflows/ci.yml?query=branch%3Afeat%2Flocal-text-file">ビルド状況（CI）</a>
+</p>
+<p align="center">
+  <a href="#はじめかた">はじめかた</a> ・ <a href="#コネリさんのチュートリアル">チュートリアル</a> ・ <a href="#画面で見る">画面で見る</a> ・
   <a href="#できること">機能一覧</a> ・ <a href="#最新アップデート">更新情報</a> ・
   <a href="docs/novelty-local/README.md">詳しい使い方</a>
 </p>
 
 > [!NOTE]
-> 書音コネリは旧 Novelty-local の新しい製品名です。リポジトリとダウンロードするファイルの名前も `shoon-koneri` に変わりました。新名称・アイコンが入ったビルドの配布状況は [リリース](https://github.com/SYSTEMA556/shoon-koneri/releases/tag/apk-latest) をご確認ください。
+> 書音コネリは旧 Novelty-local の新しい製品名です。最新の配布ファイルは上のリンクから取得できます。ソース更新直後はビルド・公開が完了するまで前の版が配布されることがあります。[配布ページ](https://github.com/SYSTEMA556/shoon-koneri/releases/tag/apk-latest) でビルド日時とコミットをご確認ください。
 
 ---
 
@@ -90,6 +99,12 @@
 > [!TIP]
 > 旧版から更新する前に「その他」→「データとストレージ」からバックアップを取ってください。改名にあたって Android の識別子・Windows のインストール先・既存の保存形式は変更しません。同じ配布元の署名付きビルドを使って更新してください。
 
+### コネリさんのチュートリアル
+
+初めて起動すると、コネリさんが実際の画面に現れ、本を探す・ライブラリに追加する・読み上げを始める操作を3段階で案内します。案内は途中でスキップできます。
+
+もう一度見たいときは、**「もっと」→「機能」→「チュートリアル」** を開いてください。案内は最初から再生されます。
+
 ## できること
 
 - **📂 手元の本をそのまま**<br>.txt・.epub をフォルダごと。本文は写さず元の場所を読むので、取り込みが速い。Shift_JIS・EUC-JP・JIS・UTF-16 も読めます。
@@ -143,13 +158,20 @@
 
 ## 最新アップデート
 
-### 書音コネリへのリブランド（検証中）
+### 2026年12月25日 — コネリさんのチュートリアル
+
+- 初回起動時に、本を探す・追加する・読み上げるまでを実際の画面で案内。
+- 完了またはスキップした案内は自動では繰り返しません。
+- 「もっと」→「機能」→「チュートリアル」からいつでも見直せます。
+- 変更内容：[PR #1](https://github.com/SYSTEMA556/shoon-koneri/pull/1) ・ [配布用CI](https://github.com/SYSTEMA556/shoon-koneri/actions/runs/51768752319)
+
+### 書音コネリへのリブランド
 
 - 製品名を **書音コネリ / Shoon Koneri** に変更。
 - 深緑・生成り・金色のしおりを使った手描き風の新アイコンを採用。
 - Android のランチャー・共有メニュー、Windows のタイトル・インストーラー、アプリ情報画面に新ブランドを反映。
 - README と解説書を新製品名で刷新。既存の使い方・更新履歴・ライセンスは維持。
-- 既存のアプリ識別子・実行ファイル名・配布ファイル名・保存形式を維持。今回は機能ロジックを変更しません。
+- 既存のアプリ識別子・内部の実行ファイル名・保存形式を維持。配布ファイル名は新ブランド名に統一。
 
 ### 表紙は自分で選ぶ形に（「おまかせ」の廃止と、Windows 版の貼り付け）
 
@@ -323,6 +345,7 @@
 | 操作方法・詳しい機能一覧 | [ユーザーガイド](docs/novelty-local/README.md) |
 | 機能構成・データ保存・ビルド | [アーキテクチャ](docs/novelty-local/ARCHITECTURE.md) |
 | 最新版・配布状況 | [リリース](https://github.com/SYSTEMA556/shoon-koneri/releases/tag/apk-latest) |
+| ビルド・自動テスト | [GitHub Actions（CI）](https://github.com/SYSTEMA556/shoon-koneri/actions/workflows/ci.yml?query=branch%3Afeat%2Flocal-text-file) |
 | 不具合や提案 | [Issues](https://github.com/SYSTEMA556/shoon-koneri/issues) |
 | 個人情報の扱い | [プライバシーポリシー](PRIVACY_POLICY.md) |
 
