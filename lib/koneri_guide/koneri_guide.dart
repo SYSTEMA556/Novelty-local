@@ -8,7 +8,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// 案内の現在地。最後まで進むかスキップすると再表示しない。
 enum KoneriGuideStep {
   /// 見つけるへの案内。
-  library('はじめまして、コネリです。手持ちのTXTやEPUBは「ライブラリ」の「ローカル」から登録できます。新しい本は「見つける」から探しましょう。'),
+  library(
+    'はじめまして、コネリです。手持ちのTXTやEPUBは「ライブラリ」の「ローカル」から登録できます。'
+    '新しい本は「見つける」から探しましょう。',
+  ),
 
   /// サイト切り替えと本の追加。
   explore(
@@ -208,7 +211,9 @@ class _KoneriGuideAnchorState extends State<KoneriGuideAnchor> {
     final count = widget.navigationItems;
     if (count == null) return rect;
     final width = rect.width / count;
-    final index = Directionality.of(context) == TextDirection.rtl ? count - 2 : 1;
+    final index = Directionality.of(context) == TextDirection.rtl
+        ? count - 2
+        : 1;
     return Rect.fromLTWH(
       rect.left + width * index,
       rect.top,
