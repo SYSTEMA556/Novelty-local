@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:novelty/koneri_guide/koneri_guide.dart';
 import 'package:novelty/router/router.dart';
 
 /// Scaffoldのウィジェット。
@@ -14,18 +15,34 @@ class ScaffoldPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    const items = <BottomNavigationBarItem>[
-      BottomNavigationBarItem(icon: Icon(Icons.book), label: 'ライブラリ'),
-      BottomNavigationBarItem(icon: Icon(Icons.explore), label: '見つける'),
-      BottomNavigationBarItem(icon: Icon(Icons.history), label: '履歴'),
-      BottomNavigationBarItem(icon: Icon(Icons.more_horiz), label: 'もっと'),
+    final selectedIndex = _calculateSelectedIndex(context);
+    final items = <BottomNavigationBarItem>[
+      const BottomNavigationBarItem(
+        icon: Icon(Icons.book),
+        label: 'ライブラリ',
+      ),
+      BottomNavigationBarItem(
+        icon: selectedIndex == 0
+            ? KoneriGuideAnchor(
+                step: KoneriGuideStep.library,
+                onNext: () => const ExploreRoute().go(context),
+                child: const Icon(Icons.explore),
+              )
+            : const Icon(Icons.explore),
+        label: '見つける',
+      ),
+      const BottomNavigationBarItem(icon: Icon(Icons.history), label: '履歴'),
+      const BottomNavigationBarItem(
+        icon: Icon(Icons.more_horiz),
+        label: 'もっと',
+      ),
     ];
 
     return Scaffold(
       body: child,
       bottomNavigationBar: BottomNavigationBar(
         items: items,
-        currentIndex: _calculateSelectedIndex(context),
+        currentIndex: selectedIndex,
         selectedItemColor: Theme.of(context).colorScheme.primary,
         unselectedItemColor: Colors.grey,
         onTap: (idx) => _onItemTapped(idx, context),
@@ -61,3 +78,4 @@ class ScaffoldPage extends ConsumerWidget {
     }
   }
 }
+

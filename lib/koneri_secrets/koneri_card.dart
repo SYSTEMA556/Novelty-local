@@ -15,6 +15,9 @@ abstract final class KoneriColors {
   /// 外側の濃い緑。
   static const green = Color(0xFF143329);
 
+  /// レア衣装の落ち着いた紫。
+  static const violet = Color(0xFF45324F);
+
   /// 下地の生成り。
   static const cream = Color(0xFFFFF5E3);
 
@@ -60,9 +63,10 @@ class KoneriSecretCard extends StatelessWidget {
         ],
       ),
       child: CustomPaint(
-        painter: const _FramePainter(
+        painter: _FramePainter(
           header: _headerHeight,
           footer: _footerHeight,
+          rare: pick.isRare,
         ),
         child: Material(
           type: MaterialType.transparency,
@@ -107,7 +111,9 @@ class _Header extends StatelessWidget {
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
             child: Text(
-              'コネリちゃんのヒミツ ${pick.numberLabel}',
+              pick.isRare
+                  ? 'コネリちゃんのヒミツ'
+                  : 'コネリちゃんのヒミツ ${pick.numberLabel}',
               textScaler: TextScaler.noScaling,
               style: const TextStyle(
                 fontFamily: appUiFontFamily,
@@ -139,6 +145,7 @@ class _Body extends StatelessWidget {
           width / scale < 270 || (!wide && pick.text.length > 70);
       final portrait = KoneriPortrait(
         expression: pick.expression,
+        rare: pick.isRare,
         size: wide ? 168 : (stacked ? 132 : 112),
       );
       final text = Text(
@@ -189,11 +196,15 @@ class KoneriPortrait extends StatelessWidget {
     required this.expression,
     required this.size,
     this.frame = KoneriColors.pink,
+    this.rare = false,
     super.key,
   });
 
   /// 表情。
   final KoneriExpression expression;
+
+  /// レア衣装を表示するか。
+  final bool rare;
 
   /// 一辺の長さ。
   final double size;
@@ -222,7 +233,7 @@ class KoneriPortrait extends StatelessWidget {
           child: Transform.scale(
             scale: 1.07,
             child: Image.asset(
-              expression.asset,
+              rare ? KoneriPick.rareAsset : expression.asset,
               fit: BoxFit.cover,
               excludeFromSemantics: true,
               frameBuilder: (context, child, frame, sync) => sync || still
@@ -388,16 +399,22 @@ class KoneriCompactCard extends StatelessWidget {
 
 // 金の細い縁・緑の帯・生成りの面・下の隅の点々
 class _FramePainter extends CustomPainter {
-  const _FramePainter({required this.header, required this.footer});
+  const _FramePainter({
+    required this.header,
+    required this.footer,
+    required this.rare,
+  });
 
   final double header;
   final double footer;
+  final bool rare;
 
   @override
   void paint(Canvas canvas, Size size) {
     const radius = Radius.circular(24);
     final outer = RRect.fromRectAndRadius(Offset.zero & size, radius);
-    final green = Paint()..color = KoneriColors.green;
+    final green = Paint()
+      ..color = rare ? KoneriColors.violet : KoneriColors.green;
     final gold = Paint()..color = KoneriColors.gold;
     final cream = Paint()..color = KoneriColors.cream;
     canvas
@@ -518,7 +535,7 @@ class _FramePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_FramePainter old) =>
-      old.header != header || old.footer != footer;
+      old.header != header || old.footer != footer || old.rare != rare;
 }
 
 extension on bool {
@@ -659,3 +676,4 @@ class _RibbonPainter extends CustomPainter {
   @override
   bool shouldRepaint(_RibbonPainter old) => false;
 }
+

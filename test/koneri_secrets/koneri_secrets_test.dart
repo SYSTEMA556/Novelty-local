@@ -70,6 +70,21 @@ void main() {
       expect(KoneriSecrets.pick().text, 'ひとつだけ');
     });
 
+    test('手動のヒミツだけ200回に1回レア演出になる', () async {
+      var rare = 0;
+      for (var i = 0; i < 200; i++) {
+        final pick = KoneriSecrets.pickForDialog(draw: (_) => i);
+        if (pick.isRare) rare++;
+        if (i == 0) {
+          expect(pick.text, '何ですか、その顔は。私だって着替えくらいしますよ。');
+          final data = await rootBundle.load(KoneriPick.rareAsset);
+          expect(data.lengthInBytes, greaterThan(1000));
+        }
+      }
+      expect(rare, 1);
+      expect(KoneriSecrets.pick().isRare, isFalse);
+    });
+
     test('番号は50まで丸数字、その後は普通の数字', () {
       String label(int n) => KoneriPick(
         number: n,
@@ -223,3 +238,4 @@ void main() {
     );
   });
 }
+

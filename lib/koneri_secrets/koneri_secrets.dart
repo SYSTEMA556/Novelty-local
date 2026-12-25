@@ -60,6 +60,7 @@ class KoneriPick {
     required this.number,
     required this.text,
     required this.expression,
+    this.isRare = false,
   });
 
   /// 何番目のヒミツか（1から）。
@@ -70,6 +71,12 @@ class KoneriPick {
 
   /// 表情。
   final KoneriExpression expression;
+
+  /// レア衣装で表示するか。通常の表情とは別枠。
+  final bool isRare;
+
+  /// レア衣装の同梱画像。
+  static const rareAsset = 'assets/koneri_secrets/11_rare.webp';
 
   /// 見出しに出す番号（①〜㊿。それより後は普通の数字）。
   String get numberLabel => switch (number) {
@@ -142,6 +149,21 @@ abstract final class KoneriSecrets {
     );
   }
 
+  /// 手動の札だけ、200回に1回の衣装変更を抽選する。
+  ///
+  /// [draw] は抽選境界をテストするときだけ差し替える。
+  static KoneriPick pickForDialog({int Function(int)? draw}) {
+    if ((draw ?? random.nextInt)(200) == 0) {
+      return const KoneriPick(
+        number: 0,
+        text: '何ですか、その顔は。私だって着替えくらいしますよ。',
+        expression: KoneriExpression.normal,
+        isRare: true,
+      );
+    }
+    return pick();
+  }
+
   /// 前に取ってきた一覧を読む。無い・壊れているときは、最初の分のまま。
   static Future<void> load() async {
     try {
@@ -173,3 +195,4 @@ abstract final class KoneriSecrets {
     _last = null;
   }
 }
+

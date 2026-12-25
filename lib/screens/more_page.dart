@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:novelty/domain/search_state.dart';
+import 'package:novelty/koneri_guide/koneri_guide.dart';
 import 'package:novelty/koneri_secrets/koneri_dialog.dart';
 import 'package:novelty/router/router.dart';
 import 'package:novelty/theme/novelty_design.dart';
@@ -219,6 +220,17 @@ class _MorePageState extends ConsumerState<MorePage> {
           title: 'アプリについて',
           onTap: () => const AboutRoute().go(context),
         ),
+        if (KoneriGuideHost.maybeOf(context) case final guide?)
+          SettingsTile(
+            icon: Icons.tour_outlined,
+            color: const Color(0xFF506453),
+            title: 'はじめての案内',
+            subtitle: 'コネリさんのチュートリアルをもう一度見る',
+            onTap: () async {
+              await guide.restart();
+              if (mounted) const LibraryRoute().go(context);
+            },
+          ),
         SettingsTile(
           icon: Icons.help_outline,
           color: const Color(0xFFA0722A),
@@ -268,3 +280,4 @@ class _AdultConfirmDialog extends StatelessWidget {
     );
   }
 }
+
