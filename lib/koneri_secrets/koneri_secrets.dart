@@ -171,10 +171,12 @@ abstract final class KoneriSecrets {
   static Future<void> load() async {
     try {
       final file = await fileOf();
-      if (!await file.exists()) return;
       final json = await compute(_decodeCache, await file.readAsString());
       final texts = [for (final text in json) text as String];
       if (texts.isNotEmpty) _texts = List.unmodifiable(texts);
+    } on PathNotFoundException {
+      // 初回は保存済みの一覧がないので内蔵版を使う。
+      return;
     } on Object catch (e) {
       debugPrint('コネリちゃんのヒミツを読めませんでした: $e');
     }
