@@ -48,7 +48,10 @@ void main() {
       await container
           .read(settingsProvider.notifier)
           .setKoneriLoadingTips(enabled: false);
-      expect(container.read(settingsProvider).value!.koneriLoadingTips, isFalse);
+      expect(
+        container.read(settingsProvider).value!.koneriLoadingTips,
+        isFalse,
+      );
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getBool('koneri_loading_tips'), isFalse);
       final reopened = ProviderContainer();

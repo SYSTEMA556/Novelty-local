@@ -105,7 +105,11 @@ void main() {
     expect(progress.fraction, lessThan(0.5));
     expect(listeningProgress(document, 0, 1).fraction, 0);
     expect(
-      listeningProgress(SpeechDocument.fromElements([]), 0, 1).remainingMinutes,
+      listeningProgress(
+        SpeechDocument.fromElements(const []),
+        0,
+        1,
+      ).remainingMinutes,
       0,
     );
   });

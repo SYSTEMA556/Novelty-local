@@ -67,13 +67,13 @@ class ShoonAdaptiveShell extends StatefulWidget {
 }
 
 class _ShoonAdaptiveShellState extends State<ShoonAdaptiveShell> {
-  static const _items = [
+  static const List<(IconData, IconData, String)> _items = [
     (Icons.auto_stories_outlined, Icons.auto_stories, 'ライブラリ'),
     (Icons.explore_outlined, Icons.explore, '見つける'),
     (Icons.history, Icons.history, '履歴'),
     (Icons.more_horiz, Icons.more_horiz, 'もっと'),
   ];
-  final _exploreTarget = GlobalKey();
+  final GlobalKey _exploreTarget = GlobalKey();
 
   @override
   Widget build(BuildContext context) {
