@@ -12,6 +12,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:narou_parser/narou_parser.dart';
 import 'package:novelty/bookmarks/ui/pinned_bookmarks_sheet.dart';
+import 'package:novelty/koneri_guide/koneri_guide.dart';
 import 'package:novelty/local_library/data/local_library_models.dart';
 import 'package:novelty/local_library/data/local_library_providers.dart';
 import 'package:novelty/local_library/import/epub_text.dart';
@@ -181,7 +182,9 @@ class LocalTextReaderPage extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsProvider);
     // 本文に集中できるよう初期状態はAppBarを隠す
-    final isAppBarVisible = useState(false);
+    final isAppBarVisible = useState(
+      KoneriGuideHost.maybeOf(context)?.value == KoneriGuideStep.reader,
+    );
     final settingsValue = settings.value;
     final isVertical = settingsValue?.isVertical ?? false;
     // 画面の下に空けておく、触っても何も起きない帯の高さ
@@ -337,16 +340,19 @@ class LocalTextReaderPage extends HookConsumerWidget {
                       }
                     }()),
                   ),
-                IconButton(
-                  icon: const Icon(Icons.record_voice_over_outlined),
-                  tooltip: '読み上げ',
-                  onPressed: () => unawaited(
-                    _startReadAloud(
-                      context,
-                      ref,
-                      readAloud,
-                      navigation,
-                      settingsValue,
+                KoneriGuideAnchor(
+                  step: KoneriGuideStep.reader,
+                  child: IconButton(
+                    icon: const Icon(Icons.record_voice_over_outlined),
+                    tooltip: '読み上げ',
+                    onPressed: () => unawaited(
+                      _startReadAloud(
+                        context,
+                        ref,
+                        readAloud,
+                        navigation,
+                        settingsValue,
+                      ),
                     ),
                   ),
                 ),

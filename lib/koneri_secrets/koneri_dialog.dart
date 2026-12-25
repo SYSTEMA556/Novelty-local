@@ -17,7 +17,7 @@ Future<void> showKoneriSecret(BuildContext context) async {
     await Navigator.of(context, rootNavigator: true).push(
       _KoneriRoute(
         // 出している間に描き直しや同期があっても、中身は変えない
-        pick: KoneriSecrets.pick(),
+        pick: KoneriSecrets.pickForDialog(),
         still: MediaQuery.disableAnimationsOf(context),
       ),
     );

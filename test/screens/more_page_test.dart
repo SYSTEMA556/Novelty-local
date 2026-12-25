@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:novelty/koneri_guide/koneri_guide.dart';
 import 'package:novelty/screens/more_page.dart';
 import 'package:novelty/sites/adult_sites.dart';
 import 'package:novelty/sites/novel_source.dart';
@@ -64,6 +66,36 @@ void main() {
 
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getBool('is_offline_mode'), isTrue);
+  });
+
+  testWidgets('チュートリアルを押すと完了済みの案内を最初から再開する', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'koneri.guide.v1.step': 'done',
+    });
+    final router = GoRouter(
+      initialLocation: '/more',
+      routes: [
+        GoRoute(path: '/', builder: (_, _) => const Text('ライブラリ')),
+        GoRoute(path: '/more', builder: (_, _) => const MorePage()),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp.router(
+          routerConfig: router,
+          builder: (_, child) => KoneriGuideHost(child: child!),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('チュートリアル'), findsOneWidget);
+    await tester.tap(find.text('チュートリアル'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('ライブラリ'), findsOneWidget);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('koneri.guide.v1.step'), 'library');
   });
 
   group('成人向けサイト', () {

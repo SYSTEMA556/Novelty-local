@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:novelty/domain/search_state.dart';
+import 'package:novelty/koneri_guide/koneri_guide.dart';
 import 'package:novelty/koneri_secrets/koneri_dialog.dart';
 import 'package:novelty/router/router.dart';
 import 'package:novelty/theme/novelty_design.dart';
@@ -75,8 +76,8 @@ class _MorePageState extends ConsumerState<MorePage> {
                 ],
               ),
             ),
-            _buildQuickActions(settingsAsync),
             _buildFeaturesSection(),
+            _buildQuickActions(settingsAsync),
             _buildSettingsSection(),
             _buildAdultSection(settingsAsync.value),
             _buildAppInfoSection(),
@@ -127,6 +128,17 @@ class _MorePageState extends ConsumerState<MorePage> {
     return SettingsGroup(
       title: '機能',
       children: [
+        if (KoneriGuideHost.maybeOf(context) case final guide?)
+          SettingsTile(
+            icon: Icons.tour_outlined,
+            color: const Color(0xFF506453),
+            title: 'チュートリアル',
+            subtitle: 'コネリさんの操作案内を最初から見る',
+            onTap: () async {
+              await guide.restart();
+              if (mounted) const LibraryRoute().go(context);
+            },
+          ),
         SettingsTile(
           icon: Icons.download,
           color: const Color(0xFF2B7180),

@@ -8,6 +8,7 @@ import 'package:novelty/database/database.dart';
 import 'package:novelty/domain/novel_enrichment.dart';
 import 'package:novelty/domain/ranking_filter_state.dart';
 import 'package:novelty/domain/search_state.dart';
+import 'package:novelty/koneri_guide/koneri_guide.dart';
 import 'package:novelty/models/novel_search_query.dart';
 import 'package:novelty/router/router.dart';
 import 'package:novelty/sites/adult_sites.dart';
@@ -184,16 +185,19 @@ class _ExplorePageState extends ConsumerState<ExplorePage>
               if (!searchState.isSearching)
                 Expanded(
                   child: Center(
-                    child: AppBarSourceDropdown(
-                      sources: sources,
-                      selected: _source,
-                      onChanged: (source) {
-                        if (source != null) {
-                          _switchSource(source);
-                        }
-                      },
-                      aozoraSelected: _aozora,
-                      onAozora: () => setState(() => _aozora = true),
+                    child: KoneriGuideAnchor(
+                      step: KoneriGuideStep.explore,
+                      child: AppBarSourceDropdown(
+                        sources: sources,
+                        selected: _source,
+                        onChanged: (source) {
+                          if (source != null) {
+                            _switchSource(source);
+                          }
+                        },
+                        aozoraSelected: _aozora,
+                        onAozora: () => setState(() => _aozora = true),
+                      ),
                     ),
                   ),
                 ),

@@ -89,6 +89,30 @@ void main() {
     }
   });
 
+  testWidgets('レア衣装でも既存の札から閉じられる', (tester) async {
+    var closed = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: KoneriSecretCard(
+              pick: KoneriSecrets.pickForDialog(draw: (_) => 0),
+              onClose: () => closed = true,
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('コネリちゃんのヒミツ'), findsOneWidget);
+    expect(
+      tester.widget<KoneriPortrait>(find.byType(KoneriPortrait)).rare,
+      isTrue,
+    );
+    await tester.tap(find.text('閉じる'));
+    expect(closed, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('読み込みが0.3秒を超えたときだけ小さい札を出し、終われば消える', (tester) async {
     await tester.pumpWidget(app(const KoneriLoading()));
     await tester.pump(const Duration(milliseconds: 250));

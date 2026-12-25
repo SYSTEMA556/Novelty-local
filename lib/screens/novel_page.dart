@@ -5,6 +5,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:narou_parser/narou_parser.dart';
 import 'package:novelty/bookmarks/ui/pinned_bookmarks_sheet.dart';
+import 'package:novelty/koneri_guide/koneri_guide.dart';
 import 'package:novelty/koneri_secrets/koneri_loading.dart';
 import 'package:novelty/models/episode.dart';
 import 'package:novelty/models/novel_info.dart';
@@ -71,7 +72,9 @@ class NovelPage extends HookConsumerWidget {
     final hasAddedInitialHistory = useRef(false);
 
     // AppBarの表示状態を管理（本文に集中できるよう初期状態は非表示）
-    final isAppBarVisible = useState(false);
+    final isAppBarVisible = useState(
+      KoneriGuideHost.maybeOf(context)?.value == KoneriGuideStep.reader,
+    );
 
     // 話ごとの位置表示・シークバー（PageViewは前後の話を組み直すため、
     // 話の番号ごとに持ち、画面を閉じるときにまとめて片付ける）
@@ -463,11 +466,14 @@ class NovelPage extends HookConsumerWidget {
                           onPressed: () =>
                               unawaited(onPinsPressed(settings)),
                         ),
-                        IconButton(
-                          icon: const Icon(Icons.record_voice_over_outlined),
-                          tooltip: '読み上げ',
-                          onPressed: () =>
-                              unawaited(onReadAloudPressed(settings)),
+                        KoneriGuideAnchor(
+                          step: KoneriGuideStep.reader,
+                          child: IconButton(
+                            icon: const Icon(Icons.record_voice_over_outlined),
+                            tooltip: '読み上げ',
+                            onPressed: () =>
+                                unawaited(onReadAloudPressed(settings)),
+                          ),
                         ),
                         // 読みながら文字サイズ・色調などを変えられるようにする
                         IconButton(
