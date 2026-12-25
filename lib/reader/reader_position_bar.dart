@@ -10,6 +10,8 @@ class ReaderPositionBar extends HookWidget {
     required this.isVertical,
     required this.isPageFlip,
     this.textColor,
+    this.onToggleControls,
+    this.controlsVisible = false,
     super.key,
   });
 
@@ -27,6 +29,12 @@ class ReaderPositionBar extends HookWidget {
 
   /// 色調の文字色（端末に合わせる場合は null）。
   final Color? textColor;
+
+  /// 本文の操作バーを開閉する。指定しなければ位置表示だけを出す。
+  final VoidCallback? onToggleControls;
+
+  /// 現在、操作バーを表示しているか。
+  final bool controlsVisible;
 
   @override
   Widget build(BuildContext context) {
@@ -103,9 +111,12 @@ class ReaderPositionBar extends HookWidget {
             ),
           ),
           SizedBox(
-            width: 72,
+            width: (72 * MediaQuery.textScalerOf(context).scale(1))
+                .clamp(72.0, 112.0),
             child: Text(
               label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.labelMedium?.copyWith(
                 color: (textColor ?? scheme.onSurfaceVariant).withValues(
@@ -115,6 +126,17 @@ class ReaderPositionBar extends HookWidget {
               ),
             ),
           ),
+          if (onToggleControls case final toggle?)
+            IconButton(
+              icon: Icon(
+                controlsVisible
+                    ? Icons.keyboard_arrow_down_rounded
+                    : Icons.keyboard_arrow_up_rounded,
+              ),
+              tooltip: controlsVisible ? '読書の操作を隠す' : '読書の操作を表示',
+              color: ink,
+              onPressed: toggle,
+            ),
         ],
       ),
     );

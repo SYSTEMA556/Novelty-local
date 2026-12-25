@@ -145,6 +145,7 @@ class KoneriGuideAnchor extends StatefulWidget {
     this.actionLabel,
     this.onDismiss,
     this.navigationItems,
+    this.targetKey,
     this.enabled = true,
     super.key,
   });
@@ -166,6 +167,9 @@ class KoneriGuideAnchor extends StatefulWidget {
 
   /// 下部ナビゲーション全体を囲む場合の項目数。
   final int? navigationItems;
+
+  /// 広い画面のナビゲーションなど、特定の操作部品を直接照らす。
+  final GlobalKey? targetKey;
 
   /// 表示中のタブで案内を開始できるか。
   final bool enabled;
@@ -213,7 +217,10 @@ class _KoneriGuideAnchorState extends State<KoneriGuideAnchor> {
 
   Rect? _measure() {
     if (!mounted) return null;
-    final box = context.findRenderObject();
+    final target = widget.targetKey;
+    final targetContext = target?.currentContext;
+    if (target != null && targetContext == null) return null;
+    final box = (targetContext ?? context).findRenderObject();
     if (box is! RenderBox || !box.attached || !box.hasSize) return null;
     final rect = box.localToGlobal(Offset.zero) & box.size;
     final count = widget.navigationItems;

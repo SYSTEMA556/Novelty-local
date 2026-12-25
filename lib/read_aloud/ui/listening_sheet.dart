@@ -37,13 +37,13 @@ Future<void> showListeningSheet(
   ReadAloudController controller, {
   Future<void> Function() refresh = VoicevoxModels.refresh,
 }) async {
-  await refresh();
   if (!context.mounted || controller.isClosed) return;
   final fontFamily = Theme.of(context).textTheme.bodyMedium?.fontFamily;
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
+    constraints: const BoxConstraints(maxWidth: 1120),
     // 閉じるボタンがあるので、テーマの「つまみ」は出さない（上に黒い帯ができる）
     showDragHandle: false,
     backgroundColor: NoveltyStage.background,
@@ -54,7 +54,7 @@ Future<void> showListeningSheet(
     ),
     builder: (_) => Theme(
       data: NoveltyStage.theme(fontFamily: fontFamily),
-      child: _Player(controller),
+      child: _Player(controller, refresh: refresh),
     ),
   );
 }
@@ -77,10 +77,29 @@ String _durationLabel(int minutes) {
 
 String _speedLabel(double speed) => '${speed.toStringAsFixed(1)}倍';
 
+/// 再生位置と残り時間の目安。文の長さに関わらず本文の文字位置で計算する。
+({double fraction, int remainingMinutes}) listeningProgress(
+  SpeechDocument document,
+  int index,
+  double speed,
+) {
+  if (document.segments.isEmpty || document.length == 0) {
+    return (fraction: 0.0, remainingMinutes: 0);
+  }
+  final safeIndex = index.clamp(0, document.segments.length - 1);
+  final segment = document.segments[safeIndex];
+  final fraction = (segment.start / document.length).clamp(0.0, 1.0);
+  final remaining =
+      ((document.length - segment.start) / charsPerSecondAt(speed / 2) / 60)
+          .ceil();
+  return (fraction: fraction, remainingMinutes: remaining);
+}
+
 class _Player extends StatefulWidget {
-  const _Player(this.controller);
+  const _Player(this.controller, {required this.refresh});
 
   final ReadAloudController controller;
+  final Future<void> Function() refresh;
 
   @override
   State<_Player> createState() => _PlayerState();
@@ -92,10 +111,21 @@ class _PlayerState extends State<_Player> {
 
   // この端末で VOICEVOX の声を作れるか
   bool _canPresynth = false;
+  late final Future<void> _modelsReady;
+
+  Future<void> _refreshModels() async {
+    try {
+      await widget.refresh();
+    } on Object catch (error) {
+      // 声の一覧を調べられなくても、再生・停止は使えるようにする。
+      debugPrint('音声モデルを確認できませんでした: $error');
+    }
+  }
 
   @override
   void initState() {
     super.initState();
+    _modelsReady = _refreshModels();
     unawaited(
       VoicevoxBridge.isAvailable().then((available) {
         if (mounted && available) setState(() => _canPresynth = true);
@@ -180,7 +210,7 @@ class _PlayerState extends State<_Player> {
         top: false,
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 620),
+            constraints: const BoxConstraints(maxWidth: 1120),
             child: ListenableBuilder(
               listenable: c,
               builder: (context, _) {
@@ -201,48 +231,109 @@ class _PlayerState extends State<_Player> {
                 return LayoutBuilder(
                   builder: (context, constraints) {
                     final height = constraints.maxHeight;
-                    // 文字を大きくしているときは、表紙を小さくして文に場所をゆずる
+                    final wide = constraints.maxWidth >= 780;
                     final textScale =
                         MediaQuery.textScalerOf(context).scale(1);
-                    // 上：表紙・題名・いま読んでいる文
-                    final about = _About(
+                    final book = _BookDetails(
                       controller: c,
                       colorSeed: seed,
-                      coverWidth: (height * 0.235 / textScale).clamp(90, 250),
-                      text: shownText,
-                      previewing: _preview != null,
+                      coverWidth: (height * (wide ? 0.34 : 0.235) /
+                              textScale)
+                          .clamp(90.0, 270.0),
                       onTapCover: () => _tap(
                         () => unawaited(c.isPlaying ? c.pause() : c.resume()),
                       ),
                     );
-                    // 下：シークバーと操作。いつも同じ場所にあるよう、画面の下に固定する
+                    final sentence = _NowReading(
+                      text: shownText,
+                      previewing: _preview != null,
+                    );
                     final controls = _controls(
                       context,
                       position: position,
                       last: last,
                       shownIndex: shownIndex,
                     );
-                    const side = EdgeInsets.symmetric(
-                      horizontal: NoveltySpace.xl,
+                    const padding = EdgeInsets.fromLTRB(
+                      NoveltySpace.xl,
+                      NoveltySpace.s,
+                      NoveltySpace.xl,
+                      NoveltySpace.xl,
                     );
-                    // 横向きなど低い画面では固定する余裕がないので、全体を流す
-                    if (height < 620) {
-                      return SingleChildScrollView(
-                        padding: side.copyWith(
-                          top: NoveltySpace.s,
-                          bottom: NoveltySpace.xl,
-                        ),
+                    if (wide) {
+                      return Padding(
+                        padding: padding,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [_TopBar(controller: c), about, controls],
+                          children: [
+                            _TopBar(controller: c),
+                            Expanded(
+                              child: Row(
+                                key: const ValueKey('listening-wide-layout'),
+                                children: [
+                                  Expanded(
+                                    flex: 4,
+                                    child: Center(
+                                      child: SingleChildScrollView(
+                                        child: book,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: NoveltySpace.xl),
+                                  VerticalDivider(
+                                    width: 1,
+                                    color: NoveltyStage.textDim.withValues(
+                                      alpha: 0.18,
+                                    ),
+                                  ),
+                                  const SizedBox(width: NoveltySpace.xl),
+                                  Expanded(
+                                    flex: 5,
+                                    child: Center(
+                                      child: SingleChildScrollView(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.stretch,
+                                          children: [
+                                            sentence,
+                                            const SizedBox(
+                                              height: NoveltySpace.xl,
+                                            ),
+                                            controls,
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }
+                    final about = Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [book, sentence],
+                    );
+                    // 小さい画面・拡大文字では操作を先に置いて、すべてをスクロールできる。
+                    if (height < 620 || textScale > 1.4) {
+                      return SingleChildScrollView(
+                        padding: padding,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _TopBar(controller: c),
+                            sentence,
+                            controls,
+                            book,
+                          ],
                         ),
                       );
                     }
                     return Padding(
-                      padding: side.copyWith(
-                        top: NoveltySpace.s,
-                        bottom: NoveltySpace.xl,
-                      ),
+                      padding: padding,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -275,7 +366,8 @@ class _PlayerState extends State<_Player> {
     final c = widget.controller;
     final theme = Theme.of(context);
     final total = c.document.segments.length;
-    final percent = total <= 1 ? 0 : (shownIndex * 100 / (total - 1)).round();
+    final progress = listeningProgress(c.document, shownIndex, c.speed);
+    final percent = (progress.fraction * 100).floor();
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -293,6 +385,8 @@ class _PlayerState extends State<_Player> {
           child: Slider(
             value: position,
             max: last,
+            semanticFormatterCallback: (value) =>
+                total == 0 ? '本文なし' : '${value.round() + 1} / $total 文',
             onChanged: total < 2 ? null : (v) => setState(() => _preview = v),
             onChangeEnd: (v) {
               setState(() => _preview = null);
@@ -314,9 +408,9 @@ class _PlayerState extends State<_Player> {
                 children: [
                   Text('$percent%'),
                   const SizedBox(width: NoveltySpace.xl * 2),
-                  Text('${shownIndex + 1} / $total 文'),
+                  Text('${total == 0 ? 0 : shownIndex + 1} / $total 文'),
                   const SizedBox(width: NoveltySpace.xl * 2),
-                  Text('残り ${_durationLabel(c.remainingMinutes)}'),
+                  Text('残り 約${_durationLabel(progress.remainingMinutes)}'),
                 ],
               ),
             ),
@@ -344,7 +438,12 @@ class _PlayerState extends State<_Player> {
                 label: '配役',
                 tooltip: 'この作品の配役',
                 onPressed: () => unawaited(
-                  showVoiceCastSheet(context, scope, document: c.document),
+                  showVoiceCastSheet(
+                    context,
+                    scope,
+                    document: c.document,
+                    modelsReady: _modelsReady,
+                  ),
                 ),
               ),
             // 声を作るのは VOICEVOX だけなので、端末の声のときは出さない
@@ -362,22 +461,18 @@ class _PlayerState extends State<_Player> {
   }
 }
 
-/// 表紙・題名・作者・いま読んでいる文。
-class _About extends StatelessWidget {
-  const _About({
+/// 表紙・題名・作者。
+class _BookDetails extends StatelessWidget {
+  const _BookDetails({
     required this.controller,
     required this.colorSeed,
     required this.coverWidth,
-    required this.text,
-    required this.previewing,
     required this.onTapCover,
   });
 
   final ReadAloudController controller;
   final String colorSeed;
   final double coverWidth;
-  final String text;
-  final bool previewing;
   final VoidCallback onTapCover;
 
   @override
@@ -440,9 +535,6 @@ class _About extends StatelessWidget {
           ),
         ],
         const SizedBox(height: NoveltySpace.l),
-        // いま読んでいる文（シークバーを動かしている間は、その位置の文）
-        _NowReading(text: text, previewing: previewing),
-        const SizedBox(height: NoveltySpace.m),
       ],
     );
   }
@@ -548,6 +640,7 @@ class _NowReading extends StatelessWidget {
       ),
       child: Text(
         text.trim(),
+        textAlign: TextAlign.center,
         // 文字を大きくしても操作が押し出されすぎないよう、3行まで
         maxLines: 3,
         overflow: TextOverflow.ellipsis,
@@ -573,13 +666,15 @@ class _Transport extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = controller;
     const side = NoveltyStage.text;
-    // 狭い画面では全体を縮め、広い画面でも親指の届く幅にとどめる
-    return FittedBox(
-      fit: BoxFit.scaleDown,
-      child: SizedBox(
-        width: 345,
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    // 狭い画面でもボタンを小さくせず、必要なら折り返す。
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 360),
+        child: Wrap(
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: NoveltySpace.xs,
+          runSpacing: NoveltySpace.s,
           children: [
             IconButton(
               iconSize: 30,
@@ -711,10 +806,12 @@ class _SleepPill extends StatelessWidget {
 /// 決めた声で読む。名前を入れて、右のアイコンで声を選ぶ。
 ///
 /// [document] があれば、本文から見つけた話し手の名前を候補に出す。
+/// [modelsReady] があれば、確認中も画面を出して完了時に一覧を更新する。
 Future<void> showVoiceCastSheet(
   BuildContext context,
   String scope, {
   SpeechDocument? document,
+  Future<void>? modelsReady,
 }) {
   final candidates = document == null
       ? const <String>[]
@@ -724,15 +821,24 @@ Future<void> showVoiceCastSheet(
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
-    builder: (_) => _CastSheet(scope: scope, candidates: candidates),
+    builder: (_) => _CastSheet(
+      scope: scope,
+      candidates: candidates,
+      modelsReady: modelsReady,
+    ),
   );
 }
 
 class _CastSheet extends StatefulWidget {
-  const _CastSheet({required this.scope, required this.candidates});
+  const _CastSheet({
+    required this.scope,
+    required this.candidates,
+    required this.modelsReady,
+  });
 
   final String scope;
   final List<String> candidates;
+  final Future<void>? modelsReady;
 
   @override
   State<_CastSheet> createState() => _CastSheetState();
@@ -759,10 +865,25 @@ class _CastSheetState extends State<_CastSheet> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => FutureBuilder<void>(
+    future: widget.modelsReady,
+    builder: (context, snapshot) => ValueListenableBuilder<Set<String>?>(
+      valueListenable: VoicevoxModels.installed,
+      builder: (context, installed, _) => _content(
+        context,
+        installed,
+        loading: snapshot.connectionState == ConnectionState.waiting,
+      ),
+    ),
+  );
+
+  Widget _content(
+    BuildContext context,
+    Set<String>? installed, {
+    required bool loading,
+  }) {
     final theme = Theme.of(context);
     final cast = VoiceCast.forWork(widget.scope);
-    final installed = VoicevoxModels.installed.value;
     final voices = {
       for (final v in voicevoxCharacters)
         if (installed?.contains(v.model) ?? false) v.voice: v.name,
@@ -786,7 +907,9 @@ class _CastSheetState extends State<_CastSheet> {
           ),
           const SizedBox(height: NoveltySpace.xs),
           Text(
-            voices.isEmpty
+            loading && installed == null
+                ? '音声モデルを確認中…'
+                : voices.isEmpty
                 ? '音声を利用できません。設定で音声モデルを確認してください。'
                 : [
                     '「花子「こんにちは」」のように名前のはっきりした台詞を、',
@@ -808,7 +931,10 @@ class _CastSheetState extends State<_CastSheet> {
                 ),
                 title: Text(entry.key),
                 subtitle: Text(
-                  voices[entry.value] ?? '利用できない声のため代替音声を使用',
+                  voices[entry.value] ??
+                      (loading && installed == null
+                          ? '音声モデルを確認中…'
+                          : '利用できない声のため代替音声を使用'),
                 ),
                 onTap: voices.isEmpty ? null : () => _name.text = entry.key,
                 trailing: IconButton(

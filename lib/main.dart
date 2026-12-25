@@ -9,6 +9,7 @@ import 'package:novelty/database/database.dart';
 import 'package:novelty/database/database_initialization.dart';
 import 'package:novelty/database/database_maintenance.dart';
 import 'package:novelty/koneri_guide/koneri_guide.dart';
+import 'package:novelty/koneri_secrets/koneri_loading.dart';
 import 'package:novelty/koneri_secrets/koneri_sync.dart';
 import 'package:novelty/local_library/meta/kanji_reader.dart';
 import 'package:novelty/read_aloud/pronunciation/reading_dictionary.dart';
@@ -339,7 +340,10 @@ class _AppWithSettings extends ConsumerWidget {
             child: DatabaseMaintenanceOverlay(
               child: KoneriSyncHost(
                 child: KoneriGuideHost(
-                  child: NetworkFallbackSnackbar(child: child!),
+                  child: KoneriPresentationScope(
+                    showLoadingTips: settings.koneriLoadingTips,
+                    child: NetworkFallbackSnackbar(child: child!),
+                  ),
                 ),
               ),
             ),

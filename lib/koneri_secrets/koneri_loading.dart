@@ -5,6 +5,30 @@ import 'package:novelty/koneri_secrets/koneri_card.dart';
 import 'package:novelty/koneri_secrets/koneri_dialog.dart';
 import 'package:novelty/koneri_secrets/koneri_secrets.dart';
 
+/// コネリちゃんの自動表示の好みをアプリ全体に伝える。
+class KoneriPresentationScope extends InheritedWidget {
+  /// コンストラクタ。
+  const KoneriPresentationScope({
+    required this.showLoadingTips,
+    required super.child,
+    super.key,
+  });
+
+  /// 読み込み中の小さい札を表示するか。
+  final bool showLoadingTips;
+
+  /// スコープを使わない単独画面では従来どおり表示する。
+  static bool tipsEnabled(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<KoneriPresentationScope>()
+          ?.showLoadingTips ??
+      true;
+
+  @override
+  bool updateShouldNotify(KoneriPresentationScope oldWidget) =>
+      showLoadingTips != oldWidget.showLoadingTips;
+}
+
 /// 画面いっぱいの読み込み中（フォークで追加）。
 ///
 /// くるくるはこれまでどおりすぐ出し、長引いたときだけ下に小さい札を添える。
@@ -20,6 +44,7 @@ class KoneriLoading extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       const spinner = Center(child: CircularProgressIndicator());
+      if (!KoneriPresentationScope.tipsEnabled(context)) return spinner;
       final below = constraints.maxHeight / 2 - 40;
       if (!constraints.hasBoundedHeight || below < _cardSpace) return spinner;
       return Stack(
@@ -42,7 +67,7 @@ class KoneriLoading extends StatelessWidget {
 }
 
 /// 読み込みが長引いたときだけ出る、小さい札。
-class KoneriLoadingCard extends StatefulWidget {
+class KoneriLoadingCard extends StatelessWidget {
   /// コンストラクタ。
   const KoneriLoadingCard({super.key});
 
@@ -50,10 +75,20 @@ class KoneriLoadingCard extends StatefulWidget {
   static const Duration delay = Duration(milliseconds: 300);
 
   @override
-  State<KoneriLoadingCard> createState() => _KoneriLoadingCardState();
+  Widget build(BuildContext context) =>
+      KoneriPresentationScope.tipsEnabled(context)
+      ? const _LoadingCard()
+      : const SizedBox.shrink();
 }
 
-class _KoneriLoadingCardState extends State<KoneriLoadingCard> {
+class _LoadingCard extends StatefulWidget {
+  const _LoadingCard();
+
+  @override
+  State<_LoadingCard> createState() => _KoneriLoadingCardState();
+}
+
+class _KoneriLoadingCardState extends State<_LoadingCard> {
   // いま札を出している読み込み。同時に2枚は出さない
   static _KoneriLoadingCardState? _owner;
 

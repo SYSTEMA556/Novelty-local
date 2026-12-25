@@ -610,6 +610,9 @@ class NovelPage extends HookConsumerWidget {
                     isVertical: settings.isVertical,
                     isPageFlip: settings.isPageFlip,
                     textColor: settings.colorTheme.text,
+                    controlsVisible: isAppBarVisible.value,
+                    onToggleControls: () =>
+                        isAppBarVisible.value = !isAppBarVisible.value,
                   ),
                   // 下の帯：戻る・ホームのボタンを押すときに、ページ送りや
                   // シークバーに触れないようにする（帯の高さは設定で変えられる）
