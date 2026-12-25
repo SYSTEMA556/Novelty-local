@@ -180,6 +180,7 @@ class _ExplorePageState extends ConsumerState<ExplorePage>
           title: Row(
             children: [
               const Text('見つける'),
+              if (!searchState.isSearching) const SizedBox(width: 6),
               // プロバイダ切替（AppBar用コンパクトドロップダウン）
               // タイトルの残り領域で中央に配置する
               if (!searchState.isSearching)

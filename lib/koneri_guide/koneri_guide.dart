@@ -8,15 +8,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// 案内の現在地。最後まで進むかスキップすると再表示しない。
 enum KoneriGuideStep {
   /// 見つけるへの案内。
-  library('はじめまして、コネリです。まずは気になる本を探しましょう。'),
+  library('はじめまして、コネリです。手持ちのTXTやEPUBは「ライブラリ」の「ローカル」から登録できます。新しい本は「見つける」から探しましょう。'),
 
   /// サイト切り替えと本の追加。
   explore(
-    'ここで小説サイトを切り替えられます。気になる作品をライブラリに追加して、開いてみましょう。',
+    'ここで、なろう・カクヨム・青空文庫を切り替えられます。気になる一冊を開いてみましょう。',
   ),
 
   /// 読み上げ。
-  reader('ここから音声で楽しめます。読み始める位置も選べますよ。'),
+  reader('本文の真ん中を押すと、上のバーに読み上げボタンが出ます。読み始める位置も選べますよ。'),
 
   /// 案内終了。
   done('');
@@ -66,6 +66,10 @@ class KoneriGuideController extends ValueNotifier<KoneriGuideStep?> {
 
   /// 途中でも案内を終える。
   Future<void> skip() => _setStep(KoneriGuideStep.done);
+
+  void _pause() {
+    if (!_disposed) value = null;
+  }
 
   /// 設定から初めに戻す。
   Future<void> restart() => _setStep(KoneriGuideStep.library);
@@ -135,6 +139,8 @@ class KoneriGuideAnchor extends StatefulWidget {
     required this.step,
     required this.child,
     this.onNext,
+    this.navigationItems,
+    this.enabled = true,
     super.key,
   });
 
@@ -146,6 +152,12 @@ class KoneriGuideAnchor extends StatefulWidget {
 
   /// 次へ進んだ時の画面移動（必要な場合のみ）。
   final VoidCallback? onNext;
+
+  /// 下部ナビゲーション全体を囲む場合の項目数。
+  final int? navigationItems;
+
+  /// 表示中のタブで案内を開始できるか。
+  final bool enabled;
 
   @override
   State<KoneriGuideAnchor> createState() => _KoneriGuideAnchorState();
@@ -160,7 +172,8 @@ class _KoneriGuideAnchorState extends State<KoneriGuideAnchor> {
     final active =
         TickerMode.valuesOf(context).enabled &&
         (ModalRoute.of(context)?.isCurrent ?? false);
-    if (guide != null &&
+    if (widget.enabled &&
+        guide != null &&
         guide.value == widget.step &&
         active &&
         !_scheduled &&
@@ -169,6 +182,7 @@ class _KoneriGuideAnchorState extends State<KoneriGuideAnchor> {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _scheduled = false;
         if (!mounted ||
+            !widget.enabled ||
             guide.value != widget.step ||
             guide._showing ||
             !TickerMode.valuesOf(context).enabled ||
@@ -180,15 +194,33 @@ class _KoneriGuideAnchorState extends State<KoneriGuideAnchor> {
         final bounds = Offset.zero & MediaQuery.sizeOf(context);
         final target = box.localToGlobal(Offset.zero) & box.size;
         if (!bounds.overlaps(target)) return;
-        unawaited(_show(guide, box));
+        unawaited(_show(guide));
       });
     }
     return widget.child;
   }
 
-  Future<void> _show(KoneriGuideController guide, RenderBox box) async {
+  Rect? _measure() {
+    if (!mounted) return null;
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return null;
+    final rect = box.localToGlobal(Offset.zero) & box.size;
+    final count = widget.navigationItems;
+    if (count == null) return rect;
+    final width = rect.width / count;
+    final index = Directionality.of(context) == TextDirection.rtl ? count - 2 : 1;
+    return Rect.fromLTWH(
+      rect.left + width * index,
+      rect.top,
+      width,
+      rect.height - MediaQuery.viewPaddingOf(context).bottom,
+    );
+  }
+
+  Future<void> _show(KoneriGuideController guide) async {
+    final target = _measure();
+    if (target == null) return;
     guide._showing = true;
-    final target = box.localToGlobal(Offset.zero) & box.size;
     final step = widget.step;
     final onNext = widget.onNext;
     final still = MediaQuery.disableAnimationsOf(context);
@@ -201,7 +233,7 @@ class _KoneriGuideAnchorState extends State<KoneriGuideAnchor> {
             ? Duration.zero
             : const Duration(milliseconds: 150),
         pageBuilder: (context, _, _) =>
-            _GuideOverlay(step: step, target: target),
+            _GuideOverlay(step: step, target: target, measure: _measure),
         transitionBuilder: (_, animation, _, child) =>
             FadeTransition(opacity: animation, child: child),
       );
@@ -212,7 +244,10 @@ class _KoneriGuideAnchorState extends State<KoneriGuideAnchor> {
       guide._showing = false;
     }
     if (guide.value != step) return;
-    if (next ?? false) {
+    if (next == null) {
+      // 戻る操作では保存済みの段階を維持し、今回の案内だけを閉じる。
+      guide._pause();
+    } else if (next) {
       await guide.advance();
       if (mounted) onNext?.call();
     } else {
@@ -221,11 +256,35 @@ class _KoneriGuideAnchorState extends State<KoneriGuideAnchor> {
   }
 }
 
-class _GuideOverlay extends StatelessWidget {
-  const _GuideOverlay({required this.step, required this.target});
+class _GuideOverlay extends StatefulWidget {
+  const _GuideOverlay({
+    required this.step,
+    required this.target,
+    required this.measure,
+  });
 
   final KoneriGuideStep step;
   final Rect target;
+  final Rect? Function() measure;
+
+  @override
+  State<_GuideOverlay> createState() => _GuideOverlayState();
+}
+
+class _GuideOverlayState extends State<_GuideOverlay> {
+  late Rect target = widget.target;
+  KoneriGuideStep get step => widget.step;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // 回転やウィンドウ変更後、背面のレイアウトが確定してから測り直す。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final rect = widget.measure();
+      if (rect != null && rect != target) setState(() => target = rect);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -236,7 +295,12 @@ class _GuideOverlay extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final screen = Offset.zero & constraints.biggest;
-          final hole = target.inflate(8).intersect(screen);
+          final padding = switch (step) {
+            KoneriGuideStep.library => 0.0,
+            KoneriGuideStep.explore => 2.0,
+            _ => 6.0,
+          };
+          final hole = target.inflate(padding).intersect(screen);
           final highlight = hole.isEmpty ? Rect.zero : hole;
           return Stack(
             fit: StackFit.expand,
@@ -246,6 +310,7 @@ class _GuideOverlay extends StatelessWidget {
                 Positioned.fromRect(
                   rect: highlight,
                   child: Semantics(
+                    key: const ValueKey('guide-spot'),
                     button: true,
                     label: '案内を進める',
                     child: GestureDetector(

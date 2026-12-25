@@ -16,23 +16,17 @@ class ScaffoldPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final selectedIndex = _calculateSelectedIndex(context);
-    final items = <BottomNavigationBarItem>[
-      const BottomNavigationBarItem(
+    const items = <BottomNavigationBarItem>[
+      BottomNavigationBarItem(
         icon: Icon(Icons.book),
         label: 'ライブラリ',
       ),
       BottomNavigationBarItem(
-        icon: selectedIndex == 0
-            ? KoneriGuideAnchor(
-                step: KoneriGuideStep.library,
-                onNext: () => const ExploreRoute().go(context),
-                child: const Icon(Icons.explore),
-              )
-            : const Icon(Icons.explore),
+        icon: Icon(Icons.explore),
         label: '見つける',
       ),
-      const BottomNavigationBarItem(icon: Icon(Icons.history), label: '履歴'),
-      const BottomNavigationBarItem(
+      BottomNavigationBarItem(icon: Icon(Icons.history), label: '履歴'),
+      BottomNavigationBarItem(
         icon: Icon(Icons.more_horiz),
         label: 'もっと',
       ),
@@ -40,13 +34,19 @@ class ScaffoldPage extends ConsumerWidget {
 
     return Scaffold(
       body: child,
-      bottomNavigationBar: BottomNavigationBar(
-        items: items,
-        currentIndex: selectedIndex,
-        selectedItemColor: Theme.of(context).colorScheme.primary,
-        unselectedItemColor: Colors.grey,
-        onTap: (idx) => _onItemTapped(idx, context),
-        type: BottomNavigationBarType.fixed,
+      bottomNavigationBar: KoneriGuideAnchor(
+        step: KoneriGuideStep.library,
+        enabled: selectedIndex == 0,
+        navigationItems: items.length,
+        onNext: () => const ExploreRoute().go(context),
+        child: BottomNavigationBar(
+          items: items,
+          currentIndex: selectedIndex,
+          selectedItemColor: Theme.of(context).colorScheme.primary,
+          unselectedItemColor: Colors.grey,
+          onTap: (idx) => _onItemTapped(idx, context),
+          type: BottomNavigationBarType.fixed,
+        ),
       ),
     );
   }

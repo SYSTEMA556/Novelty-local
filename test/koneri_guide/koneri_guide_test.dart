@@ -99,4 +99,44 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('1 / 3'), findsNothing);
   });
+
+  testWidgets('回転とウィンドウ変更に追従し、戻る操作では完了しない', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (_, child) => KoneriGuideHost(child: child!),
+        home: const Scaffold(
+          body: Align(
+            alignment: Alignment.bottomRight,
+            child: KoneriGuideAnchor(
+              step: KoneriGuideStep.library,
+              child: Text('見つける'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    for (final size in const [Size(360, 800), Size(800, 360), Size(960, 600)]) {
+      tester.view.physicalSize = size;
+      await tester.pumpAndSettle();
+      final spot = tester.getRect(find.byKey(const ValueKey('guide-spot')));
+      expect(spot.contains(tester.getCenter(find.text('見つける'))), isTrue);
+    }
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('1 / 3'), findsNothing);
+    final restored = KoneriGuideController();
+    addTearDown(restored.dispose);
+    await restored.load();
+    expect(restored.value, KoneriGuideStep.library);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('手持ちの本、青空文庫、操作バーの出し方を説明する', () {
+    expect(KoneriGuideStep.library.message, contains('TXT'));
+    expect(KoneriGuideStep.explore.message, contains('青空文庫'));
+    expect(KoneriGuideStep.reader.message, contains('真ん中'));
+  });
 }
