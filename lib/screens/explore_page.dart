@@ -252,29 +252,32 @@ class _ExplorePageState extends ConsumerState<ExplorePage>
                   ),
                 ),
         ),
-        body: searchState.isSearching
-            ? searchState.isLoading && searchState.results.isEmpty
-                  ? const Center(child: CircularProgressIndicator())
-                  : _EnrichedSearchResults(
-                      onModifySearch: _showSearchModal,
-                    )
-            : showAozora
-            ? const AozoraBrowser()
-            : isOfflineMode
-            ? const _OfflineExploreBody()
-            : TabBarView(
-                controller: _tabController,
-                children: [
-                  for (final type in _rankingTypes)
-                    RankingList(
-                      source: _source,
-                      rankingType: type.id,
-                      key: PageStorageKey<String>(
-                        '${_source.dbId}_${type.id}',
+        body: KoneriGuideAnchor(
+          step: KoneriGuideStep.open,
+          child: searchState.isSearching
+              ? searchState.isLoading && searchState.results.isEmpty
+                    ? const Center(child: CircularProgressIndicator())
+                    : _EnrichedSearchResults(
+                        onModifySearch: _showSearchModal,
+                      )
+              : showAozora
+              ? const AozoraBrowser()
+              : isOfflineMode
+              ? const _OfflineExploreBody()
+              : TabBarView(
+                  controller: _tabController,
+                  children: [
+                    for (final type in _rankingTypes)
+                      RankingList(
+                        source: _source,
+                        rankingType: type.id,
+                        key: PageStorageKey<String>(
+                          '${_source.dbId}_${type.id}',
+                        ),
                       ),
-                    ),
-                ],
-              ),
+                  ],
+                ),
+        ),
       ),
     );
   }

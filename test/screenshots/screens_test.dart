@@ -845,6 +845,8 @@ void main() {
   for (final (name, step, size, scale) in [
     ('40_guide_library', 'library', const Size(393, 852), 1.0),
     ('41_guide_explore', 'explore', const Size(393, 852), 1.0),
+    ('47_guide_open', 'open', const Size(393, 852), 1.0),
+    ('48_guide_open_large', 'open', const Size(360, 640), 2.0),
     ('42_guide_large', 'explore', const Size(360, 640), 2.0),
     ('43_guide_wide', 'library', const Size(1280, 800), 1.0),
     ('44_guide_rotated', 'library', const Size(393, 852), 1.0),

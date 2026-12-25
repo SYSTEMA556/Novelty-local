@@ -16,6 +16,8 @@ void main() {
     await guide.advance();
     expect(guide.value, KoneriGuideStep.explore);
     await guide.advance();
+    expect(guide.value, KoneriGuideStep.open);
+    await guide.advance();
     expect(guide.value, KoneriGuideStep.reader);
     await guide.advance();
     expect(guide.value, KoneriGuideStep.done);
@@ -57,12 +59,12 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('1 / 3'), findsOneWidget);
+    expect(find.text('1 / 4'), findsOneWidget);
     expect(find.text('スキップ'), findsOneWidget);
     await tester.tap(find.text('次へ'));
     await tester.pumpAndSettle();
     expect(moved, isTrue);
-    expect(find.text('1 / 3'), findsNothing);
+    expect(find.text('1 / 4'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -97,7 +99,7 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.tap(find.text('スキップ'));
     await tester.pumpAndSettle();
-    expect(find.text('1 / 3'), findsNothing);
+    expect(find.text('1 / 4'), findsNothing);
   });
 
   testWidgets('回転とウィンドウ変更に追従し、戻る操作では完了しない', (tester) async {
@@ -126,11 +128,51 @@ void main() {
     }
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.text('1 / 3'), findsNothing);
+    expect(find.text('1 / 4'), findsNothing);
     final restored = KoneriGuideController();
     addTearDown(restored.dispose);
     await restored.load();
     expect(restored.value, KoneriGuideStep.library);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('サイトの案内のあと、作品を開く案内がすぐ続く', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'koneri.guide.v1.step': 'explore',
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (_, child) => KoneriGuideHost(child: child!),
+        home: const Scaffold(
+          body: Column(
+            children: [
+              KoneriGuideAnchor(
+                step: KoneriGuideStep.explore,
+                child: Text('サイト'),
+              ),
+              Expanded(
+                child: KoneriGuideAnchor(
+                  step: KoneriGuideStep.open,
+                  child: SizedBox.expand(),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('2 / 4'), findsOneWidget);
+    await tester.tap(find.text('次へ'));
+    await tester.pumpAndSettle();
+    expect(find.text('3 / 4'), findsOneWidget);
+    await tester.tap(find.text('作品を選ぶ'));
+    await tester.pumpAndSettle();
+    expect(find.text('3 / 4'), findsNothing);
+    final restored = KoneriGuideController();
+    addTearDown(restored.dispose);
+    await restored.load();
+    expect(restored.value, KoneriGuideStep.reader);
     expect(tester.takeException(), isNull);
   });
 

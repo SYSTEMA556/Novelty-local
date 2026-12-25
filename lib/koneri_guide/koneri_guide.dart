@@ -15,7 +15,13 @@ enum KoneriGuideStep {
 
   /// サイト切り替えと本の追加。
   explore(
-    'ここで、なろう・カクヨム・青空文庫を切り替えられます。気になる一冊を開いてみましょう。',
+    'ここで、なろう・カクヨム・青空文庫を切り替えられます。次は、読む本を選びましょう。',
+  ),
+
+  /// 作品を開くまでの橋渡し。続きは本を開いたときに出る。
+  open(
+    '気になる作品を押して、本文を開いてみてください。'
+    '本を開いたら、読み上げのしかたをご案内しますね。',
   ),
 
   /// 読み上げ。
@@ -63,7 +69,8 @@ class KoneriGuideController extends ValueNotifier<KoneriGuideStep?> {
   /// 次の段階を保存する。
   Future<void> advance() => _setStep(switch (value) {
     KoneriGuideStep.library => KoneriGuideStep.explore,
-    KoneriGuideStep.explore => KoneriGuideStep.reader,
+    KoneriGuideStep.explore => KoneriGuideStep.open,
+    KoneriGuideStep.open => KoneriGuideStep.reader,
     _ => KoneriGuideStep.done,
   });
 
@@ -208,6 +215,10 @@ class _KoneriGuideAnchorState extends State<KoneriGuideAnchor> {
     final box = context.findRenderObject();
     if (box is! RenderBox || !box.attached || !box.hasSize) return null;
     final rect = box.localToGlobal(Offset.zero) & box.size;
+    if (widget.step == KoneriGuideStep.open) {
+      // 一覧の上半分だけを照らし、下に案内の札を置く場所を残す。
+      return Rect.fromLTWH(rect.left, rect.top, rect.width, rect.height / 2);
+    }
     final count = widget.navigationItems;
     if (count == null) return rect;
     final width = rect.width / count;
@@ -301,7 +312,7 @@ class _GuideOverlayState extends State<_GuideOverlay> {
         builder: (context, constraints) {
           final screen = Offset.zero & constraints.biggest;
           final padding = switch (step) {
-            KoneriGuideStep.library => 0.0,
+            KoneriGuideStep.library || KoneriGuideStep.open => 0.0,
             KoneriGuideStep.explore => 2.0,
             _ => 6.0,
           };
@@ -374,7 +385,10 @@ class _GuideOverlayState extends State<_GuideOverlay> {
                           crossAxisAlignment: WrapCrossAlignment.center,
                           spacing: 8,
                           children: [
-                            Text('${step.index + 1} / 3'),
+                            Text(
+                              '${step.index + 1} / '
+                              '${KoneriGuideStep.done.index}',
+                            ),
                             TextButton(
                               onPressed: () => Navigator.of(context).pop(false),
                               child: const Text('スキップ'),
@@ -382,7 +396,11 @@ class _GuideOverlayState extends State<_GuideOverlay> {
                             FilledButton(
                               onPressed: () => Navigator.of(context).pop(true),
                               child: Text(
-                                step == KoneriGuideStep.reader ? '完了' : '次へ',
+                                switch (step) {
+                                  KoneriGuideStep.open => '作品を選ぶ',
+                                  KoneriGuideStep.reader => '完了',
+                                  _ => '次へ',
+                                },
                               ),
                             ),
                           ],
