@@ -164,12 +164,15 @@ abstract final class KoneriSecrets {
     return pick();
   }
 
+  static List<dynamic> _decodeCache(String data) =>
+      jsonDecode(data) as List<dynamic>;
+
   /// 前に取ってきた一覧を読む。無い・壊れているときは、最初の分のまま。
   static Future<void> load() async {
     try {
       final file = await fileOf();
-      if (!file.existsSync()) return;
-      final json = jsonDecode(await file.readAsString()) as List<dynamic>;
+      if (!await file.exists()) return;
+      final json = await compute(_decodeCache, await file.readAsString());
       final texts = [for (final text in json) text as String];
       if (texts.isNotEmpty) _texts = List.unmodifiable(texts);
     } on Object catch (e) {
@@ -181,7 +184,7 @@ abstract final class KoneriSecrets {
   static Future<void> replace(List<String> texts) async {
     if (texts.isEmpty) throw ArgumentError.value(texts, 'texts', '空です');
     final file = await fileOf();
-    file.parent.createSync(recursive: true);
+    await file.parent.create(recursive: true);
     final next = File('${file.path}.new');
     await next.writeAsString(jsonEncode(texts), flush: true);
     await next.rename(file.path);
