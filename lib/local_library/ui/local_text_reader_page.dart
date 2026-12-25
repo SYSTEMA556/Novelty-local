@@ -157,11 +157,15 @@ class LocalTextReaderPage extends HookConsumerWidget {
     this.workId,
     this.sharedReadAloud,
     this.initialFraction,
+    this.guideSample = false,
     super.key,
   });
 
   /// 開いたら移る位置（全体の 0.0〜1.0。しおりから開いたとき）。
   final double? initialFraction;
+
+  /// 案内用の見本だけは再生終了時に元の画面へ戻す。
+  final bool guideSample;
 
   /// 画面タイトル（ファイル名）。
   final String title;
@@ -197,6 +201,12 @@ class LocalTextReaderPage extends HookConsumerWidget {
       isPageFlip: settingsValue?.isPageFlip ?? false,
     );
 
+    void closeSample() {
+      if (context.mounted && (ModalRoute.of(context)?.isCurrent ?? false)) {
+        Navigator.of(context).pop();
+      }
+    }
+
     // 読み上げ
     final positionsNotifier = ref.read(readingPositionsProvider.notifier);
     // 親が読み上げを用意していれば、その文の分割を使う（作り直さない）
@@ -211,6 +221,7 @@ class LocalTextReaderPage extends HookConsumerWidget {
               title: title,
               workId: workId,
               positions: positionsNotifier,
+              onCompleted: guideSample ? closeSample : null,
             )
           : null,
       [document, sharedReadAloud],
@@ -342,6 +353,11 @@ class LocalTextReaderPage extends HookConsumerWidget {
                   ),
                 KoneriGuideAnchor(
                   step: KoneriGuideStep.reader,
+                  actionLabel: guideSample ? '実際に読ませてみよう' : null,
+                  onDismiss: guideSample ? closeSample : null,
+                  onNext: guideSample
+                      ? () => unawaited(readAloud.playFrom(0))
+                      : null,
                   child: IconButton(
                     icon: const Icon(Icons.record_voice_over_outlined),
                     tooltip: '読み上げ',

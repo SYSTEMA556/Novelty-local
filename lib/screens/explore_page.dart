@@ -9,12 +9,14 @@ import 'package:novelty/domain/novel_enrichment.dart';
 import 'package:novelty/domain/ranking_filter_state.dart';
 import 'package:novelty/domain/search_state.dart';
 import 'package:novelty/koneri_guide/koneri_guide.dart';
+import 'package:novelty/local_library/ui/local_text_reader_page.dart';
 import 'package:novelty/models/novel_search_query.dart';
 import 'package:novelty/router/router.dart';
 import 'package:novelty/sites/adult_sites.dart';
 import 'package:novelty/sites/novel_site.dart';
 import 'package:novelty/sites/novel_site_registry.dart';
 import 'package:novelty/sites/novel_source.dart';
+import 'package:novelty/text/plain_text_novel_parser.dart';
 import 'package:novelty/utils/settings_provider.dart';
 import 'package:novelty/widgets/app_bar_source_dropdown.dart';
 import 'package:novelty/widgets/novel_list_tile.dart';
@@ -188,6 +190,7 @@ class _ExplorePageState extends ConsumerState<ExplorePage>
                   child: Center(
                     child: KoneriGuideAnchor(
                       step: KoneriGuideStep.explore,
+                      onNext: () => _openGuideSample(context),
                       child: AppBarSourceDropdown(
                         sources: sources,
                         selected: _source,
@@ -464,4 +467,23 @@ class _EnrichedSearchResults extends HookConsumerWidget {
       ],
     );
   }
+}
+
+void _openGuideSample(BuildContext context) {
+  final elements = PlainTextNovelParser.parse(
+    '夜の図書館で、コネリさんがそっと本を開きました。\n'
+    '「本を閉じると、登場人物も眠るんですよ」\n'
+    'そう言って、コネリさんは少しだけ笑いました。',
+  );
+  unawaited(
+    Navigator.of(context, rootNavigator: true).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => LocalTextReaderPage(
+          title: '夜の図書館',
+          elements: elements,
+          guideSample: true,
+        ),
+      ),
+    ),
+  );
 }
