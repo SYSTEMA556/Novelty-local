@@ -42,6 +42,7 @@ class AppSettings {
     this.localGridColumns = 3,
     this.localGridShowNames = true,
     this.localGridSquare = false,
+    this.koneriLoadingTips = true,
   });
 
   /// テーマモード (system, light, dark)。
@@ -154,6 +155,9 @@ class AppSettings {
   /// グリッドの各マスを正方形にするか。
   final bool localGridSquare;
 
+  /// 読み込みが長引いた時に、コネリちゃんの小さなヒミツを表示するか。
+  final bool koneriLoadingTips;
+
   /// ページボタンの設定（使わない場合は null）。
   TapZoneConfig? get tapZoneConfig => tapZoneEnabled
       ? TapZoneConfig(
@@ -198,6 +202,7 @@ class AppSettings {
     int? localGridColumns,
     bool? localGridShowNames,
     bool? localGridSquare,
+    bool? koneriLoadingTips,
   }) {
     return AppSettings(
       themeMode: themeMode ?? this.themeMode,
@@ -233,6 +238,7 @@ class AppSettings {
       localGridColumns: localGridColumns ?? this.localGridColumns,
       localGridShowNames: localGridShowNames ?? this.localGridShowNames,
       localGridSquare: localGridSquare ?? this.localGridSquare,
+      koneriLoadingTips: koneriLoadingTips ?? this.koneriLoadingTips,
     );
   }
 }
@@ -272,6 +278,7 @@ class Settings extends _$Settings {
   static const _localGridColumnsKey = 'local_grid_columns';
   static const _localGridShowNamesKey = 'local_grid_show_names';
   static const _localGridSquareKey = 'local_grid_square';
+  static const _koneriLoadingTipsKey = 'koneri_loading_tips';
 
   /// 1行の文字数の上限として選べる最小値。
   static const int minLineChars = 15;
@@ -343,6 +350,7 @@ class Settings extends _$Settings {
     final localGridShowNames =
         await repo.getBool(_localGridShowNamesKey) ?? true;
     final localGridSquare = await repo.getBool(_localGridSquareKey) ?? false;
+    final koneriLoadingTips = await repo.getBool(_koneriLoadingTipsKey) ?? true;
 
     return AppSettings(
       themeMode: ThemeMode.values[themeModeIndex],
@@ -377,6 +385,7 @@ class Settings extends _$Settings {
       localGridColumns: localGridColumns,
       localGridShowNames: localGridShowNames,
       localGridSquare: localGridSquare,
+      koneriLoadingTips: koneriLoadingTips,
     );
   }
 
@@ -505,6 +514,13 @@ class Settings extends _$Settings {
     'adult sites',
     (repo) => repo.setBool(_adultSitesEnabledKey, enabled),
     (s) => s.copyWith(adultSitesEnabled: enabled),
+  );
+
+  /// 読み込み中のコネリちゃんのヒミツの表示設定を保存する。
+  Future<void> setKoneriLoadingTips({required bool enabled}) => _save(
+    'koneri loading tips',
+    (repo) => repo.setBool(_koneriLoadingTipsKey, enabled),
+    (s) => s.copyWith(koneriLoadingTips: enabled),
   );
 
   /// ローカル作品のグリッド表示の設定をまとめて保存する。

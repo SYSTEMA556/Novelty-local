@@ -50,6 +50,7 @@ import 'package:novelty/screens/data_storage_page.dart';
 import 'package:novelty/screens/explore_page.dart';
 import 'package:novelty/screens/library_page.dart';
 import 'package:novelty/screens/more_page.dart';
+import 'package:novelty/screens/scaffold_page.dart';
 import 'package:novelty/screens/settings/reader_settings_page.dart';
 import 'package:novelty/theme/novelty_design.dart';
 import 'package:novelty/utils/font_family.dart';
@@ -432,6 +433,43 @@ void main() {
         'local_grid_columns': 5,
       },
       logicalSize: const Size(1100, 760),
+      verifyLocalTab: true,
+      then: (t) => tab(t, 'ローカル'),
+    );
+  });
+
+  screen('本棚（製品のナビゲーション付き・デスクトップ）', (tester) async {
+    await shoot(
+      tester,
+      '47_shoon_library_desktop',
+      ShoonAdaptiveShell(
+        selectedIndex: 0,
+        onSelected: (_) {},
+        child: const LibraryPage(),
+      ),
+      prefs: const {
+        'local_grid_enabled': true,
+        'local_grid_columns': 5,
+      },
+      logicalSize: const Size(1280, 800),
+      verifyLocalTab: true,
+      then: (t) => tab(t, 'ローカル'),
+    );
+  });
+
+  screen('本棚（製品のナビゲーション付き・スマホ）', (tester) async {
+    await shoot(
+      tester,
+      '48_shoon_library_mobile',
+      ShoonAdaptiveShell(
+        selectedIndex: 0,
+        onSelected: (_) {},
+        child: const LibraryPage(),
+      ),
+      prefs: const {
+        'local_grid_enabled': true,
+        'local_grid_columns': 3,
+      },
       verifyLocalTab: true,
       then: (t) => tab(t, 'ローカル'),
     );

@@ -7,6 +7,7 @@ import 'package:novelty/read_aloud/read_aloud_controller.dart';
 import 'package:novelty/read_aloud/speech_direction.dart';
 import 'package:novelty/read_aloud/speech_document.dart';
 import 'package:novelty/read_aloud/ui/listening_sheet.dart';
+import 'package:novelty/read_aloud/ui/read_aloud_bar.dart';
 import 'package:novelty/read_aloud/voice_cast.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -91,6 +92,27 @@ void main() {
   });
 
   tearDown(() => controller.dispose());
+
+  test('異なる長さの文でも本文の文字位置に応じて進捗を計算する', () {
+    final document = SpeechDocument.fromElements([
+      PlainText('短い。長い文章が何行にも続くのです。最後。'),
+    ]);
+    final progress = listeningProgress(document, 1, 1);
+    expect(
+      progress.fraction,
+      closeTo(document.segments[1].start / document.length, 0.00001),
+    );
+    expect(progress.fraction, lessThan(0.5));
+    expect(listeningProgress(document, 0, 1).fraction, 0);
+    expect(
+      listeningProgress(
+        SpeechDocument.fromElements(const []),
+        0,
+        1,
+      ).remainingMinutes,
+      0,
+    );
+  });
 
   test('指定した文から順に最後まで読み、最後で停止する', () async {
     unawaited(controller.playFrom(1));
@@ -400,6 +422,80 @@ void main() {
     await tester.tap(remove);
     await tester.pumpAndSettle();
     expect(VoiceCast.forWork('book'), isEmpty);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('声の確認を待たずに再生画面を開ける', (tester) async {
+    final refreshing = Completer<void>();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => unawaited(
+                showListeningSheet(
+                  context,
+                  controller,
+                  refresh: () => refreshing.future,
+                ),
+              ),
+              child: const Text('朗読'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('朗読'));
+    await tester.pumpAndSettle();
+    expect(refreshing.isCompleted, isFalse);
+    expect(find.byTooltip('再開'), findsOneWidget);
+    refreshing.complete();
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('横長の再生画面でも操作でき、回転すると縦に戻る', (tester) async {
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(1100, 760);
+    addTearDown(tester.view.reset);
+    await openPlayer(tester, controller);
+    final wide = find.byKey(const ValueKey('listening-wide-layout'));
+    expect(wide, findsOneWidget);
+    expect(find.byTooltip('再開'), findsOneWidget);
+    tester.view.physicalSize = const Size(360, 640);
+    await tester.pumpAndSettle();
+    expect(wide, findsNothing);
+    expect(find.byTooltip('再開'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('小さな再生バーは文字拡大時も操作を残す', (tester) async {
+    tester.view
+      ..physicalSize = const Size(320, 480)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MediaQuery(
+          data: const MediaQueryData(
+            size: Size(320, 480),
+            textScaler: TextScaler.linear(2),
+          ),
+          child: Scaffold(
+            bottomNavigationBar: Padding(
+              padding: const EdgeInsets.all(16),
+              child: ReadAloudBar(controller: controller),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.byTooltip('再開'), findsOneWidget);
+    expect(find.byTooltip('約30秒戻る'), findsOneWidget);
+    expect(find.byTooltip('読み上げを終える'), findsOneWidget);
+    expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

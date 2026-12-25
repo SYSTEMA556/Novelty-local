@@ -59,14 +59,13 @@ class ReadAloudBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final c = controller;
-    final total = c.document.segments.length;
-    final position = total == 0 ? 0.0 : (c.index + 1) / total;
+    final position = listeningProgress(c.document, c.index, c.speed).fraction;
     final direction = c.acting > 0 ? c.currentDirection : null;
     final scope = c.dictionaryScope ?? '';
     final seed = scope.startsWith('local')
         ? 'local:${c.mediaSubtitle ?? ''}'
         : (c.mediaTitle ?? scope);
-    return Theme(
+    final bar = Theme(
       data: NoveltyStage.theme(
         fontFamily: theme.textTheme.bodyMedium?.fontFamily,
       ),
@@ -98,7 +97,12 @@ class ReadAloudBar extends StatelessWidget {
                       coverKey: c.dictionaryScope,
                     ),
                     const SizedBox(width: NoveltySpace.m),
-                    Expanded(child: _BarTitle(controller: c, role: direction)),
+                    Expanded(
+                      child: Tooltip(
+                        message: '朗読プレイヤーを開く',
+                        child: _BarTitle(controller: c, role: direction),
+                      ),
+                    ),
                     IconButton(
                       icon: const Icon(Icons.replay_30),
                       color: NoveltyStage.text,
@@ -138,6 +142,14 @@ class ReadAloudBar extends StatelessWidget {
         ),
       ),
     );
+    return Align(
+      alignment: Alignment.bottomCenter,
+      heightFactor: 1,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 640),
+        child: bar,
+      ),
+    );
   }
 }
 
@@ -171,13 +183,17 @@ class _BarTitle extends StatelessWidget {
           children: [
             // 今の文をどう演じているか（演技を切っているときは出さない）
             if (direction != null) ...[
-              Text(
-                direction.emotion == SpeechEmotion.neutral
-                    ? direction.role.label
-                    : '${direction.role.label}・${direction.emotion.label}',
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: NoveltyStage.accent,
-                  fontWeight: FontWeight.w700,
+              Flexible(
+                child: Text(
+                  direction.emotion == SpeechEmotion.neutral
+                      ? direction.role.label
+                      : '${direction.role.label}・${direction.emotion.label}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: NoveltyStage.accent,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
               const SizedBox(width: 6),

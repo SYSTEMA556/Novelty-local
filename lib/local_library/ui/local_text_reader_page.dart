@@ -421,6 +421,9 @@ class LocalTextReaderPage extends HookConsumerWidget {
                   isVertical: isVertical,
                   isPageFlip: settingsValue?.isPageFlip ?? false,
                   textColor: settingsValue?.colorTheme.text,
+                  controlsVisible: isAppBarVisible.value,
+                  onToggleControls: () =>
+                      isAppBarVisible.value = !isAppBarVisible.value,
                 ),
               ),
             ),

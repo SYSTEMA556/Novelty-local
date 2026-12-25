@@ -42,6 +42,26 @@ void main() {
       expect(settings.isVertical, equals(false));
     });
 
+    test('コネリの読み込み中のヒミツは既定で表示し、保存して無効化できる', () async {
+      final settings = await container.read(settingsProvider.future);
+      expect(settings.koneriLoadingTips, isTrue);
+      await container
+          .read(settingsProvider.notifier)
+          .setKoneriLoadingTips(enabled: false);
+      expect(
+        container.read(settingsProvider).value!.koneriLoadingTips,
+        isFalse,
+      );
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getBool('koneri_loading_tips'), isFalse);
+      final reopened = ProviderContainer();
+      addTearDown(reopened.dispose);
+      expect(
+        (await reopened.read(settingsProvider.future)).koneriLoadingTips,
+        isFalse,
+      );
+    });
+
     test('should load saved preferences', () async {
       SharedPreferences.setMockInitialValues({
         'font_size': 18.0,

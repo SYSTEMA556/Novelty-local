@@ -148,6 +148,31 @@ void main() {
     expect(find.byType(KoneriCompactCard), findsNothing);
   });
 
+  testWidgets('ヒミツを非表示にしても読み込み表示と手動の札は使える', (tester) async {
+    await tester.pumpWidget(
+      const KoneriPresentationScope(
+        showLoadingTips: false,
+        child: MaterialApp(
+          home: Scaffold(
+            body: KoneriLoading(),
+            floatingActionButton: KoneriButton(),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(KoneriCompactCard), findsNothing);
+    await tester.tap(find.byType(KoneriButton));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(KoneriSecretCard), findsOneWidget);
+    await tester.tap(find.text('閉じる'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('読み込みが2つ重なっても、札は1枚', (tester) async {
     await tester.pumpWidget(
       app(

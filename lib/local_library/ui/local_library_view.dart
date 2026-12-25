@@ -8,6 +8,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:novelty/covers/cover_batch_sheet.dart';
@@ -355,6 +356,13 @@ class LocalLibraryView extends HookConsumerWidget {
     final profiles =
         ref.watch(authorProfilesProvider).value ?? AuthorProfiles.empty;
     final query = useState('');
+    final searchController = useTextEditingController();
+    final searchFocus = useFocusNode();
+
+    void clearSearch() {
+      searchController.clear();
+      query.value = '';
+    }
     final sort = useState(LocalSort.title);
     final viewMode = useState(LocalViewMode.works);
     // 漢字の読みの辞書（読み込み中・失敗時は null で、漢字は「漢」にまとめる）
@@ -464,9 +472,18 @@ class LocalLibraryView extends HookConsumerWidget {
         children: [
           Expanded(
             child: TextField(
-              decoration: const InputDecoration(
+              controller: searchController,
+              focusNode: searchFocus,
+              decoration: InputDecoration(
                 hintText: '題名・作者・#タグ',
-                prefixIcon: Icon(Icons.search),
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: query.value.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: '検索をクリア',
+                        icon: const Icon(Icons.close),
+                        onPressed: clearSearch,
+                      ),
                 isDense: true,
               ),
               textInputAction: TextInputAction.search,
@@ -554,7 +571,7 @@ class LocalLibraryView extends HookConsumerWidget {
       ),
     );
 
-    return Column(
+    final content = Column(
       children: [
         toolbar,
         Expanded(
@@ -566,7 +583,7 @@ class LocalLibraryView extends HookConsumerWidget {
                 return NoveltyEmptyState(
                   icon: Icons.auto_stories_outlined,
                   title: 'ローカルの作品はまだありません',
-                  message: '端末の .txt を本棚に並べます。\n'
+                  message: '端末の TXT・EPUB を本棚に並べます。\n'
                       'フォルダごと選ぶと、まとめて取り込めます',
                   action: FilledButton.icon(
                     icon: const Icon(Icons.add),
@@ -642,6 +659,24 @@ class LocalLibraryView extends HookConsumerWidget {
                   ),
                 ],
               );
+              if (isAuthorMode ? groups.isEmpty : shown.isEmpty) {
+                return Column(
+                  children: [
+                    listHeader,
+                    Expanded(
+                      child: NoveltyEmptyState(
+                        icon: Icons.search_off,
+                        title: '一致する作品がありません',
+                        message: '題名や作者名、タグを変えて探してみましょう。',
+                        action: OutlinedButton(
+                          onPressed: clearSearch,
+                          child: const Text('検索をクリア'),
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              }
               return Column(
                 children: [
                   Expanded(
@@ -706,8 +741,14 @@ class LocalLibraryView extends HookConsumerWidget {
         ),
       ],
     );
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyF, control: true):
+            searchFocus.requestFocus,
+      },
+      child: content,
+    );
   }
-
 }
 
 /// 並び替えの札（押すと並びの一覧が出る）。
@@ -1740,28 +1781,64 @@ class _ShelfHome extends HookWidget {
             onOpen: () => onOpen(current.work),
             onPlay: () => onPlay(current.work),
           );
+    final theme = Theme.of(context);
+    final scale = MediaQuery.textScalerOf(context);
+    const coverWidth = 88.0;
     final recentShelf = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const NoveltySectionTitle('最近追加した作品'),
         SizedBox(
-          height: 120,
+          height: coverWidth / bookCoverAspectRatio +
+              scale.scale(13) * 1.5 +
+              scale.scale(11) * 1.5 +
+              NoveltySpace.l,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.only(bottom: NoveltySpace.s),
             itemCount: recent.length,
-            separatorBuilder: (_, _) => const SizedBox(width: NoveltySpace.s),
+            separatorBuilder: (_, _) => const SizedBox(width: NoveltySpace.m),
             itemBuilder: (context, i) {
               final work = recent[i];
               final author = authorOf(work);
-              return BookCover(
-                dense: true,
-                title: displayTitleOf(work.title),
-                author: author,
-                colorSeed: 'local:${author ?? ''}',
-                coverKey: CustomCovers.localKey(work.id),
-                progress: positions[work.id]?.progress,
-                onTap: () => onOpen(work),
+              final title = displayTitleOf(work.title);
+              return SizedBox(
+                width: coverWidth,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    BookCover(
+                      dense: true,
+                      title: title,
+                      author: author,
+                      colorSeed: 'local:${author ?? ''}',
+                      coverKey: CustomCovers.localKey(work.id),
+                      progress: positions[work.id]?.progress,
+                      onTap: () => onOpen(work),
+                    ),
+                    const SizedBox(height: NoveltySpace.xs),
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        fontSize: 13,
+                        height: 1.25,
+                      ),
+                    ),
+                    if (author != null)
+                      Text(
+                        author,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                          fontSize: 11,
+                          height: 1.25,
+                        ),
+                      ),
+                  ],
+                ),
               );
             },
           ),
@@ -1872,7 +1949,7 @@ class _ContinueCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '続きを聴く',
+                      '読書の続き',
                       style: theme.textTheme.labelMedium?.copyWith(
                         color: NoveltyStage.accent,
                         fontWeight: FontWeight.w600,
@@ -1913,13 +1990,24 @@ class _ContinueCard extends StatelessWidget {
                     ),
                     const SizedBox(height: NoveltySpace.xs),
                     Text(
-                      '${(progress * 100).round()}%・残り $remaining',
+                      '${(progress * 100).round()}%・残り 約$remaining',
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.labelMedium?.copyWith(
                         color: NoveltyStage.textDim,
                         fontFeatures: const [FontFeature.tabularFigures()],
                       ),
+                    ),
+                    TextButton.icon(
+                      onPressed: onOpen,
+                      style: TextButton.styleFrom(
+                        foregroundColor: NoveltyStage.text,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: NoveltySpace.xs,
+                        ),
+                      ),
+                      icon: const Icon(Icons.menu_book_outlined, size: 18),
+                      label: const Text('読む'),
                     ),
                   ],
                 ),

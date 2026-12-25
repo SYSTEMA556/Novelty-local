@@ -76,7 +76,7 @@ class _MorePageState extends ConsumerState<MorePage> {
                 ],
               ),
             ),
-            _buildFeaturesSection(),
+            _buildFeaturesSection(settingsAsync.value),
             _buildQuickActions(settingsAsync),
             _buildSettingsSection(),
             _buildAdultSection(settingsAsync.value),
@@ -124,7 +124,7 @@ class _MorePageState extends ConsumerState<MorePage> {
     );
   }
 
-  Widget _buildFeaturesSection() {
+  Widget _buildFeaturesSection(AppSettings? settings) {
     return SettingsGroup(
       title: '機能',
       children: [
@@ -139,6 +139,20 @@ class _MorePageState extends ConsumerState<MorePage> {
               if (mounted) const LibraryRoute().go(context);
             },
           ),
+        SettingsSwitchTile(
+          icon: Icons.auto_awesome_outlined,
+          color: const Color(0xFF794044),
+          title: '読み込み中のコネリちゃん',
+          subtitle: 'ヒミツの自動表示。オフでもコネリちゃんのボタンから読めます',
+          value: settings?.koneriLoadingTips ?? true,
+          onChanged: settings == null
+              ? null
+              : (enabled) async {
+                  await ref
+                      .read(settingsProvider.notifier)
+                      .setKoneriLoadingTips(enabled: enabled);
+                },
+        ),
         SettingsTile(
           icon: Icons.download,
           color: const Color(0xFF2B7180),

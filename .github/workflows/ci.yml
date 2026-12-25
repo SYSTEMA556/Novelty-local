@@ -6,7 +6,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [feat/local-text-file, 'review/**']
+    branches: [feat/local-text-file, 'review/**', feature/phase7-product-polish]
   workflow_dispatch:
 
 concurrency:
