@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novelty/koneri_guide/koneri_guide.dart';
@@ -138,5 +140,50 @@ void main() {
     expect(KoneriGuideStep.library.message, contains('TXT'));
     expect(KoneriGuideStep.explore.message, contains('青空文庫'));
     expect(KoneriGuideStep.reader.message, contains('真ん中'));
+  });
+
+  testWidgets('ステップ2から見本を開き、明示操作でのみ再生する', (tester) async {
+    SharedPreferences.setMockInitialValues({'koneri.guide.v1.step': 'explore'});
+    var played = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (_, child) => KoneriGuideHost(child: child!),
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: KoneriGuideAnchor(
+                step: KoneriGuideStep.explore,
+                onNext: () {
+                  unawaited(Navigator.of(context).push<void>(
+                    MaterialPageRoute<void>(
+                      builder: (_) => Scaffold(
+                        body: Center(
+                          child: KoneriGuideAnchor(
+                            step: KoneriGuideStep.reader,
+                            actionLabel: '実際に読ませてみよう',
+                            onNext: () => played++,
+                            child: const Icon(Icons.volume_up),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ));
+                },
+                child: const Text('サイト'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('次へ'));
+    await tester.pumpAndSettle();
+    expect(find.text('3 / 3'), findsOneWidget);
+    expect(played, 0);
+    await tester.tap(find.text('実際に読ませてみよう'));
+    await tester.pumpAndSettle();
+    expect(played, 1);
+    expect(tester.takeException(), isNull);
   });
 }

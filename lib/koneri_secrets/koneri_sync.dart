@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:novelty/koneri_secrets/koneri_csv.dart';
@@ -77,7 +78,8 @@ class KoneriSync {
         return false;
       }
       try {
-        await KoneriSecrets.replace(parseKoneriCsv(await _fetch()));
+        final texts = await compute(parseKoneriCsv, await _fetch());
+        await KoneriSecrets.replace(texts);
       } on Object catch (e) {
         debugPrint('コネリちゃんのヒミツを取れませんでした: $e');
         // 15分・30分・1時間…と間をあける（長くても6時間）
@@ -127,7 +129,14 @@ class KoneriSync {
 /// 起動してしばらくあとと、アプリへ戻ったときに、同期を試す。
 class KoneriSyncHost extends ConsumerStatefulWidget {
   /// コンストラクタ。
-  const KoneriSyncHost({required this.child, super.key});
+  const KoneriSyncHost({
+    required this.child,
+    this.loadCache = KoneriSecrets.load,
+    super.key,
+  });
+
+  /// 起動時に一度だけ保存済みの一覧を読み込む。
+  final Future<void> Function() loadCache;
 
   /// 中の画面。
   final Widget child;
@@ -140,22 +149,25 @@ class _KoneriSyncHostState extends ConsumerState<KoneriSyncHost> {
   final _sync = KoneriSync(url: koneriSecretsUrl);
   AppLifecycleListener? _listener;
   Timer? _timer;
+  Future<void>? _cache;
 
   @override
   void initState() {
     super.initState();
-    if (_sync.url.isEmpty) return;
     _listener = AppLifecycleListener(onResume: _schedule);
     _schedule();
   }
 
   // 起動直後の本棚の読み込みと重ならないよう、少し待つ
   void _schedule() {
-    _timer?.cancel();
-    _timer = Timer(const Duration(seconds: 8), () {
-      if (ref.read(isOfflineModeProvider)) return;
-      unawaited(_sync.syncIfDue());
-    });
+    if (_timer?.isActive ?? false) return;
+    _timer = Timer(const Duration(seconds: 5), () => unawaited(_refresh()));
+  }
+
+  Future<void> _refresh() async {
+    await (_cache ??= widget.loadCache());
+    if (!mounted || ref.read(isOfflineModeProvider)) return;
+    await _sync.syncIfDue();
   }
 
   @override

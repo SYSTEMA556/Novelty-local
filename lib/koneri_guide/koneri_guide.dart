@@ -15,7 +15,7 @@ enum KoneriGuideStep {
 
   /// サイト切り替えと本の追加。
   explore(
-    'ここで、なろう・カクヨム・青空文庫を切り替えられます。気になる一冊を開いてみましょう。',
+    'ここで、なろう・カクヨム・青空文庫を切り替えられます。「次へ」で見本の本を開きます。',
   ),
 
   /// 読み上げ。
@@ -142,6 +142,8 @@ class KoneriGuideAnchor extends StatefulWidget {
     required this.step,
     required this.child,
     this.onNext,
+    this.actionLabel,
+    this.onDismiss,
     this.navigationItems,
     this.enabled = true,
     super.key,
@@ -155,6 +157,12 @@ class KoneriGuideAnchor extends StatefulWidget {
 
   /// 次へ進んだ時の画面移動（必要な場合のみ）。
   final VoidCallback? onNext;
+
+  /// 見本の読書画面で使う実行ボタンの文言。
+  final String? actionLabel;
+
+  /// スキップまたは戻る操作で案内を閉じたときの後処理。
+  final VoidCallback? onDismiss;
 
   /// 下部ナビゲーション全体を囲む場合の項目数。
   final int? navigationItems;
@@ -238,7 +246,12 @@ class _KoneriGuideAnchorState extends State<KoneriGuideAnchor> {
             ? Duration.zero
             : const Duration(milliseconds: 150),
         pageBuilder: (context, _, _) =>
-            _GuideOverlay(step: step, target: target, measure: _measure),
+            _GuideOverlay(
+              step: step,
+              target: target,
+              measure: _measure,
+              actionLabel: widget.actionLabel,
+            ),
         transitionBuilder: (_, animation, _, child) =>
             FadeTransition(opacity: animation, child: child),
       );
@@ -252,11 +265,13 @@ class _KoneriGuideAnchorState extends State<KoneriGuideAnchor> {
     if (next == null) {
       // 戻る操作では保存済みの段階を維持し、今回の案内だけを閉じる。
       guide._pause();
+      if (mounted) widget.onDismiss?.call();
     } else if (next) {
       await guide.advance();
       if (mounted) onNext?.call();
     } else {
       await guide.skip();
+      if (mounted) widget.onDismiss?.call();
     }
   }
 }
@@ -266,11 +281,13 @@ class _GuideOverlay extends StatefulWidget {
     required this.step,
     required this.target,
     required this.measure,
+    required this.actionLabel,
   });
 
   final KoneriGuideStep step;
   final Rect target;
   final Rect? Function() measure;
+  final String? actionLabel;
 
   @override
   State<_GuideOverlay> createState() => _GuideOverlayState();
@@ -382,7 +399,10 @@ class _GuideOverlayState extends State<_GuideOverlay> {
                             FilledButton(
                               onPressed: () => Navigator.of(context).pop(true),
                               child: Text(
-                                step == KoneriGuideStep.reader ? '完了' : '次へ',
+                                widget.actionLabel ??
+                                    (step == KoneriGuideStep.reader
+                                        ? '完了'
+                                        : '次へ'),
                               ),
                             ),
                           ],
