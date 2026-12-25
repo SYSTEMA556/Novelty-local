@@ -24,6 +24,7 @@ import 'package:novelty/covers/cover_paste.dart';
 import 'package:novelty/covers/cover_sheet.dart';
 import 'package:novelty/covers/custom_covers.dart';
 import 'package:novelty/database/database.dart';
+import 'package:novelty/koneri_guide/koneri_guide.dart';
 import 'package:novelty/koneri_secrets/koneri_card.dart';
 import 'package:novelty/koneri_secrets/koneri_dialog.dart';
 import 'package:novelty/koneri_secrets/koneri_loading.dart';
@@ -44,6 +45,7 @@ import 'package:novelty/read_aloud/voicevox/voicevox_engine.dart';
 import 'package:novelty/read_aloud/voicevox/voicevox_models.dart';
 import 'package:novelty/reading_records/reading_journal.dart';
 import 'package:novelty/reading_records/ui/reading_record_tab.dart';
+import 'package:novelty/router/router.dart';
 import 'package:novelty/screens/data_storage_page.dart';
 import 'package:novelty/screens/explore_page.dart';
 import 'package:novelty/screens/library_page.dart';
@@ -834,6 +836,70 @@ void main() {
               for (final face in KoneriExpression.values)
                 KoneriPortrait(expression: face, size: 112),
             ],
+          ),
+        ),
+      ),
+    );
+  });
+
+  for (final (name, step, size, scale) in [
+    ('40_guide_library', 'library', const Size(393, 852), 1.0),
+    ('41_guide_explore', 'explore', const Size(393, 852), 1.0),
+    ('42_guide_large', 'explore', const Size(360, 640), 2.0),
+    ('43_guide_wide', 'library', const Size(1280, 800), 1.0),
+    ('44_guide_rotated', 'library', const Size(393, 852), 1.0),
+  ]) {
+    screen('案内 $name', (tester) async {
+      router.go(step == 'library' ? '/' : '/explore');
+      await shoot(
+        tester,
+        name,
+        KoneriGuideHost(child: Router.withConfig(config: router)),
+        prefs: {'koneri.guide.v1.step': step},
+        logicalSize: size,
+        textScale: scale,
+        then: (t) async {
+          if (!name.endsWith('rotated')) return;
+          t.view.physicalSize = const Size(852 * 3, 393 * 3);
+          await t.pump();
+        },
+      );
+    });
+  }
+
+  screen('案内 読み上げ', (tester) async {
+    await shoot(
+      tester,
+      '45_guide_reader',
+      KoneriGuideHost(
+        child: LocalWorkReaderPage(
+          work: LocalWork(
+            id: LocalLibraryStore.idForFileName('[夏目漱石] 吾輩は猫である.txt'),
+            title: '吾輩は猫である',
+            author: '夏目漱石',
+            fileName: '[夏目漱石] 吾輩は猫である.txt',
+            charCount: 330000,
+            addedAt: DateTime(2026),
+          ),
+        ),
+      ),
+      prefs: {'koneri.guide.v1.step': 'reader'},
+      then: (t) => t.pump(),
+    );
+  });
+
+  screen('レア衣装', (tester) async {
+    await shoot(
+      tester,
+      '46_koneri_rare',
+      Scaffold(
+        body: Center(
+          child: SizedBox(
+            width: 360,
+            child: KoneriSecretCard(
+              pick: KoneriSecrets.pickForDialog(draw: (_) => 0),
+              onClose: () {},
+            ),
           ),
         ),
       ),
