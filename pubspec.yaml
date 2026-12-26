@@ -92,6 +92,7 @@ flutter:
   assets:
     - assets/app_icon/base.svg
     - assets/app_icon/shoon.png
+    - assets/aozora/index.tsv.gz
     - assets/koneri_secrets/
     - assets/fonts/OFL.txt
     - assets/dict/readings.tsv.gz

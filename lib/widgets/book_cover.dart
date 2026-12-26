@@ -186,8 +186,13 @@ class BookCover extends StatelessWidget {
     this.onLongPress,
     this.coverKey,
     this.dense = false,
+    this.caption,
     super.key,
   });
+
+  /// 帯に入れる作品名など。渡すと、帯は文の長さだけ下へ伸びる
+  /// （表紙の絵の大きさは変わらない）。[status] などは出さない。
+  final BookCaption? caption;
 
   /// 本人が選んだ絵を引く鍵（[CustomCovers]）。null なら描いた表紙だけ。
   final String? coverKey;
@@ -251,138 +256,253 @@ class BookCover extends StatelessWidget {
     final shine = cloth || brightness == Brightness.dark ? 0.05 : 0.20;
     final highlight = Color.lerp(paper, Colors.white, shine)!;
     final edge = Color.lerp(paper, Colors.black, 0.08)!;
+    final captionValue = caption;
 
-    return AspectRatio(
-      aspectRatio: bookCoverAspectRatio,
-      child: Semantics(
-        button: true,
-        label: [
-          title,
-          ?authorText,
-          ?statusText,
-          if (ratingValue != null) '評価$ratingValue',
-          if (rankValue != null) 'おすすめ順位$rankValue',
-          ?detailsText,
-          if (progressValue != null) '進捗${(progressValue * 100).round()}%',
-        ].join('、'),
-        onTap: onTap,
-        onLongPress: onLongPress,
-        excludeSemantics: true,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(4),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(
-                  alpha: brightness == Brightness.light ? 0.18 : 0.42,
-                ),
-                blurRadius: 11,
-                offset: const Offset(1, 4),
+    Widget coverFace({required bool compact}) => _ChosenCover(
+      coverKey: coverKey,
+      fallback: _CoverFace(
+        title: title,
+        author: authorText,
+        ink: ink,
+        accent: cloth
+            ? ink
+            : brightness == Brightness.dark
+            ? Color.lerp(accent, ink, 0.40)!
+            : accent,
+        band: band,
+        rank: rankValue,
+        dense: compact,
+      ),
+    );
+
+    final cover = Semantics(
+      button: true,
+      label: [
+        title,
+        ?authorText,
+        ?statusText,
+        if (ratingValue != null) '評価$ratingValue',
+        if (rankValue != null) 'おすすめ順位$rankValue',
+        ?detailsText,
+        ...?captionValue?.details,
+        if (progressValue != null) '進捗${(progressValue * 100).round()}%',
+      ].join('、'),
+      onTap: onTap,
+      onLongPress: onLongPress,
+      excludeSemantics: true,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(4),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(
+                alpha: brightness == Brightness.light ? 0.18 : 0.42,
               ),
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.16),
-                blurRadius: 2,
-                offset: const Offset(1, 1),
-              ),
-            ],
-          ),
-          child: Material(
-            color: paper,
-            clipBehavior: Clip.antiAlias,
-            borderRadius: BorderRadius.circular(4),
-            child: InkWell(
-              onTap: onTap,
-              onLongPress: onLongPress,
-              child: Ink(
-                // 左端を少し暗くして、本の「のど」に見せる
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [spine, paper, highlight, paper, edge],
-                    stops: const [0, 0.055, 0.16, 0.94, 1],
-                  ),
+              blurRadius: 11,
+              offset: const Offset(1, 4),
+            ),
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.16),
+              blurRadius: 2,
+              offset: const Offset(1, 1),
+            ),
+          ],
+        ),
+        child: Material(
+          color: paper,
+          clipBehavior: Clip.antiAlias,
+          borderRadius: BorderRadius.circular(4),
+          child: InkWell(
+            onTap: onTap,
+            onLongPress: onLongPress,
+            child: Ink(
+              // 左端を少し暗くして、本の「のど」に見せる
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [spine, paper, highlight, paper, edge],
+                  stops: const [0, 0.055, 0.16, 0.94, 1],
                 ),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final width = constraints.maxWidth;
-                    final compact = dense || width < 88;
-                    final hasDetails = statusText != null ||
-                        ratingValue != null || detailsText != null;
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(
-                          child: _ChosenCover(
-                            coverKey: coverKey,
-                            fallback: _CoverFace(
-                              title: title,
-                              author: authorText,
-                              ink: ink,
-                              accent: cloth
-                                  ? ink
-                                  : brightness == Brightness.dark
-                                  ? Color.lerp(accent, ink, 0.40)!
-                                  : accent,
-                              band: band,
-                              rank: rankValue,
-                              dense: compact,
+              ),
+              child: captionValue != null
+                  ? _CaptionedCover(
+                      face: coverFace(compact: false),
+                      band: band,
+                      title: title,
+                      author: authorText,
+                      caption: captionValue,
+                    )
+                  : LayoutBuilder(
+                      builder: (context, constraints) {
+                        final width = constraints.maxWidth;
+                        final compact = dense || width < 88;
+                        final hasDetails = statusText != null ||
+                            ratingValue != null || detailsText != null;
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(
+                              child: coverFace(compact: compact),
                             ),
-                          ),
-                        ),
-                        // 作品情報は幅が取れる表紙だけ。全情報は支援機能から読める。
-                        ColoredBox(
-                          color: band,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              SizedBox(
-                                height: 2.5,
-                                child: progressValue == null
-                                    ? const ColoredBox(color: Color(0x38FFFFFF))
-                                    : LinearProgressIndicator(
-                                        value: progressValue.clamp(0, 1),
-                                        color: const Color(0xFFF0D5A1),
-                                        backgroundColor:
-                                            const Color(0x33000000),
-                                      ),
+                            // 作品情報は幅が取れる表紙だけ。全情報は支援機能から読める。
+                            ColoredBox(
+                              color: band,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  SizedBox(
+                                    height: 2.5,
+                                    child: progressValue == null
+                                        ? const ColoredBox(
+                                            color: Color(0x38FFFFFF),
+                                          )
+                                        : LinearProgressIndicator(
+                                            value: progressValue.clamp(0, 1),
+                                            color: const Color(0xFFF0D5A1),
+                                            backgroundColor:
+                                                const Color(0x33000000),
+                                          ),
+                                  ),
+                                  // 選んだ絵では題名が読めないことがあるので、帯に出す
+                                  ValueListenableBuilder(
+                                    valueListenable: CustomCovers.files,
+                                    builder: (context, _, _) {
+                                      final chosen =
+                                          CustomCovers.of(coverKey) != null;
+                                      if (compact || !(hasDetails || chosen)) {
+                                        return SizedBox(
+                                          height: width < 60 ? 5 : 8,
+                                        );
+                                      }
+                                      return Padding(
+                                        padding: const EdgeInsets.fromLTRB(
+                                          8,
+                                          5,
+                                          8,
+                                          6,
+                                        ),
+                                        child: _BandText(
+                                          title: chosen ? title : null,
+                                          status: statusText,
+                                          rating: ratingValue,
+                                          details: detailsText,
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ],
                               ),
-                              // 選んだ絵では題名が読めないことがあるので、帯に出す
-                              ValueListenableBuilder(
-                                valueListenable: CustomCovers.files,
-                                builder: (context, _, _) {
-                                  final chosen =
-                                      CustomCovers.of(coverKey) != null;
-                                  if (compact || !(hasDetails || chosen)) {
-                                    return SizedBox(
-                                      height: width < 60 ? 5 : 8,
-                                    );
-                                  }
-                                  return Padding(
-                                    padding: const EdgeInsets.fromLTRB(
-                                      8,
-                                      5,
-                                      8,
-                                      6,
-                                    ),
-                                    child: _BandText(
-                                      title: chosen ? title : null,
-                                      status: statusText,
-                                      rating: ratingValue,
-                                      details: detailsText,
-                                    ),
-                                  );
-                                },
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+            ),
+          ),
+        ),
+      ),
+    );
+    return captionValue == null
+        ? AspectRatio(aspectRatio: bookCoverAspectRatio, child: cover)
+        : cover;
+  }
+}
+
+/// 帯に入れる、作品名の下の行。
+@immutable
+class BookCaption {
+  /// コンストラクタ。
+  const BookCaption(this.details);
+
+  /// 作者の下に並べる行。「・」で区切った所だけで折り返す。
+  final List<String> details;
+}
+
+/// 絵の下に、中身の長さだけ伸びる帯を付けた表紙。
+///
+/// 横に並ぶ表紙と高さをそろえられるよう、余った分は帯が埋める。
+class _CaptionedCover extends StatelessWidget {
+  const _CaptionedCover({
+    required this.face,
+    required this.band,
+    required this.title,
+    required this.author,
+    required this.caption,
+  });
+
+  final Widget face;
+  final Color band;
+  final String title;
+  final String? author;
+  final BookCaption caption;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final dim = Colors.white.withValues(alpha: 0.82);
+    final small = theme.textTheme.labelSmall?.copyWith(color: dim, height: 1.4);
+    final authorText = author;
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.5,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // 帯の分を引いた、これまでの表紙の絵と同じ比率
+          AspectRatio(aspectRatio: 0.86, child: face),
+          Expanded(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: band,
+                border: const Border(
+                  top: BorderSide(color: Color(0x38FFFFFF), width: 2.5),
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(8, 7, 8, 7),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 4,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: Colors.white,
+                        fontFamily: novelBodyFontFamily,
+                        fontWeight: FontWeight.w700,
+                        height: 1.3,
+                      ),
+                    ),
+                    if (authorText != null)
+                      Text(
+                        authorText,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: small,
+                      ),
+                    for (final line in caption.details)
+                      // 入りきらないときは「・」の所だけで折り返す
+                      Wrap(
+                        spacing: 6,
+                        children: [
+                          for (final part in line.split('・'))
+                            Text(
+                              part,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: small?.copyWith(
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
                               ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    );
-                  },
+                            ),
+                        ],
+                      ),
+                  ],
                 ),
               ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }

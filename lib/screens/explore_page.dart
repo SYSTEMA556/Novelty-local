@@ -205,7 +205,7 @@ class _ExplorePageState extends ConsumerState<ExplorePage>
             ],
           ),
           actions: showAozora
-              ? const [CardViewButton(), AozoraRefreshButton()]
+              ? const [AozoraRefreshButton()]
               : [
                   if (searchState.isSearching)
                     IconButton(

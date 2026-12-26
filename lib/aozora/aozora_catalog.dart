@@ -9,6 +9,7 @@ import 'dart:io';
 
 import 'package:archive/archive.dart';
 import 'package:flutter/foundation.dart';
+import 'package:novelty/aozora/aozora_index.dart';
 import 'package:novelty/local_library/meta/kana_index.dart';
 
 /// 青空文庫の1作品。
@@ -114,22 +115,40 @@ class AozoraWork {
 /// 青空文庫の一覧の並び順。
 enum AozoraSort {
   /// 新しく公開された順（探しているときは、題名の合い方が近い順）。
-  newest('新しい順'),
+  newest('新しい順', '青空文庫への公開日が新しい作品'),
+
+  /// 公式のアクセスランキング順。順位の無い作品は後ろ。
+  popular('人気順', aozoraRankingSource),
+
+  /// 文字数の少ない順。分からない作品は後ろ。
+  shortest('短い順', 'ちょっとした空き時間に'),
+
+  /// 文字数の多い順。分からない作品は後ろ。
+  longest('長い順', 'じっくり物語を楽しみたいとき'),
 
   /// 作品名のよみがな順。
-  title('作品名順'),
+  title('作品名順', '作品名の五十音順'),
 
   /// 作者のよみがな順。
-  author('作者順');
+  author('作者順', '作者名の五十音順');
 
-  const AozoraSort(this.label);
+  const AozoraSort(this.label, this.description);
 
   /// 表示名。
   final String label;
 
+  /// 説明。
+  final String description;
+
+  /// 右端に文字の索引を出すか（よみがな順のときだけ）。
+  bool get hasIndex => this == AozoraSort.title || this == AozoraSort.author;
+
   /// [work] の、右端の索引の見出し（よみがな順でなければ空）。
   String indexOf(AozoraWork work) => switch (this) {
-    AozoraSort.newest => '',
+    AozoraSort.newest ||
+    AozoraSort.popular ||
+    AozoraSort.shortest ||
+    AozoraSort.longest => '',
     AozoraSort.title => KanaIndex.labelOf(work.titleSortText),
     AozoraSort.author =>
       work.author.isEmpty
@@ -137,14 +156,21 @@ enum AozoraSort {
           : KanaIndex.labelOf(work.authorSortText),
   };
 
-  /// [works] をこの順に並べる。
-  List<AozoraWork> apply(List<AozoraWork> works) {
+  /// [works] をこの順に並べる。文字数と順位は [index] から引く。
+  ///
+  /// 並びが同じになる作品は、作品名のよみがな・作品IDの順で決める。
+  List<AozoraWork> apply(
+    List<AozoraWork> works, [
+    AozoraIndex index = AozoraIndex.empty,
+  ]) {
     if (this == AozoraSort.newest) return works;
     // 比べるたびに作ると遅いので、鍵は先に1回だけ作る
     final keyed = [
       for (final work in works)
         (
-          order: KanaIndex.orderOf(indexOf(work)),
+          order: hasIndex
+              ? KanaIndex.orderOf(indexOf(work))
+              : _numberOf(work, index),
           author: this == AozoraSort.author
               ? KanaIndex.sortKey(work.authorSortText)
               : '',
@@ -152,12 +178,24 @@ enum AozoraSort {
           work: work,
         ),
     ]..sort((a, b) {
-      final byLabel = a.order.compareTo(b.order);
-      if (byLabel != 0) return byLabel;
+      final byOrder = a.order.compareTo(b.order);
+      if (byOrder != 0) return byOrder;
       final byAuthor = a.author.compareTo(b.author);
-      return byAuthor != 0 ? byAuthor : a.title.compareTo(b.title);
+      if (byAuthor != 0) return byAuthor;
+      final byTitle = a.title.compareTo(b.title);
+      return byTitle != 0 ? byTitle : a.work.id.compareTo(b.work.id);
     });
     return [for (final k in keyed) k.work];
+  }
+
+  // 分からない値の並び位置（どの順でも最後）
+  static const int _last = 1 << 40;
+
+  int _numberOf(AozoraWork work, AozoraIndex index) {
+    if (this == AozoraSort.popular) return index.rankOf(work.id) ?? _last;
+    final length = index.lengthOf(work.id);
+    if (length == null) return _last;
+    return this == AozoraSort.longest ? -length : length;
   }
 }
 

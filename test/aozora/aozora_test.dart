@@ -296,6 +296,8 @@ void main() {
       await waitFor(find.text('4作品'));
 
       await tester.enterText(find.byType(TextField), 'ねこ');
+      // 手が止まるまで、少し待ってから探す
+      await tester.pump(const Duration(milliseconds: 300));
       await tester.pump();
       expect(find.byType(ListTile), findsOneWidget);
       await tester.tap(find.byTooltip('本棚に入れる'));

@@ -1008,12 +1008,42 @@ void main() {
     );
   });
 
-  for (final (name, kana, card, size) in [
-    ('33_aozora', false, false, const Size(393, 852)),
-    ('34_aozora_title', true, false, const Size(393, 852)),
-    ('36_aozora_card', false, true, const Size(393, 852)),
-    ('37_aozora_card_title', true, true, const Size(393, 852)),
-    ('38_aozora_card_wide', false, true, const Size(1280, 800)),
+  const phone = Size(393, 852);
+  for (final (name, card, size, pick, dark, platform) in [
+    ('33_aozora', false, phone, '', false, null),
+    ('34_aozora_title', false, phone, '並び替え/作品名順', false, null),
+    ('36_aozora_card', true, phone, '並び替え/人気順', false, null),
+    ('37_aozora_card_title', true, phone, '並び替え/作品名順', false, null),
+    ('38_aozora_sort', true, phone, '並び替え', false, null),
+    ('39_aozora_length', true, phone, '文章量で絞り込む', false, null),
+    ('50_aozora_dark', true, phone, '並び替え', true, null),
+    ('51_aozora_card_dark', true, phone, '', true, null),
+    ('52_aozora_small', true, const Size(320, 640), '', false, null),
+    ('53_aozora_landscape', true, const Size(852, 393), '', false, null),
+    (
+      '54_aozora_windows',
+      true,
+      const Size(1280, 800),
+      '並び替え/人気順',
+      false,
+      TargetPlatform.windows,
+    ),
+    (
+      '55_aozora_windows_sort',
+      true,
+      const Size(1280, 800),
+      '並び替え',
+      false,
+      TargetPlatform.windows,
+    ),
+    (
+      '56_aozora_windows_narrow',
+      true,
+      const Size(500, 700),
+      '文章量で絞り込む',
+      false,
+      TargetPlatform.windows,
+    ),
   ]) {
     screen('青空文庫 $name', (tester) async {
       AozoraWork work(
@@ -1034,15 +1064,16 @@ void main() {
       writeAozoraCatalog(
         p.join(docs.path, 'aozora', 'catalog.json'),
         AozoraCatalog([
-          work('1', '銀河鉄道の夜', '宮沢賢治'),
-          work('2', 'こころ', '夏目漱石'),
-          work('3', '赤毛組合', 'アーサー・コナン・ドイル', translator: '大久保ゆう'),
-          work('4', '吾輩は猫である', '夏目漱石'),
-          work('5', '夢十夜', '夏目漱石', writing: '旧字旧仮名'),
-          work('6', '走れメロス', '太宰治'),
-          work('7', '山月記', '中島敦'),
+          work('456', '銀河鉄道の夜', '宮沢賢治'),
+          work('773', 'こころ', '夏目漱石'),
+          work('55882', '赤毛組合', 'アーサー・コナン・ドイル', translator: '大久保ゆう'),
+          work('789', '吾輩は猫である', '夏目漱石'),
+          work('799', '夢十夜', '夏目漱石', writing: '旧字旧仮名'),
+          work('1567', '走れメロス', '太宰治'),
+          work('624', '山月記', '中島敦'),
+          work('56669', '少年探偵団　怪人と少年探偵の知恵くらべ', '江戸川乱歩'),
           for (var i = 8; i < 60; i++)
-            work('$i', '${'あかさたなはまやらわ'[i % 10]}の話 $i', '作者'),
+            work('90000$i', '${'あかさたなはまやらわ'[i % 10]}の話 $i', '作者'),
         ], fetchedAt: DateTime.now()),
       );
       await shoot(
@@ -1050,6 +1081,8 @@ void main() {
         name,
         const ExplorePage(),
         prefs: {'ranking_card_view': card},
+        platform: platform,
+        brightness: dark ? Brightness.dark : Brightness.light,
         logicalSize: size,
         then: (t) async {
           await t.tap(find.byKey(const Key('app_bar_source_dropdown')));
@@ -1062,14 +1095,15 @@ void main() {
             );
             await t.pump(const Duration(milliseconds: 300));
           }
-          if (kana) {
-            await t.tap(find.byTooltip('並び替え'));
-            await t.pump();
-            await t.pump(const Duration(seconds: 1));
-            await t.tap(find.text('作品名順').last);
-            await t.pump();
-            await t.pump(const Duration(seconds: 1));
-          }
+          if (pick.isEmpty) return;
+          final [menu, ...choice] = pick.split('/');
+          await t.tap(find.byTooltip(menu));
+          await t.pump();
+          await t.pump(const Duration(seconds: 1));
+          if (choice.isEmpty) return;
+          await t.tap(find.text(choice.single).last);
+          await t.pump();
+          await t.pump(const Duration(seconds: 1));
         },
       );
     });

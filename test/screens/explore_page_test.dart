@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novelty/aozora/aozora_catalog.dart';
+import 'package:novelty/aozora/aozora_index.dart';
 import 'package:novelty/aozora/aozora_providers.dart';
 import 'package:novelty/domain/ranking_filter_state.dart';
 import 'package:novelty/domain/search_state.dart';
@@ -217,6 +218,84 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(BookCover), findsNothing);
       expect(find.byType(ListTile), findsWidgets);
+    });
+
+    testWidgets('検索・文章量・並び順を、組み合わせて使える', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      AozoraWork work(String id, String title, String author) =>
+          AozoraWork(id: id, title: title, author: author, textUrl: '');
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            isOfflineModeProvider.overrideWithValue(true),
+            searchStateProvider.overrideWithValue(const SearchState()),
+            aozoraCatalogProvider.overrideWithBuild(
+              (ref, notifier) => AozoraCatalog([
+                work('1', '順位なしの短編', '太宰治'),
+                work('2', '二位の短編', '太宰治'),
+                work('3', '一位の短編', '太宰治'),
+                work('4', '長編', '太宰治'),
+                work('5', '別人の短編', '夏目漱石'),
+              ], fetchedAt: DateTime(2026)),
+            ),
+            aozoraIndexProvider.overrideWith(
+              (ref) async => AozoraIndex.fromTsv(
+                '1\t6000\t\n2\t6000\t2\n3\t12000\t1\n'
+                '4\t90000\t3\n5\t6000\t4',
+              ),
+            ),
+            localWorksProvider.overrideWithBuild((ref, notifier) => const []),
+          ],
+          child: const MaterialApp(home: ExplorePage()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      Future<void> pick(String site) async {
+        await tester.tap(find.byKey(const Key('app_bar_source_dropdown')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(site).last);
+        await tester.pumpAndSettle();
+      }
+
+      await pick('青空文庫');
+      expect(find.text('5作品'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), '太宰治');
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+      expect(find.text('4作品'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('文章量で絞り込む'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('短編'));
+      await tester.pumpAndSettle();
+      expect(find.text('3作品'), findsOneWidget);
+
+      // 外を押して閉じたら、何も変わらない
+      await tester.tap(find.byTooltip('並び替え'));
+      await tester.pumpAndSettle();
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+      expect(find.text('新しい順'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('並び替え'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('人気順'));
+      await tester.pumpAndSettle();
+      double topOf(String title) => tester.getTopLeft(find.text(title)).dy;
+      expect(topOf('一位の短編'), lessThan(topOf('二位の短編')));
+      expect(topOf('二位の短編'), lessThan(topOf('順位なしの短編')));
+      expect(find.textContaining('順位なし・6,000字・約12分'), findsOneWidget);
+
+      // 見せ方を変えても、別のサイトから戻っても、条件は残る
+      await tester.tap(find.byTooltip('カードで表示'));
+      await tester.pumpAndSettle();
+      expect(find.byType(BookCover), findsNWidgets(3));
+      await pick('小説家になろう');
+      await pick('青空文庫');
+      expect(find.text('3作品'), findsOneWidget);
+      expect(find.text('太宰治'), findsWidgets);
+      expect(tester.takeException(), isNull);
     });
   });
 }
