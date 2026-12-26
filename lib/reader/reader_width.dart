@@ -15,7 +15,7 @@ double readerBodyWidth(double availableWidth, int percent) {
         maxReaderWidthPercent,
       ) /
       100;
-  return math.min(availableWidth, math.max(240.0, availableWidth * fraction));
+  return math.min(availableWidth, math.max(240, availableWidth * fraction));
 }
 
 /// Windows の本文だけを横方向に中央寄せする。
