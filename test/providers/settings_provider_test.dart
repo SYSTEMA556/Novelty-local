@@ -62,6 +62,31 @@ void main() {
       );
     });
 
+    test('本文幅は既定で全幅、変更後も再起動で復元できる', () async {
+      final settings = await container.read(settingsProvider.future);
+      expect(settings.readerWidthPercent, 100);
+      await container.read(settingsProvider.notifier).setReaderWidthPercent(65);
+      expect(container.read(settingsProvider).value!.readerWidthPercent, 65);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getInt('reader_width_percent'), 65);
+      final reopened = ProviderContainer();
+      addTearDown(reopened.dispose);
+      expect(
+        (await reopened.read(settingsProvider.future)).readerWidthPercent,
+        65,
+      );
+    });
+
+    test('保存された本文幅の不正値は30〜100％に補正する', () async {
+      SharedPreferences.setMockInitialValues({'reader_width_percent': 10});
+      final settings = await container.read(settingsProvider.future);
+      expect(settings.readerWidthPercent, 30);
+      await container
+          .read(settingsProvider.notifier)
+          .setReaderWidthPercent(150);
+      expect(container.read(settingsProvider).value!.readerWidthPercent, 100);
+    });
+
     test('should load saved preferences', () async {
       SharedPreferences.setMockInitialValues({
         'font_size': 18.0,

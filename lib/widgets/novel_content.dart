@@ -9,6 +9,7 @@ import 'package:narou_parser/narou_parser.dart';
 import 'package:novelty/reader/line_length.dart';
 import 'package:novelty/reader/reader_appearance.dart';
 import 'package:novelty/reader/reader_navigation.dart';
+import 'package:novelty/reader/reader_width.dart';
 import 'package:novelty/reader/tap_zone_guide.dart';
 import 'package:novelty/repositories/novel_repository.dart';
 import 'package:novelty/sites/novel_source.dart';
@@ -217,6 +218,37 @@ class NovelContentBody extends HookWidget {
     final nav = navigation ?? ownNavigation
       ..tategakiElementCount = tategakiElements?.length ?? 0;
 
+    // 横書きの幅を変更すると折り返しが変わる。更新前の進捗を
+    // 新しいスクロール範囲に移し、読みかけの位置から大きくずれないようにする。
+    final isWindows = Theme.of(context).platform == TargetPlatform.windows;
+    final width = settingsData?.readerWidthPercent;
+    final previousWidth = useRef<int?>(null);
+    useEffect(() {
+      final before = previousWidth.value;
+      previousWidth.value = width;
+      if (!isWindows ||
+          before == null ||
+          before == width ||
+          settingsData?.isVertical != false ||
+          !nav.horizontalController.hasClients ||
+          !nav.horizontalController.position.hasContentDimensions) {
+        return null;
+      }
+      final position = nav.horizontalController.position;
+      if (position.maxScrollExtent <= 0) return null;
+      final fraction = (position.pixels / position.maxScrollExtent)
+          .clamp(0.0, 1.0);
+      var cancelled = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!cancelled && context.mounted) {
+          nav.seek(fraction, isVertical: false);
+        }
+      });
+      return () {
+        cancelled = true;
+      };
+    }, [width, isWindows, settingsData?.isVertical, nav]);
+
     // 読み上げ中の文などに付ける背景色
     final highlightColor = Theme.of(
       context,
@@ -296,6 +328,7 @@ class NovelContentBody extends HookWidget {
                         elements,
                         width: constraints.maxWidth,
                         height: constraints.maxHeight,
+                        preservePositionOnResize: isWindows,
                         highlight: tategakiHighlight,
                         controller: nav.pageController,
                         onPageCountChanged: (count) =>
@@ -376,7 +409,14 @@ class NovelContentBody extends HookWidget {
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (err, stack) => Center(child: Text('Error: $err')),
         );
-        return _decorate(settingsData, nav, body);
+        return _decorate(
+          settingsData,
+          nav,
+          ReaderWidthFrame(
+            percent: settingsData.readerWidthPercent,
+            child: body,
+          ),
+        );
       },
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (err, stack) => Center(child: Text('Error: $err')),

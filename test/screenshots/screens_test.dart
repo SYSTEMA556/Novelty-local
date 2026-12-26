@@ -248,6 +248,7 @@ void main() {
     double textScale = 1,
     bool verifyLocalTab = false,
     Size logicalSize = const Size(393, 852),
+    TargetPlatform? platform,
     Future<void> Function(WidgetTester tester)? then,
   }) async {
     // 端末の「文字の大きさ」
@@ -275,7 +276,8 @@ void main() {
         ],
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
-          theme: noveltyTheme(scheme, fontFamily: appUiFontFamily),
+          theme: noveltyTheme(scheme, fontFamily: appUiFontFamily)
+              .copyWith(platform: platform),
           home: page,
         ),
       ),
@@ -526,6 +528,28 @@ void main() {
     await shoot(tester, '08_reader_settings', const ReaderSettingsPage());
   });
 
+  screen('Windowsの縦書き本文幅設定', (tester) async {
+    await shoot(
+      tester,
+      '52_reader_width_settings',
+      const ReaderSettingsPage(),
+      platform: TargetPlatform.windows,
+      logicalSize: const Size(1280, 800),
+      prefs: const {'is_vertical': true, 'reader_width_percent': 100},
+      then: (t) async {
+        final viewport = find.byKey(const ValueKey('reader-width-viewport'));
+        final initialWidth = t.getSize(viewport).width;
+        final choice = find.widgetWithText(ChoiceChip, '標準');
+        await t.ensureVisible(choice);
+        await t.pumpAndSettle();
+        await t.tap(choice);
+        await t.pumpAndSettle();
+        expect(t.getSize(viewport).width, closeTo(initialWidth * 0.65, 1));
+        expect(find.text('本文の表示幅: 65%'), findsOneWidget);
+      },
+    );
+  });
+
   screen('読書画面', (tester) async {
     const author = '夏目漱石';
     const title = '吾輩は猫である';
@@ -569,6 +593,44 @@ void main() {
       then: (t) => t.tapAt(const Offset(196, 426)),
     );
   });
+
+  for (final (name, vertical, paged) in const [
+    ('49_reader_width_horizontal', false, false),
+    ('50_reader_width_vertical', true, false),
+    ('51_reader_width_vertical_paged', true, true),
+  ]) {
+    screen('Windowsの本文幅65% $name', (tester) async {
+      const author = '夏目漱石';
+      const title = '吾輩は猫である';
+      const fileName = '[$author] $title.txt';
+      await shoot(
+        tester,
+        name,
+        LocalWorkReaderPage(
+          work: LocalWork(
+            id: LocalLibraryStore.idForFileName(fileName),
+            title: title,
+            author: author,
+            fileName: fileName,
+            charCount: 330000,
+            addedAt: DateTime(2026),
+          ),
+        ),
+        platform: TargetPlatform.windows,
+        logicalSize: const Size(1280, 800),
+        prefs: {
+          'reader_width_percent': 65,
+          'is_vertical': vertical,
+          'is_page_flip': paged,
+        },
+        then: (t) async {
+          final body = find.byKey(const ValueKey('reader-width-viewport'));
+          expect(body, findsOneWidget);
+          expect(t.getSize(body).width, closeTo(832, 1));
+        },
+      );
+    });
+  }
 
   screen('再生中の画面', (tester) async {
     final controller = _listeningController();

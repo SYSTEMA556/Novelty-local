@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:novelty/reader/reader_appearance.dart';
+import 'package:novelty/reader/reader_width.dart';
 import 'package:novelty/repositories/preferences_repository.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -19,6 +20,7 @@ class AppSettings {
     required this.isRubyEnabled,
     this.isOfflineMode = false,
     this.maxLineChars = 0,
+    this.readerWidthPercent = maxReaderWidthPercent,
     this.ttsRate = 0.5,
     this.ttsPitch = 1.0,
     this.ttsActing = 60,
@@ -80,6 +82,9 @@ class AppSettings {
   /// 画面いっぱいだと1行が長すぎて読みにくい場合に、
   /// 縦書きは列の高さ、横書きは行の幅をこの文字数分に抑える。
   final int maxLineChars;
+
+  /// Windows の本文表示領域の幅（30〜100%）。
+  final int readerWidthPercent;
 
   /// 読み上げの速さ（0.1〜1.0。0.5 が標準）。
   final double ttsRate;
@@ -179,6 +184,7 @@ class AppSettings {
     bool? isRubyEnabled,
     bool? isOfflineMode,
     int? maxLineChars,
+    int? readerWidthPercent,
     double? ttsRate,
     double? ttsPitch,
     int? ttsActing,
@@ -214,6 +220,7 @@ class AppSettings {
       isRubyEnabled: isRubyEnabled ?? this.isRubyEnabled,
       isOfflineMode: isOfflineMode ?? this.isOfflineMode,
       maxLineChars: maxLineChars ?? this.maxLineChars,
+      readerWidthPercent: readerWidthPercent ?? this.readerWidthPercent,
       ttsRate: ttsRate ?? this.ttsRate,
       ttsPitch: ttsPitch ?? this.ttsPitch,
       ttsActing: ttsActing ?? this.ttsActing,
@@ -255,6 +262,7 @@ class Settings extends _$Settings {
   static const _isRubyEnabledKey = 'is_ruby_enabled';
   static const _isOfflineModeKey = 'is_offline_mode';
   static const _maxLineCharsKey = 'max_line_chars';
+  static const _readerWidthPercentKey = 'reader_width_percent';
   static const _ttsRateKey = 'tts_rate';
   static const _ttsPitchKey = 'tts_pitch';
   static const _ttsActingKey = 'tts_acting';
@@ -317,6 +325,9 @@ class Settings extends _$Settings {
     final isRubyEnabled = await repo.getBool(_isRubyEnabledKey) ?? true;
     final isOfflineMode = await repo.getBool(_isOfflineModeKey) ?? false;
     final maxLineChars = await repo.getInt(_maxLineCharsKey) ?? 0;
+    final readerWidthPercent =
+        (await repo.getInt(_readerWidthPercentKey) ?? maxReaderWidthPercent)
+            .clamp(minReaderWidthPercent, maxReaderWidthPercent);
     final ttsRate = await repo.getDouble(_ttsRateKey) ?? 0.5;
     final ttsPitch = await repo.getDouble(_ttsPitchKey) ?? 1.0;
     final ttsActing = await repo.getInt(_ttsActingKey) ?? 60;
@@ -362,6 +373,7 @@ class Settings extends _$Settings {
       isRubyEnabled: isRubyEnabled,
       isOfflineMode: isOfflineMode,
       maxLineChars: maxLineChars,
+      readerWidthPercent: readerWidthPercent,
       ttsRate: ttsRate,
       ttsPitch: ttsPitch,
       ttsActing: ttsActing,
@@ -566,6 +578,16 @@ class Settings extends _$Settings {
       state = AsyncError(e, stackTrace);
       rethrow;
     }
+  }
+
+  /// Windows の本文幅を保存する。
+  Future<void> setReaderWidthPercent(int percent) {
+    final width = percent.clamp(minReaderWidthPercent, maxReaderWidthPercent);
+    return _save(
+      'reader width',
+      (repo) => repo.setInt(_readerWidthPercentKey, width),
+      (s) => s.copyWith(readerWidthPercent: width),
+    );
   }
 
   /// 1行の文字数の上限を設定するメソッド（0 なら制限なし）。

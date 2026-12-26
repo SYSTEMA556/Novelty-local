@@ -35,6 +35,7 @@ class TategakiTextPaged extends StatefulWidget {
     this.controller,
     this.highlight,
     this.followHighlight = true,
+    this.preservePositionOnResize = false,
     this.onPageCountChanged,
     super.key,
   });
@@ -62,6 +63,9 @@ class TategakiTextPaged extends StatefulWidget {
 
   /// [highlight] が別のページに移ったら自動でページをめくるか
   final bool followHighlight;
+
+  /// 表示幅の変更でページが再分割されても、読み始めの要素を維持する。
+  final bool preservePositionOnResize;
 
   /// ページ分割が終わったとき、総ページ数を知らせる
   final ValueChanged<int>? onPageCountChanged;
@@ -214,6 +218,24 @@ class _TategakiTextPagedState extends State<TategakiTextPaged> {
         _cachedHeight != widget.height ||
         _cachedPadding != widget.padding ||
         _cachedStyle != textStyle) {
+      // 幅を変える前のページの読み始めを、再分割後のページで探す。
+      // 読み上げが進行中なら、表示中の文を優先する。
+      int? anchor;
+      final previous = _pages;
+      final controller = _controller;
+      if (widget.preservePositionOnResize &&
+          previous != null &&
+          previous.isNotEmpty &&
+          _cachedWidth != widget.width &&
+          identical(_cachedElements, widget.elements) &&
+          controller.hasClients) {
+        final page = controller.page?.round();
+        if (page != null) {
+          anchor = widget.followHighlight ? widget.highlight?.start : null;
+          anchor ??= previous[page.clamp(0, previous.length - 1)]
+              .firstElementIndex;
+        }
+      }
       _cachedElements = widget.elements;
       _cachedWidth = widget.width;
       _cachedHeight = widget.height;
@@ -237,9 +259,15 @@ class _TategakiTextPagedState extends State<TategakiTextPaged> {
       _pageCache.clear();
 
       // ビルド中に親の状態を変えないよう、描画後に知らせる
-      final count = _pages!.length;
+      final pages = _pages!;
+      final count = pages.length;
+      final anchorPage = anchor == null ? null : _pageOfElement(anchor);
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) widget.onPageCountChanged?.call(count);
+        if (!mounted || !identical(_pages, pages)) return;
+        widget.onPageCountChanged?.call(count);
+        if (anchorPage != null && controller.hasClients) {
+          controller.jumpToPage(anchorPage);
+        }
       });
     }
 

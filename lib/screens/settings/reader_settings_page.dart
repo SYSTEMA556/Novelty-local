@@ -9,18 +9,29 @@ import 'package:novelty/read_aloud/ui/read_aloud_bar.dart';
 import 'package:novelty/read_aloud/ui/reading_dictionary_sheet.dart';
 import 'package:novelty/read_aloud/voicevox/voicevox_engine.dart';
 import 'package:novelty/read_aloud/voicevox/voicevox_models.dart';
+import 'package:novelty/reader/line_length.dart';
 import 'package:novelty/reader/reader_appearance.dart';
+import 'package:novelty/reader/reader_width.dart';
 import 'package:novelty/reader/tap_zone_guide.dart';
 import 'package:novelty/utils/font_family.dart';
 import 'package:novelty/utils/settings_provider.dart';
+import 'package:tategaki/tategaki.dart';
 
 /// 閲覧設定ページ
-class ReaderSettingsPage extends ConsumerWidget {
+class ReaderSettingsPage extends ConsumerStatefulWidget {
   /// コンストラクタ
   const ReaderSettingsPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ReaderSettingsPage> createState() => _ReaderSettingsPageState();
+}
+
+class _ReaderSettingsPageState extends ConsumerState<ReaderSettingsPage> {
+  int? _widthDraft;
+  bool _savingWidth = false;
+
+  @override
+  Widget build(BuildContext context) {
     final settings = ref.watch(settingsProvider);
 
     return Scaffold(
@@ -31,7 +42,9 @@ class ReaderSettingsPage extends ConsumerWidget {
         data: (data) => Column(
           children: [
             // 見本（設定を動かすと、その場で本文の見え方が変わる）
-            _ReaderPreview(settings: data),
+            _ReaderPreview(
+              settings: data.copyWith(readerWidthPercent: _widthDraft),
+            ),
             Expanded(
               child: ListView(
                 children: [
@@ -170,6 +183,8 @@ class ReaderSettingsPage extends ConsumerWidget {
             ],
           ),
         ),
+        if (Theme.of(context).platform == TargetPlatform.windows)
+          _buildReaderWidthTile(settings),
         ..._buildLineLengthTiles(context, ref, settings),
         SwitchListTile(
           title: const Text('縦書き'),
@@ -238,6 +253,81 @@ class ReaderSettingsPage extends ConsumerWidget {
         ),
       ],
     );
+  }
+
+  /// 本文幅はドラッグ中に見本だけ更新し、確定時に保存する。
+  /// 長編の縦書き本文のページを、ドラッグのたびに再分割しない。
+  Widget _buildReaderWidthTile(AppSettings settings) {
+    final width = _widthDraft ?? settings.readerWidthPercent;
+    return ListTile(
+      title: Text('本文の表示幅: $width%'),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('縦書き・横書きの本文を中央に配置します'),
+          Slider(
+            value: width.toDouble(),
+            min: minReaderWidthPercent.toDouble(),
+            max: maxReaderWidthPercent.toDouble(),
+            divisions: (maxReaderWidthPercent - minReaderWidthPercent) ~/ 5,
+            label: '$width%',
+            onChanged: _savingWidth
+                ? null
+                : (value) => setState(() => _widthDraft = value.round()),
+            onChangeEnd: _savingWidth
+                ? null
+                : (value) => unawaited(_saveReaderWidth(value.round())),
+          ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              for (final (label, percent) in const [
+                ('狭め', 40),
+                ('標準', 65),
+                ('広め', 85),
+                ('全幅', 100),
+              ])
+                ChoiceChip(
+                  label: Text(label),
+                  selected: width == percent,
+                  onSelected: _savingWidth
+                      ? null
+                      : (selected) {
+                          if (selected) {
+                            unawaited(_saveReaderWidth(percent));
+                          }
+                        },
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _saveReaderWidth(int percent) async {
+    setState(() {
+      _widthDraft = percent;
+      _savingWidth = true;
+    });
+    try {
+      await ref.read(settingsProvider.notifier).setReaderWidthPercent(percent);
+    } on Exception catch (e, stackTrace) {
+      debugPrint('Failed to save reader width: $e\n$stackTrace');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('本文の表示幅の保存に失敗しました')),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _widthDraft = null;
+          _savingWidth = false;
+        });
+      }
+    }
   }
 
   /// 1行の文字数の上限（縦書きは列の高さ、横書きは行の幅）。
@@ -1266,12 +1356,55 @@ class _ReaderPreview extends StatelessWidget {
       '　雨あがりの坂道を、ゆっくりと上っていく。'
       'ふと見上げた空には、まだ名前のない雲がひとつ浮かんでいた。';
 
+  static final List<TategakiElement> _verticalSample =
+      TategakiParser.parse(_sample);
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final colors = settings.colorTheme;
     final background = colors.background ?? scheme.surfaceContainerLow;
     final text = colors.text ?? scheme.onSurface;
+    final style = TextStyle(
+      fontFamily: novelBodyFontFamily,
+      fontSize: settings.fontSize,
+      height: settings.lineHeight,
+      color: text,
+    );
+    final isWindows = Theme.of(context).platform == TargetPlatform.windows;
+    final lineLimit = lineExtentLimit(
+      maxChars: settings.maxLineChars,
+      fontSize: settings.fontSize,
+    );
+    Widget sample = Text(_sample, style: style);
+    if (isWindows && settings.isVertical) {
+      sample = LayoutBuilder(
+        builder: (context, constraints) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: SizedBox(
+              height: clampLineExtent(constraints.maxHeight, lineLimit),
+              child: DefaultTextStyle(
+                style: style,
+                child: TategakiText(
+                  _verticalSample,
+                  height: clampLineExtent(constraints.maxHeight, lineLimit),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    } else if (isWindows && lineLimit != null) {
+      sample = Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: lineLimit),
+          child: sample,
+        ),
+      );
+    }
     return Container(
       height: 132,
       margin: const EdgeInsets.fromLTRB(16, 4, 16, 8),
@@ -1281,16 +1414,9 @@ class _ReaderPreview extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: scheme.outlineVariant),
       ),
-      child: ClipRect(
-        child: Text(
-          _sample,
-          style: TextStyle(
-            fontFamily: novelBodyFontFamily,
-            fontSize: settings.fontSize,
-            height: settings.lineHeight,
-            color: text,
-          ),
-        ),
+      child: ReaderWidthFrame(
+        percent: settings.readerWidthPercent,
+        child: ClipRect(child: sample),
       ),
     );
   }

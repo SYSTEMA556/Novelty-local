@@ -5,7 +5,7 @@ name: Screenshots
 # 書き出した PNG をアーティファクト「screenshots」に置く。
 on:
   push:
-    branches: [feat/local-text-file, 'review/**', feature/phase7-product-polish]
+    branches: [feat/local-text-file, 'review/**', feature/phase7-product-polish, feature/windows-reader-width]
     paths:
       - 'lib/**'
       - 'test/screenshots/**'
