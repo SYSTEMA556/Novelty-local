@@ -32,6 +32,7 @@ import 'package:novelty/koneri_secrets/koneri_secrets.dart';
 import 'package:novelty/local_library/data/local_library_models.dart';
 import 'package:novelty/local_library/data/local_library_store.dart';
 import 'package:novelty/local_library/meta/kanji_reader.dart';
+import 'package:novelty/local_library/ui/local_text_reader_page.dart';
 import 'package:novelty/local_library/ui/local_work_reader_page.dart';
 import 'package:novelty/read_aloud/presynth/presynth.dart';
 import 'package:novelty/read_aloud/presynth/presynth_sheet.dart';
@@ -600,22 +601,23 @@ void main() {
     ('51_reader_width_vertical_paged', true, true),
   ]) {
     screen('Windowsの本文幅65% $name', (tester) async {
-      const author = '夏目漱石';
-      const title = '吾輩は猫である';
-      const fileName = '[$author] $title.txt';
+      // 本文幅の検証は、ファイル解析を別 Isolate で待たずに
+      // 読書ページそのものへ解析済みの見本を渡して行う。
+      final elements = <NovelContentElement>[
+        for (var i = 0; i < 20; i++) ...[
+          PlainText('　春の午後、古い図書室の窓を開けた。'),
+          NewLine(),
+          PlainText('　風がページをめくり、遠い山の匂いを運んできた。'),
+          NewLine(),
+          PlainText('　私は新しい物語を、ゆっくり読み始めた。'),
+          NewLine(),
+          NewLine(),
+        ],
+      ];
       await shoot(
         tester,
         name,
-        LocalWorkReaderPage(
-          work: LocalWork(
-            id: LocalLibraryStore.idForFileName(fileName),
-            title: title,
-            author: author,
-            fileName: fileName,
-            charCount: 330000,
-            addedAt: DateTime(2026),
-          ),
-        ),
+        LocalTextReaderPage(title: '春の図書室', elements: elements),
         platform: TargetPlatform.windows,
         logicalSize: const Size(1280, 800),
         prefs: {
