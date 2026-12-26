@@ -87,6 +87,14 @@ void main() {
       }
     }
 
+    // 絵の変換にかかる時間は機械の混み具合で変わるので、出るまで待つ
+    Future<void> waitFor(Finder finder) async {
+      for (var i = 0; i < 50 && finder.evaluate().isEmpty; i++) {
+        await settle();
+      }
+      expect(finder, findsOneWidget);
+    }
+
     Future<void> paste() async {
       await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
       await tester.sendKeyEvent(LogicalKeyboardKey.keyV);
@@ -101,31 +109,31 @@ void main() {
     // 何もコピーしていない
     await paste();
     expect(find.text('1 / 4'), findsOneWidget);
-    expect(find.textContaining('コピーされた絵がありません'), findsOneWidget);
+    await waitFor(find.textContaining('コピーされた絵がありません'));
 
     copied = _png;
     await paste();
-    expect(find.text('2 / 4'), findsOneWidget);
+    await waitFor(find.text('2 / 4'));
     expect(CustomCovers.of('a'), isNotNull);
 
     // 前の絵のまま、うっかりもう一度
     await paste();
     expect(find.text('2 / 4'), findsOneWidget);
-    expect(find.textContaining('さっきの本に貼った絵'), findsOneWidget);
+    await waitFor(find.textContaining('さっきの本に貼った絵'));
     expect(CustomCovers.of('b'), isNull);
 
     copied = Uint8List.fromList([1, 2, 3]);
     await paste();
-    expect(find.textContaining('絵として開けませんでした'), findsOneWidget);
+    await waitFor(find.textContaining('絵として開けませんでした'));
 
     copied = _bmp;
     await paste();
-    expect(find.text('3 / 4'), findsOneWidget);
+    await waitFor(find.text('3 / 4'));
     expect(CustomCovers.of('b'), isNotNull);
 
     await tester.tap(find.text('とばす'));
     await settle();
-    expect(find.text('4 / 4'), findsOneWidget);
+    await waitFor(find.text('4 / 4'));
     expect(await CoverBatch.skipped(), {'c'});
     expect(opened, ['本a 表紙', '本b 表紙', '本c 表紙', '本d 表紙']);
 
