@@ -9,6 +9,7 @@ import 'package:novelty/read_aloud/voicevox/voicevox_engine.dart';
 import 'package:novelty/theme/novelty_design.dart';
 import 'package:novelty/utils/settings_provider.dart';
 import 'package:novelty/widgets/book_cover.dart';
+import 'package:novelty/widgets/motion.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 /// 画面を消さない設定を切り替える（失敗しても読書は続けられるため無視する）。
@@ -117,11 +118,7 @@ class ReadAloudBar extends StatelessWidget {
                           backgroundColor: NoveltyStage.accent,
                           foregroundColor: NoveltyStage.onAccent,
                         ),
-                        icon: Icon(
-                          c.isPlaying
-                              ? Icons.pause_rounded
-                              : Icons.play_arrow_rounded,
-                        ),
+                        icon: PlayPauseIcon(playing: c.isPlaying),
                         tooltip: c.isPlaying ? '一時停止' : '再開',
                         onPressed: () => unawaited(
                           c.isPlaying ? c.pause() : c.resume(),

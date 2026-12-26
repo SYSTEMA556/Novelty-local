@@ -13,6 +13,7 @@ import 'package:novelty/aozora/aozora_providers.dart';
 import 'package:novelty/aozora/aozora_text.dart';
 import 'package:novelty/local_library/data/local_library_providers.dart';
 import 'package:novelty/utils/settings_provider.dart';
+import 'package:novelty/widgets/book_cover.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 
@@ -299,7 +300,7 @@ void main() {
       // 手が止まるまで、少し待ってから探す
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pump();
-      expect(find.byType(ListTile), findsOneWidget);
+      expect(find.byType(BookCover), findsOneWidget);
       await tester.tap(find.byTooltip('本棚に入れる'));
       await waitFor(find.byIcon(Icons.check_circle));
       await waitFor(find.textContaining('本棚に入れました'));

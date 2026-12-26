@@ -24,6 +24,7 @@ import 'package:novelty/read_aloud/voicevox/voicevox_models.dart';
 import 'package:novelty/theme/novelty_design.dart';
 import 'package:novelty/utils/font_family.dart';
 import 'package:novelty/widgets/book_cover.dart';
+import 'package:novelty/widgets/motion.dart';
 
 /// 選べる速さ。
 const listeningSpeeds = [0.8, 1.0, 1.2, 1.5, 2.0];
@@ -701,9 +702,7 @@ class _Transport extends StatelessWidget {
                   side: const BorderSide(color: Color(0xFFEBD4A1)),
                 ),
                 tooltip: c.isPlaying ? '一時停止' : '再開',
-                icon: Icon(
-                  c.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                ),
+                icon: PlayPauseIcon(playing: c.isPlaying),
                 onPressed: () => onTap(
                   () => unawaited(c.isPlaying ? c.pause() : c.resume()),
                 ),

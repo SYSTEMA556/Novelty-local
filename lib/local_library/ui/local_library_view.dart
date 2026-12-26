@@ -39,6 +39,7 @@ import 'package:novelty/utils/font_family.dart';
 import 'package:novelty/utils/settings_provider.dart';
 import 'package:novelty/widgets/book_cover.dart';
 import 'package:novelty/widgets/indexed_list.dart';
+import 'package:novelty/widgets/motion.dart';
 
 /// ローカル作品の並び順。
 enum LocalSort {
@@ -576,7 +577,12 @@ class LocalLibraryView extends HookConsumerWidget {
         toolbar,
         Expanded(
           child: worksAsync.when(
-            loading: () => const KoneriLoading(),
+            loading: () => KoneriLoading(
+              skeleton: BookSkeleton(
+                grid:
+                    ref.read(settingsProvider).value?.localGridEnabled ?? false,
+              ),
+            ),
             error: (e, _) => Center(child: Text('読み込めませんでした: $e')),
             data: (all) {
               if (all.isEmpty) {

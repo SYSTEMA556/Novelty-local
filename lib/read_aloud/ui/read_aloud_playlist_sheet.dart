@@ -15,6 +15,7 @@ import 'package:novelty/read_aloud/playlist/playlist_player.dart';
 import 'package:novelty/read_aloud/playlist/read_aloud_playlist.dart';
 import 'package:novelty/repositories/novel_repository.dart';
 import 'package:novelty/sites/adult_sites.dart';
+import 'package:novelty/widgets/motion.dart';
 
 /// 連続再生リストを見る・並べ替える・再生するシートを出す。
 Future<void> showReadAloudPlaylistSheet(BuildContext context) {
@@ -166,9 +167,7 @@ class _NowPlayingCard extends ConsumerWidget {
                         unawaited(controller.seekBySeconds(-30)),
                   ),
                   IconButton.filled(
-                    icon: Icon(
-                      controller.isPlaying ? Icons.pause : Icons.play_arrow,
-                    ),
+                    icon: PlayPauseIcon(playing: controller.isPlaying),
                     tooltip: controller.isPlaying ? '一時停止' : '再開',
                     onPressed: () => unawaited(
                       controller.isPlaying

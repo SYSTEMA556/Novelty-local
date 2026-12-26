@@ -11,6 +11,7 @@ import 'package:novelty/sites/novel_site_registry.dart';
 import 'package:novelty/sites/novel_source.dart';
 import 'package:novelty/utils/settings_provider.dart';
 import 'package:novelty/widgets/edge_scrollbar.dart';
+import 'package:novelty/widgets/motion.dart';
 import 'package:novelty/widgets/novel_card.dart';
 import 'package:novelty/widgets/novel_list_tile.dart';
 
@@ -84,7 +85,15 @@ class RankingList extends HookConsumerWidget {
     }
 
     if (rankingState.isLoading && rankingState.novels.isEmpty) {
-      return const KoneriLoading();
+      return KoneriLoading(
+        skeleton: BookSkeleton(
+          grid:
+              ref.watch(
+                settingsProvider.select((s) => s.value?.rankingCardView),
+              ) ??
+              false,
+        ),
+      );
     }
 
     // カード表示（フォークで追加）

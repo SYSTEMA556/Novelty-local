@@ -35,7 +35,10 @@ class KoneriPresentationScope extends InheritedWidget {
 /// 読み込みが終われば一緒に消えるだけで、待ち時間は延ばさない。
 class KoneriLoading extends StatelessWidget {
   /// コンストラクタ。
-  const KoneriLoading({super.key});
+  const KoneriLoading({this.skeleton, super.key});
+
+  /// くるくるの代わりに敷く、これから出るものの影。
+  final Widget? skeleton;
 
   // くるくるの下に、札が入るだけの高さ
   static const double _cardSpace = 170;
@@ -43,6 +46,22 @@ class KoneriLoading extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
+      final shadow = skeleton;
+      if (shadow != null) {
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            shadow,
+            const Center(
+              child: SingleChildScrollView(
+                physics: NeverScrollableScrollPhysics(),
+                padding: EdgeInsets.symmetric(horizontal: 24),
+                child: KoneriLoadingCard(),
+              ),
+            ),
+          ],
+        );
+      }
       const spinner = Center(child: CircularProgressIndicator());
       if (!KoneriPresentationScope.tipsEnabled(context)) return spinner;
       final below = constraints.maxHeight / 2 - 40;

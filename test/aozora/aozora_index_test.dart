@@ -135,6 +135,7 @@ void main() {
     first.read(aozoraViewProvider.notifier)
       ..setSort(AozoraSort.popular)
       ..setLength(AozoraLength.short)
+      ..setLook(AozoraLook.plain)
       ..setQuery('太宰');
     await pumpEventQueue();
 
@@ -144,6 +145,7 @@ void main() {
     await pumpEventQueue();
     expect(second.read(aozoraViewProvider).sort, AozoraSort.popular);
     expect(second.read(aozoraViewProvider).length, AozoraLength.short);
+    expect(second.read(aozoraViewProvider).look, AozoraLook.plain);
     // 探していた言葉は、起動し直したら空から
     expect(second.read(aozoraViewProvider).query, isEmpty);
   });

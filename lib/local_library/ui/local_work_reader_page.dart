@@ -24,6 +24,7 @@ import 'package:novelty/read_aloud/speech_document.dart';
 import 'package:novelty/read_aloud/ui/read_aloud_bar.dart';
 import 'package:novelty/text/plain_text_novel_parser.dart';
 import 'package:novelty/utils/settings_provider.dart';
+import 'package:novelty/widgets/motion.dart';
 
 /// ローカルライブラリの作品を開く。
 ///
@@ -38,7 +39,8 @@ Future<void> openLocalWork(
   bool readFromPin = false,
 }) {
   return Navigator.of(context, rootNavigator: true).push(
-    MaterialPageRoute<void>(
+    BookOpenRoute<void>(
+      from: BookOpening.take(),
       builder: (_) => LocalWorkReaderPage(
         work: work,
         autoPlay: autoPlay,

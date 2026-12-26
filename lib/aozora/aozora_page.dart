@@ -14,11 +14,10 @@ import 'package:novelty/local_library/data/local_library_store.dart';
 import 'package:novelty/local_library/ui/local_library_view.dart';
 import 'package:novelty/local_library/ui/local_work_reader_page.dart';
 import 'package:novelty/theme/novelty_design.dart';
-import 'package:novelty/utils/settings_provider.dart';
 import 'package:novelty/widgets/book_cover.dart';
-import 'package:novelty/widgets/card_view_button.dart';
 import 'package:novelty/widgets/choice_picker.dart';
 import 'package:novelty/widgets/indexed_list.dart';
+import 'package:novelty/widgets/motion.dart';
 
 /// 青空文庫の画面を開く（フォークで追加）。
 Future<void> openAozoraPage(BuildContext context) => Navigator.of(context).push(
@@ -194,6 +193,33 @@ class _AozoraBrowserState extends ConsumerState<AozoraBrowser> {
     }
   }
 
+  static IconData _iconOf(AozoraLook look) => switch (look) {
+    AozoraLook.list => Icons.view_list,
+    AozoraLook.band => Icons.grid_view,
+    AozoraLook.quiet => Icons.crop_portrait,
+    AozoraLook.plain => Icons.image_outlined,
+  };
+
+  Future<void> _pickLook(BuildContext anchor, AozoraLook current) async {
+    final look = await showChoicePicker<AozoraLook>(
+      anchor,
+      title: '見せ方',
+      selected: current,
+      choices: [
+        for (final look in AozoraLook.values)
+          Choice(
+            value: look,
+            icon: _iconOf(look),
+            label: look.label,
+            description: look.description,
+          ),
+      ],
+    );
+    if (look != null && mounted) {
+      ref.read(aozoraViewProvider.notifier).setLook(look);
+    }
+  }
+
   Future<void> _pickLength(BuildContext anchor, AozoraLength current) async {
     final length = await showChoicePicker<AozoraLength>(
       anchor,
@@ -263,7 +289,11 @@ class _AozoraBrowserState extends ConsumerState<AozoraBrowser> {
           child: const Text('もう一度試す'),
         ),
       ),
-      _ => const KoneriLoading(),
+      _ => KoneriLoading(
+        skeleton: BookSkeleton(
+          grid: ref.watch(aozoraViewProvider).look != AozoraLook.list,
+        ),
+      ),
     };
   }
 
@@ -277,9 +307,6 @@ class _AozoraBrowserState extends ConsumerState<AozoraBrowser> {
       for (final w in ref.watch(localWorksProvider).value ?? <LocalWork>[])
         w.id,
     };
-    final cardView =
-        ref.watch(settingsProvider.select((s) => s.value?.rankingCardView)) ??
-        false;
     // 条件を変えたら、一番上から見せる
     final listKey = ValueKey((
       view.query,
@@ -307,7 +334,10 @@ class _AozoraBrowserState extends ConsumerState<AozoraBrowser> {
       final length = index.lengthOf(work.id);
       final rank = index.rankOf(work.id);
       return BookCaption(
-        note: sort == AozoraSort.popular
+        showBand: view.look != AozoraLook.plain,
+        note: view.look != AozoraLook.band
+            ? null
+            : sort == AozoraSort.popular
             ? (rank == null ? '圏外' : '$rank位')
             : length == null
             ? null
@@ -376,50 +406,61 @@ class _AozoraBrowserState extends ConsumerState<AozoraBrowser> {
               }
               return false;
             },
-            child: cardView
-                ? LayoutBuilder(
-                    builder: (context, constraints) => GridIndexedList(
-                      key: listKey,
-                      header: header,
-                      items: found,
-                      options: GridOptions(
-                        columns: aozoraColumns(
-                          constraints.maxWidth,
-                          MediaQuery.textScalerOf(context).scale(10) / 10,
+            // 見せ方を変えたときだけ、溶けるように入れ替える
+            child: AnimatedSwitcher(
+              duration: NoveltyMotion.of(context, NoveltyMotion.base),
+              layoutBuilder: (current, previous) => Stack(
+                fit: StackFit.expand,
+                children: [...previous, ?current],
+              ),
+              child: KeyedSubtree(
+                key: ValueKey(view.look),
+                child: view.look != AozoraLook.list
+                    ? LayoutBuilder(
+                        builder: (context, constraints) => GridIndexedList(
+                          key: listKey,
+                          header: header,
+                          items: found,
+                          options: GridOptions(
+                            columns: aozoraColumns(
+                              constraints.maxWidth,
+                              MediaQuery.textScalerOf(context).scale(10) / 10,
+                            ),
+                            showNames: true,
+                            square: false,
+                          ),
+                          showIndex: sort.hasIndex,
+                          labelOf: sort.indexOf,
+                          tileBuilder: (context, work) => _WorkCover(
+                            work: work,
+                            caption: captionOf(work),
+                            owned: isOwned(work),
+                            downloading: downloading.contains(work.id),
+                            onRead: () => unawaited(_read(work)),
+                            onDownload: () => unawaited(_download(work)),
+                          ),
                         ),
-                        showNames: true,
-                        square: false,
+                      )
+                    : IndexedList(
+                        key: listKey,
+                        header: header,
+                        itemCount: found.length,
+                        showIndex: sort.hasIndex,
+                        labelOf: (i) => sort.indexOf(found[i]),
+                        itemBuilder: (context, i) {
+                          final work = found[i];
+                          return _WorkTile(
+                            work: work,
+                            facts: factsOf(work),
+                            owned: isOwned(work),
+                            downloading: downloading.contains(work.id),
+                            onRead: () => unawaited(_read(work)),
+                            onDownload: () => unawaited(_download(work)),
+                          );
+                        },
                       ),
-                      showIndex: sort.hasIndex,
-                      labelOf: sort.indexOf,
-                      tileBuilder: (context, work) => _WorkCover(
-                        work: work,
-                        caption: captionOf(work),
-                        owned: isOwned(work),
-                        downloading: downloading.contains(work.id),
-                        onRead: () => unawaited(_read(work)),
-                        onDownload: () => unawaited(_download(work)),
-                      ),
-                    ),
-                  )
-                : IndexedList(
-                    key: listKey,
-                    header: header,
-                    itemCount: found.length,
-                    showIndex: sort.hasIndex,
-                    labelOf: (i) => sort.indexOf(found[i]),
-                    itemBuilder: (context, i) {
-                      final work = found[i];
-                      return _WorkTile(
-                        work: work,
-                        facts: factsOf(work),
-                        owned: isOwned(work),
-                        downloading: downloading.contains(work.id),
-                        onRead: () => unawaited(_read(work)),
-                        onDownload: () => unawaited(_download(work)),
-                      );
-                    },
-                  ),
+              ),
+            ),
           ),
         ),
       ],
@@ -490,7 +531,13 @@ class _AozoraBrowserState extends ConsumerState<AozoraBrowser> {
                 selected: _modernOnly,
                 onSelected: (on) => setState(() => _modernOnly = on),
               ),
-              const CardViewButton(),
+              Builder(
+                builder: (anchor) => IconButton(
+                  icon: Icon(_iconOf(view.look)),
+                  tooltip: '見せ方',
+                  onPressed: () => unawaited(_pickLook(anchor, view.look)),
+                ),
+              ),
               Text('${groupDigits(_found.length)}作品', style: small),
             ],
           ),
@@ -586,31 +633,74 @@ class _WorkCover extends StatelessWidget {
   final VoidCallback onDownload;
 
   @override
-  Widget build(BuildContext context) => Stack(
-    children: [
-      BookCover(
-        title: work.fullTitle,
-        author: work.author.isEmpty ? null : work.author,
-        colorSeed: 'local:${work.author}',
-        coverKey: CustomCovers.localKey(
-          LocalLibraryStore.idForFileName(work.fileName),
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cover = Stack(
+      children: [
+        BookCover(
+          title: work.fullTitle,
+          author: work.author.isEmpty ? null : work.author,
+          colorSeed: 'local:${work.author}',
+          coverKey: CustomCovers.localKey(
+            LocalLibraryStore.idForFileName(work.fileName),
+          ),
+          caption: caption,
+          // 受け取り中に押しても、二重には受け取らない
+          onTap: downloading ? () {} : onRead,
         ),
-        caption: caption,
-        // 受け取り中に押しても、二重には受け取らない
-        onTap: downloading ? () {} : onRead,
-      ),
-      Positioned(
-        left: 0,
-        top: 0,
-        child: _ShelfMark(
-          owned: owned,
-          downloading: downloading,
-          onDownload: onDownload,
-          onCover: true,
+        Positioned(
+          left: 0,
+          top: 0,
+          child: _ShelfMark(
+            owned: owned,
+            downloading: downloading,
+            onDownload: onDownload,
+            onCover: true,
+          ),
         ),
-      ),
-    ],
-  );
+      ],
+    );
+    if (caption.showBand) return cover;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        cover,
+        // 表紙の読み上げに同じことが入っている
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
+          onTap: downloading ? null : onRead,
+          child: ExcludeSemantics(
+            child: Padding(
+              padding: const EdgeInsets.only(top: NoveltySpace.s),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    work.fullTitle,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelLarge?.copyWith(height: 1.3),
+                  ),
+                  Text(
+                    [
+                      if (work.author.isNotEmpty) work.author,
+                      ?caption.mark,
+                    ].join('・'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 /// 本棚に入れるボタン。受け取り中・本棚にある印も兼ねる。
@@ -655,14 +745,21 @@ class _ShelfMark extends StatelessWidget {
         : mark;
     return SizedBox.square(
       dimension: 48,
-      child: owned || downloading
-          ? Center(child: face)
-          : IconButton(
-              padding: EdgeInsets.zero,
-              icon: face,
-              tooltip: '本棚に入れる',
-              onPressed: onDownload,
-            ),
+      child: AnimatedSwitcher(
+        duration: NoveltyMotion.of(context, NoveltyMotion.base),
+        transitionBuilder: (child, animation) => ScaleTransition(
+          scale: animation,
+          child: FadeTransition(opacity: animation, child: child),
+        ),
+        child: owned || downloading
+            ? Center(key: ValueKey(owned), child: face)
+            : IconButton(
+                padding: EdgeInsets.zero,
+                icon: face,
+                tooltip: '本棚に入れる',
+                onPressed: onDownload,
+              ),
+      ),
     );
   }
 }

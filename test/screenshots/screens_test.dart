@@ -12,6 +12,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart' show timeDilation;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -56,6 +57,7 @@ import 'package:novelty/screens/settings/reader_settings_page.dart';
 import 'package:novelty/theme/novelty_design.dart';
 import 'package:novelty/utils/font_family.dart';
 import 'package:novelty/widgets/book_cover.dart';
+import 'package:novelty/widgets/motion.dart';
 import 'package:novelty/widgets/novel_card.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
@@ -1009,21 +1011,21 @@ void main() {
   });
 
   const phone = Size(393, 852);
-  for (final (name, card, size, pick, dark, platform) in [
-    ('33_aozora', false, phone, '', false, null),
-    ('34_aozora_title', false, phone, '並び替え/作品名順', false, null),
-    ('36_aozora_card', true, phone, '並び替え/人気順', false, null),
-    ('37_aozora_card_title', true, phone, '並び替え/作品名順', false, null),
-    ('57_aozora_card_newest', true, phone, '', false, null),
-    ('38_aozora_sort', true, phone, '並び替え', false, null),
-    ('39_aozora_length', true, phone, '文章量で絞り込む', false, null),
-    ('50_aozora_dark', true, phone, '並び替え', true, null),
-    ('51_aozora_card_dark', true, phone, '', true, null),
-    ('52_aozora_small', true, const Size(320, 640), '', false, null),
-    ('53_aozora_landscape', true, const Size(852, 393), '', false, null),
+  for (final (name, look, size, pick, dark, platform) in [
+    ('33_aozora', 'list', phone, '', false, null),
+    ('34_aozora_title', 'list', phone, '並び替え/作品名順', false, null),
+    ('36_aozora_card', 'band', phone, '並び替え/人気順', false, null),
+    ('37_aozora_card_title', 'band', phone, '並び替え/作品名順', false, null),
+    ('57_aozora_card_newest', 'band', phone, '', false, null),
+    ('38_aozora_sort', 'band', phone, '並び替え', false, null),
+    ('39_aozora_length', 'band', phone, '文章量で絞り込む', false, null),
+    ('50_aozora_dark', 'band', phone, '並び替え', true, null),
+    ('51_aozora_card_dark', 'band', phone, '', true, null),
+    ('52_aozora_small', 'band', const Size(320, 640), '', false, null),
+    ('53_aozora_landscape', 'band', const Size(852, 393), '', false, null),
     (
       '54_aozora_windows',
-      true,
+      'band',
       const Size(1280, 800),
       '並び替え/人気順',
       false,
@@ -1031,7 +1033,7 @@ void main() {
     ),
     (
       '55_aozora_windows_sort',
-      true,
+      'band',
       const Size(1280, 800),
       '並び替え',
       false,
@@ -1039,12 +1041,15 @@ void main() {
     ),
     (
       '56_aozora_windows_narrow',
-      true,
+      'band',
       const Size(500, 700),
       '文章量で絞り込む',
       false,
       TargetPlatform.windows,
     ),
+    ('58_aozora_quiet', 'quiet', phone, '', false, null),
+    ('59_aozora_plain', 'plain', phone, '', false, null),
+    ('60_aozora_look', 'band', phone, '見せ方', false, null),
   ]) {
     screen('青空文庫 $name', (tester) async {
       AozoraWork work(
@@ -1081,7 +1086,7 @@ void main() {
         tester,
         name,
         const ExplorePage(),
-        prefs: {'ranking_card_view': card},
+        prefs: {'aozora_look': look},
         platform: platform,
         brightness: dark ? Brightness.dark : Brightness.light,
         logicalSize: size,
@@ -1109,6 +1114,40 @@ void main() {
       );
     });
   }
+
+  for (final ms in [70, 130, 190, 270]) {
+    screen('本を開く途中 $ms', (tester) async {
+      await shoot(
+        tester,
+        '61_open_$ms',
+        const LibraryPage(),
+        prefs: {'local_grid_enabled': true},
+        then: (t) async {
+          await tab(t, 'ローカル');
+          for (var i = 0; i < 6; i++) {
+            await t.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 300)),
+            );
+            await t.pump(const Duration(milliseconds: 300));
+          }
+          await t.tap(find.byType(BookCover).at(1));
+          await t.pump();
+          await t.pump(Duration(milliseconds: ms));
+          // その瞬間で止めて撮る
+          timeDilation = 10000;
+        },
+      );
+      timeDilation = 1;
+    });
+  }
+
+  screen('読み込み中の本の影', (tester) async {
+    await shoot(
+      tester,
+      '62_skeleton',
+      const Scaffold(body: BookSkeleton(grid: true)),
+    );
+  });
 
   screen('データとストレージ', (tester) async {
     await shoot(tester, '20_data_storage', const DataStoragePage());

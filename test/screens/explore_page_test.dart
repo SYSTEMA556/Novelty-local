@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:novelty/aozora/aozora_catalog.dart';
 import 'package:novelty/aozora/aozora_index.dart';
 import 'package:novelty/aozora/aozora_providers.dart';
+import 'package:novelty/aozora/aozora_view.dart';
 import 'package:novelty/domain/ranking_filter_state.dart';
 import 'package:novelty/domain/search_state.dart';
 import 'package:novelty/local_library/data/local_library_models.dart';
@@ -168,7 +169,7 @@ void main() {
       expect(find.text('四半期'), findsOneWidget);
     });
 
-    testWidgets('青空文庫も、カード表示に切り替えられる', (tester) async {
+    testWidgets('青空文庫の見せ方を選べる', (tester) async {
       SharedPreferences.setMockInitialValues({});
       final works = [
         for (var i = 0; i < 9; i++)
@@ -203,10 +204,6 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('青空文庫').last);
       await tester.pumpAndSettle();
-      expect(find.byType(BookCover), findsNothing);
-
-      await tester.tap(find.byTooltip('カードで表示'));
-      await tester.pumpAndSettle();
       expect(find.byType(BookCover), findsWidgets);
       expect(find.byType(ListTile), findsNothing);
       // 本棚にある1冊は印だけ、ほかは入れるボタン
@@ -214,8 +211,19 @@ void main() {
       expect(find.byTooltip('本棚に入れる'), findsWidgets);
       expect(tester.takeException(), isNull);
 
-      await tester.tap(find.byTooltip('一覧で表示'));
-      await tester.pumpAndSettle();
+      Future<void> look(AozoraLook look) async {
+        await tester.tap(find.byTooltip('見せ方'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(look.label));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      }
+
+      await look(AozoraLook.quiet);
+      expect(find.byType(BookCover), findsWidgets);
+      await look(AozoraLook.plain);
+      expect(find.byType(BookCover), findsWidgets);
+      await look(AozoraLook.list);
       expect(find.byType(BookCover), findsNothing);
       expect(find.byType(ListTile), findsWidgets);
     });
@@ -282,13 +290,19 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('人気順'));
       await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('見せ方'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(AozoraLook.list.label));
+      await tester.pumpAndSettle();
       double topOf(String title) => tester.getTopLeft(find.text(title)).dy;
       expect(topOf('一位の短編'), lessThan(topOf('二位の短編')));
       expect(topOf('二位の短編'), lessThan(topOf('順位なしの短編')));
       expect(find.textContaining('順位なし・6,000字・約12分'), findsOneWidget);
 
       // 見せ方を変えても、別のサイトから戻っても、条件は残る
-      await tester.tap(find.byTooltip('カードで表示'));
+      await tester.tap(find.byTooltip('見せ方'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(AozoraLook.band.label));
       await tester.pumpAndSettle();
       expect(find.byType(BookCover), findsNWidgets(3));
       await pick('小説家になろう');
