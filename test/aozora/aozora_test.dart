@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novelty/aozora/aozora_catalog.dart';
+import 'package:novelty/aozora/aozora_certificate.dart';
 import 'package:novelty/aozora/aozora_page.dart';
 import 'package:novelty/aozora/aozora_providers.dart';
 import 'package:novelty/aozora/aozora_text.dart';
@@ -107,6 +108,22 @@ class _FakePaths extends Fake
 }
 
 void main() {
+  test('つなぐための証明書を読める', () {
+    expect(
+      () => aozoraSecurityContext(withTrustedRoots: false),
+      returnsNormally,
+    );
+    expect(isrgRootX1, contains('BEGIN CERTIFICATE'));
+  });
+
+  test('安全につながれなかったときは、理由が分かる', () {
+    final error = DioException(
+      requestOptions: RequestOptions(),
+      error: const HandshakeException('CERTIFICATE_VERIFY_FAILED'),
+    );
+    expect(aozoraErrorMessage(error), contains('安全につながれませんでした'));
+  });
+
   final catalog = AozoraCatalog(
     parseAozoraCsv(_sample),
     fetchedAt: DateTime(2026),

@@ -6,9 +6,11 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:dio/dio.dart';
+import 'package:dio/io.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:novelty/aozora/aozora_catalog.dart';
+import 'package:novelty/aozora/aozora_certificate.dart';
 import 'package:novelty/aozora/aozora_text.dart';
 import 'package:novelty/local_library/data/local_library_models.dart';
 import 'package:novelty/local_library/data/local_library_providers.dart';
@@ -29,15 +31,18 @@ final Provider<AozoraClient> aozoraClientProvider = Provider(
 /// 青空文庫からファイルを受け取る係。
 class AozoraClient {
   /// コンストラクタ。
-  AozoraClient({Dio? dio})
+  AozoraClient({Dio? dio, SecurityContext? context})
     : _dio =
           dio ??
-          Dio(
+          (Dio(
             BaseOptions(
               connectTimeout: const Duration(seconds: 15),
               receiveTimeout: const Duration(seconds: 60),
             ),
-          );
+          )..httpClientAdapter = IOHttpClientAdapter(
+            createHttpClient: () =>
+                HttpClient(context: context ?? aozoraSecurityContext()),
+          ));
 
   final Dio _dio;
 
@@ -64,6 +69,9 @@ String aozoraErrorMessage(Object error) => switch (error) {
     '青空文庫に、このファイルが見つかりませんでした（404）',
   DioException(:final response?) =>
     '青空文庫がエラーを返しました。時間をあけて試してください（${response.statusCode}）',
+  DioException(error: TlsException()) =>
+    '青空文庫と安全につながれませんでした。パソコンやスマホの日付と、'
+        'セキュリティソフトの設定を確かめてください',
   DioException(:final type) => switch (type) {
     DioExceptionType.connectionTimeout ||
     DioExceptionType.receiveTimeout ||
@@ -184,7 +192,12 @@ Future<AozoraCatalog> _saveInBackground(String path, Uint8List zip) =>
         parseAozoraCatalogZip(zip),
         fetchedAt: DateTime.now(),
       );
-      writeAozoraCatalog(path, catalog);
+      // 保存できなくても、受け取った一覧は見せる
+      try {
+        writeAozoraCatalog(path, catalog);
+      } on FileSystemException catch (e) {
+        debugPrint('青空文庫の一覧を保存できませんでした: $e');
+      }
       return catalog;
     });
 
