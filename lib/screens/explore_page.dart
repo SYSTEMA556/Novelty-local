@@ -19,6 +19,7 @@ import 'package:novelty/sites/novel_source.dart';
 import 'package:novelty/text/plain_text_novel_parser.dart';
 import 'package:novelty/utils/settings_provider.dart';
 import 'package:novelty/widgets/app_bar_source_dropdown.dart';
+import 'package:novelty/widgets/card_view_button.dart';
 import 'package:novelty/widgets/novel_list_tile.dart';
 import 'package:novelty/widgets/ranking_filter_sheet.dart';
 import 'package:novelty/widgets/ranking_list.dart';
@@ -164,10 +165,6 @@ class _ExplorePageState extends ConsumerState<ExplorePage>
     }
     final searchState = ref.watch(searchStateProvider);
     final isOfflineMode = ref.watch(isOfflineModeProvider);
-
-    final cardView =
-        ref.watch(settingsProvider.select((s) => s.value?.rankingCardView)) ??
-        false;
     final showAozora = _aozora && !searchState.isSearching;
     return PopScope(
       canPop: !searchState.isSearching,
@@ -208,7 +205,7 @@ class _ExplorePageState extends ConsumerState<ExplorePage>
             ],
           ),
           actions: showAozora
-              ? const [AozoraRefreshButton()]
+              ? const [CardViewButton(), AozoraRefreshButton()]
               : [
                   if (searchState.isSearching)
                     IconButton(
@@ -225,15 +222,7 @@ class _ExplorePageState extends ConsumerState<ExplorePage>
                   ),
                   // ランキングのカード表示⇔一覧表示（フォークで追加）
                   if (!searchState.isSearching)
-                    IconButton(
-                      icon: Icon(cardView ? Icons.view_list : Icons.grid_view),
-                      tooltip: cardView ? '一覧で表示' : 'カードで表示',
-                      onPressed: () => unawaited(
-                        ref
-                            .read(settingsProvider.notifier)
-                            .setRankingCardView(enabled: !cardView),
-                      ),
-                    ),
+                    const CardViewButton(),
                   if (!searchState.isSearching)
                     IconButton(
                       icon: const Icon(Icons.filter_list),

@@ -1008,9 +1008,12 @@ void main() {
     );
   });
 
-  for (final (name, kana) in [
-    ('33_aozora', false),
-    ('34_aozora_title', true),
+  for (final (name, kana, card, size) in [
+    ('33_aozora', false, false, const Size(393, 852)),
+    ('34_aozora_title', true, false, const Size(393, 852)),
+    ('36_aozora_card', false, true, const Size(393, 852)),
+    ('37_aozora_card_title', true, true, const Size(393, 852)),
+    ('38_aozora_card_wide', false, true, const Size(1280, 800)),
   ]) {
     screen('青空文庫 $name', (tester) async {
       AozoraWork work(
@@ -1046,6 +1049,8 @@ void main() {
         tester,
         name,
         const ExplorePage(),
+        prefs: {'ranking_card_view': card},
+        logicalSize: size,
         then: (t) async {
           await t.tap(find.byKey(const Key('app_bar_source_dropdown')));
           await t.pump(const Duration(seconds: 1));
