@@ -6,7 +6,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [feat/local-text-file, 'review/**', feature/phase7-product-polish, feature/windows-reader-width]
+    branches: [main, 'review/**']
   workflow_dispatch:
 
 concurrency:
@@ -185,7 +185,7 @@ jobs:
       # スマホで zip を展開しなくて済むよう、APK をそのままリリースにも置く
       # （いつも同じ「apk-latest」に上書きする。ブラウザから .apk を直接ダウンロードできる）
       - name: Publish APK to release
-        if: github.ref == 'refs/heads/feat/local-text-file' && github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -313,7 +313,7 @@ jobs:
           retention-days: 14
 
       - name: Publish to release
-        if: github.ref == 'refs/heads/feat/local-text-file' && github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}

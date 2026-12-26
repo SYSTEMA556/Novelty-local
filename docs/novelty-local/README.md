@@ -553,13 +553,18 @@ sequenceDiagram
 
 ## 5. APK の作り方と入れ方
 
-ブランチ `feat/local-text-file` に変更を送る（push する）と、GitHub Actions が自動で動きます。
+ブランチ `main` に変更を送る（push する）と、GitHub Actions が自動で動きます。
 
 1. **Analyze & Test**：書き方のチェック（警告0件が条件）と自動テスト
 2. **Build Android APK**：インストール用の APK を作る
 
 ビルドが通ると、APK はリリース [`apk-latest`](https://github.com/SYSTEMA556/shoon-koneri/releases/tag/apk-latest) に
 `shoon-koneri.apk` として上書きで置かれます。スマホでそのリンクを開き、ダウンロードして入れます。
+
+`apk-latest` は開発中の版です。**正式版**は、`pubspec.yaml` の版の番号を上げて `main` に入れ、
+ビルドが終わってから `v1.12.0` のような目印（タグ）を付けると、同じファイルが
+[正式版のページ](https://github.com/SYSTEMA556/shoon-koneri/releases/latest)に置かれます
+（説明文は `docs/novelty-local/releases/` に用意します）。
 
 - **署名の鍵は固定しています**（リポジトリの Secret `ANDROID_KEYSTORE_BASE64`）。
   新しい版を上から入れても、本棚・しおり・設定は残ります。
@@ -573,7 +578,7 @@ sequenceDiagram
 ### 5-1. 手元でビルドする
 
 ```bash
-git clone -b feat/local-text-file https://github.com/SYSTEMA556/shoon-koneri.git
+git clone https://github.com/SYSTEMA556/shoon-koneri.git
 cd shoon-koneri
 flutter pub get
 dart run build_runner build -d
@@ -657,7 +662,7 @@ flutter build apk --release
 ```bash
 git remote add upstream https://github.com/L4Ph/Novelty.git   # 初回だけ
 git fetch upstream
-git switch feat/local-text-file
+git switch main
 git merge upstream/main
 ```
 

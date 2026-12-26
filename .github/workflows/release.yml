@@ -14,6 +14,8 @@ on:
 
 jobs:
   release:
+    # 元の Novelty（L4Ph/Novelty）専用。このリポジトリでは動かさない（フォークで追加）
+    if: github.repository == 'L4Ph/Novelty'
     runs-on: ubuntu-latest
     permissions:
       contents: write

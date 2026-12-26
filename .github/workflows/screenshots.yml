@@ -5,7 +5,7 @@ name: Screenshots
 # 書き出した PNG をアーティファクト「screenshots」に置く。
 on:
   push:
-    branches: [feat/local-text-file, 'review/**', feature/phase7-product-polish, feature/windows-reader-width]
+    branches: [main, 'review/**']
     paths:
       - 'lib/**'
       - 'test/screenshots/**'
@@ -54,10 +54,10 @@ jobs:
 
       # 画像を見に行きやすいよう、別の枝（design-screenshots）にも置く（毎回上書き）
       - name: Push to design-screenshots branch
-        if: success() && (github.ref == 'refs/heads/feat/local-text-file' || startsWith(github.ref, 'refs/heads/review/'))
+        if: success() && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/review/'))
         env:
           GH_TOKEN: ${{ github.token }}
-          SCREENSHOT_BRANCH: ${{ github.ref == 'refs/heads/feat/local-text-file' && 'design-screenshots' || 'design-screenshots-review' }}
+          SCREENSHOT_BRANCH: ${{ github.ref == 'refs/heads/main' && 'design-screenshots' || 'design-screenshots-review' }}
         run: |
           set -euo pipefail
           out=$(mktemp -d)

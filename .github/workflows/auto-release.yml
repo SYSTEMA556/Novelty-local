@@ -13,7 +13,9 @@ jobs:
     # リリースを切らない。
     # `no-release` ラベルが付いたPRでは実行しない
     # (ドキュメント・CIのみの変更など)。
+    # 元の Novelty（L4Ph/Novelty）専用。このリポジトリでは動かさない（フォークで追加）
     if: >-
+      github.repository == 'L4Ph/Novelty' &&
       github.event.pull_request.merged == true &&
       (github.event.pull_request.stack == null ||
       github.event.pull_request.stack.position == github.event.pull_request.stack.size) &&

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:novelty/app_version.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// "アプリについて"ページのウィジェット。
@@ -59,8 +60,9 @@ class _AboutPageState extends State<AboutPage> {
           const SizedBox(height: 32),
           ListTile(
             title: const Text('更新情報'),
+            subtitle: const Text('いまの版：$appVersion'),
             onTap: () => _launchUrl(
-              'https://github.com/SYSTEMA556/shoon-koneri/releases/tag/apk-latest',
+              'https://github.com/SYSTEMA556/shoon-koneri/releases/latest',
             ),
           ),
           ListTile(
@@ -77,7 +79,7 @@ class _AboutPageState extends State<AboutPage> {
             title: const Text('読み上げの声・同梱物の表記'),
             subtitle: const Text('VOICEVOX ほか'),
             onTap: () => _launchUrl(
-              'https://github.com/SYSTEMA556/shoon-koneri/blob/feat/local-text-file/THIRD_PARTY_NOTICES.md',
+              'https://github.com/SYSTEMA556/shoon-koneri/blob/main/THIRD_PARTY_NOTICES.md',
             ),
           ),
           ListTile(
@@ -98,7 +100,7 @@ class _AboutPageState extends State<AboutPage> {
           ListTile(
             title: const Text('プライバシーポリシー'),
             onTap: () => _launchUrl(
-              'https://github.com/SYSTEMA556/shoon-koneri/blob/feat/local-text-file/PRIVACY_POLICY.md',
+              'https://github.com/SYSTEMA556/shoon-koneri/blob/main/PRIVACY_POLICY.md',
             ),
           ),
         ],

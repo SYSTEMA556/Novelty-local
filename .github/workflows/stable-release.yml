@@ -1,0 +1,52 @@
+name: Stable Release
+
+# 正式版を出す（フォークで追加）。
+#
+# main の apk-latest で確かめた「同じファイル」を、版の番号を付けて正式版として
+# 置き直す。作り直さないので、確かめたものと配るものが必ず一致する。
+# 使い方：pubspec.yaml の version を上げて main に入れ、CI が終わってから
+# 「v1.12.0」のような目印（タグ）を付ける。または、ここの画面から手で動かす。
+on:
+  push:
+    tags: ['v[0-9]*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Publish stable release
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(sed -nE 's/^version: *([0-9.]+)\+.*/\1/p' pubspec.yaml)
+          tag="v$version"
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "$tag" ]; then
+            echo "::error::目印（$GITHUB_REF_NAME）と pubspec.yaml の版（$version）が違います"
+            exit 1
+          fi
+          # 配布中のファイルが、このソースから作ったものかを確かめる
+          if ! gh release view apk-latest --json body --jq .body \
+            | grep -q "${GITHUB_SHA::7}"; then
+            echo "::error::apk-latest が ${GITHUB_SHA::7} のものではありません。CI が終わってからもう一度"
+            exit 1
+          fi
+          notes="docs/novelty-local/releases/$tag.md"
+          test -f "$notes"
+          gh release download apk-latest -D dist \
+            -p shoon-koneri.apk -p shoon-koneri-setup.exe \
+            -p shoon-koneri-windows.zip
+          (cd dist && sha256sum shoon-koneri* > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          test "$(ls dist/shoon-koneri* | wc -l)" = 3
+          gh release create "$tag" dist/* --target "$GITHUB_SHA" --latest \
+            --title "書音コネリ $version" --notes-file "$notes"
