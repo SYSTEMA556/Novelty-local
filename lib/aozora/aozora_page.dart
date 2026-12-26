@@ -302,6 +302,38 @@ class _AozoraBrowserState extends ConsumerState<AozoraBrowser> {
       ];
     }
 
+    // 表紙には、作品名と作者のほかは1つだけ。くわしくは一覧表示で見せる
+    BookCaption captionOf(AozoraWork work) {
+      final length = index.lengthOf(work.id);
+      final rank = index.rankOf(work.id);
+      return BookCaption(
+        note: sort == AozoraSort.popular
+            ? (rank == null ? '圏外' : '$rank位')
+            : length == null
+            ? null
+            : aozoraShortTime(length),
+        mark: work.writing.startsWith('旧字')
+            ? '旧字'
+            : work.writing.endsWith('旧仮名')
+            ? '旧仮名'
+            : null,
+        thickness: length == null
+            ? 0
+            : length >= AozoraLength.long.from
+            ? 3
+            : length >= AozoraLength.medium.from
+            ? 2
+            : length >= AozoraLength.short.from
+            ? 1
+            : 0,
+        spoken: [
+          ...factsOf(work),
+          if (work.writing.isNotEmpty) work.writing,
+          if (work.copyrighted) '著作権あり',
+        ],
+      );
+    }
+
     bool isOwned(AozoraWork work) =>
         owned.contains(LocalLibraryStore.idForFileName(work.fileName));
     return Column(
@@ -362,7 +394,7 @@ class _AozoraBrowserState extends ConsumerState<AozoraBrowser> {
                       labelOf: sort.indexOf,
                       tileBuilder: (context, work) => _WorkCover(
                         work: work,
-                        facts: factsOf(work),
+                        caption: captionOf(work),
                         owned: isOwned(work),
                         downloading: downloading.contains(work.id),
                         onRead: () => unawaited(_read(work)),
@@ -433,7 +465,12 @@ class _AozoraBrowserState extends ConsumerState<AozoraBrowser> {
               Builder(
                 builder: (anchor) => ActionChip(
                   avatar: const Icon(Icons.swap_vert, size: 18),
-                  label: Text(view.sort.label),
+                  label: Text(
+                    // 今の人気と間違えないよう、いつの順位かを添える
+                    view.sort == AozoraSort.popular
+                        ? '人気順（2022年）'
+                        : view.sort.label,
+                  ),
                   tooltip: '並び替え',
                   onPressed: () => unawaited(_pickSort(anchor, view.sort)),
                 ),
@@ -532,7 +569,7 @@ int aozoraColumns(double width, double textScale) {
 class _WorkCover extends StatelessWidget {
   const _WorkCover({
     required this.work,
-    required this.facts,
+    required this.caption,
     required this.owned,
     required this.downloading,
     required this.onRead,
@@ -541,8 +578,8 @@ class _WorkCover extends StatelessWidget {
 
   final AozoraWork work;
 
-  /// 順位・文字数・黙読の目安。
-  final List<String> facts;
+  /// 帯に入れるもの。
+  final BookCaption caption;
   final bool owned;
   final bool downloading;
   final VoidCallback onRead;
@@ -558,14 +595,7 @@ class _WorkCover extends StatelessWidget {
         coverKey: CustomCovers.localKey(
           LocalLibraryStore.idForFileName(work.fileName),
         ),
-        caption: BookCaption([
-          ...facts,
-          [
-            if (work.writing.isNotEmpty) work.writing,
-            if (work.copyrighted) '著作権あり',
-            '青空文庫',
-          ].join('・'),
-        ]),
+        caption: caption,
         // 受け取り中に押しても、二重には受け取らない
         onTap: downloading ? () {} : onRead,
       ),

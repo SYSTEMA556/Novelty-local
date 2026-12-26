@@ -1014,6 +1014,7 @@ void main() {
     ('34_aozora_title', false, phone, '並び替え/作品名順', false, null),
     ('36_aozora_card', true, phone, '並び替え/人気順', false, null),
     ('37_aozora_card_title', true, phone, '並び替え/作品名順', false, null),
+    ('57_aozora_card_newest', true, phone, '', false, null),
     ('38_aozora_sort', true, phone, '並び替え', false, null),
     ('39_aozora_length', true, phone, '文章量で絞り込む', false, null),
     ('50_aozora_dark', true, phone, '並び替え', true, null),

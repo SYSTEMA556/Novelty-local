@@ -120,6 +120,19 @@ enum AozoraLength {
 String aozoraLengthLabel(int length) =>
     '${groupDigits(length)}字・${readingTimeLabel(length)}';
 
+/// 表紙に入れる、短い黙読の目安（例: 20分・1.3時間・5時間）。
+///
+/// 狭い帯で作者の名前が切れないよう、「約」を省き、3時間からは丸める。
+String aozoraShortTime(int length) {
+  final minutes = readingMinutes(length);
+  if (minutes < 60) return '$minutes分';
+  final hours = minutes / 60;
+  final text = hours < 3
+      ? hours.toStringAsFixed(1).replaceFirst('.0', '')
+      : '${hours.round()}';
+  return '$text時間';
+}
+
 /// 3桁ごとに区切った数。
 String groupDigits(int value) => value.toString().replaceAllMapped(
   RegExp(r'(\d)(?=(\d{3})+$)'),

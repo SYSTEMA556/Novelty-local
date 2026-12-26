@@ -87,6 +87,10 @@ void main() {
     expect(aozoraLengthLabel(3500), '3,500字・約7分');
     expect(aozoraLengthLabel(12000), '12,000字・約24分');
     expect(aozoraLengthLabel(80000), '80,000字・約2時間40分');
+    expect(aozoraShortTime(9806), '20分');
+    expect(aozoraShortTime(30000), '1時間');
+    expect(aozoraShortTime(38284), '1.3時間');
+    expect(aozoraShortTime(318354), '11時間');
     expect(groupDigits(17626), '17,626');
     expect(groupDigits(999), '999');
   });

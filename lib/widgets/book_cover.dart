@@ -262,7 +262,8 @@ class BookCover extends StatelessWidget {
       coverKey: coverKey,
       fallback: _CoverFace(
         title: title,
-        author: authorText,
+        // 帯に作者を出すときは、表紙に重ねて書かない
+        author: captionValue == null ? authorText : captionValue.mark,
         ink: ink,
         accent: cloth
             ? ink
@@ -272,6 +273,7 @@ class BookCover extends StatelessWidget {
         band: band,
         rank: rankValue,
         dense: compact,
+        fitTitle: captionValue != null,
       ),
     );
 
@@ -284,7 +286,7 @@ class BookCover extends StatelessWidget {
         if (ratingValue != null) '評価$ratingValue',
         if (rankValue != null) 'おすすめ順位$rankValue',
         ?detailsText,
-        ...?captionValue?.details,
+        ...?captionValue?.spoken,
         if (progressValue != null) '進捗${(progressValue * 100).round()}%',
       ].join('、'),
       onTap: onTap,
@@ -294,6 +296,17 @@ class BookCover extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(4),
           boxShadow: [
+            // 長い本ほど、紙の重なりを厚く見せる（外側から描く）
+            for (var i = captionValue?.thickness ?? 0; i > 0; i--) ...[
+              BoxShadow(
+                color: Color.lerp(_pageColor(brightness), Colors.black, 0.35)!,
+                offset: Offset(i * 2, i * 2),
+              ),
+              BoxShadow(
+                color: _pageColor(brightness),
+                offset: Offset(i * 2 - 0.7, i * 2 - 0.7),
+              ),
+            ],
             BoxShadow(
               color: Colors.black.withValues(
                 alpha: brightness == Brightness.light ? 0.18 : 0.42,
@@ -407,14 +420,33 @@ class BookCover extends StatelessWidget {
   }
 }
 
-/// 帯に入れる、作品名の下の行。
+/// 小口（本文の紙）の色。
+Color _pageColor(Brightness brightness) => brightness == Brightness.light
+    ? const Color(0xFFF7F0DF)
+    : const Color(0xFFB9B09C);
+
+/// 帯に作品名・作者と並べるもの。
 @immutable
 class BookCaption {
   /// コンストラクタ。
-  const BookCaption(this.details);
+  const BookCaption({
+    this.note,
+    this.mark,
+    this.thickness = 0,
+    this.spoken = const [],
+  });
 
-  /// 作者の下に並べる行。「・」で区切った所だけで折り返す。
-  final List<String> details;
+  /// 作者の右に置く、短いひとこと（「約20分」「2位」など）。
+  final String? note;
+
+  /// 表紙の左下に小さく入れる印（「旧字」など）。
+  final String? mark;
+
+  /// 本の厚み（0〜3）。
+  final int thickness;
+
+  /// 読み上げの支援機能に伝える、くわしい情報。
+  final List<String> spoken;
 }
 
 /// 絵の下に、中身の長さだけ伸びる帯を付けた表紙。
@@ -440,7 +472,7 @@ class _CaptionedCover extends StatelessWidget {
     final theme = Theme.of(context);
     final dim = Colors.white.withValues(alpha: 0.82);
     final small = theme.textTheme.labelSmall?.copyWith(color: dim, height: 1.4);
-    final authorText = author;
+    final noteText = caption.note;
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.5,
       child: Column(
@@ -463,7 +495,7 @@ class _CaptionedCover extends StatelessWidget {
                   children: [
                     Text(
                       title,
-                      maxLines: 4,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.labelLarge?.copyWith(
                         color: Colors.white,
@@ -472,31 +504,32 @@ class _CaptionedCover extends StatelessWidget {
                         height: 1.3,
                       ),
                     ),
-                    if (authorText != null)
-                      Text(
-                        authorText,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: small,
-                      ),
-                    for (final line in caption.details)
-                      // 入りきらないときは「・」の所だけで折り返す
-                      Wrap(
-                        spacing: 6,
-                        children: [
-                          for (final part in line.split('・'))
-                            Text(
-                              part,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: small?.copyWith(
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures(),
-                                ],
-                              ),
+                    const SizedBox(height: 2),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            author ?? '',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: small,
+                          ),
+                        ),
+                        if (noteText != null) ...[
+                          const SizedBox(width: 4),
+                          Text(
+                            noteText,
+                            maxLines: 1,
+                            style: small?.copyWith(
+                              color: const Color(0xFFF6DA9F),
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
                             ),
+                          ),
                         ],
-                      ),
+                      ],
+                    ),
                   ],
                 ),
               ),
@@ -519,7 +552,11 @@ class _CoverFace extends StatelessWidget {
     required this.band,
     required this.rank,
     required this.dense,
+    this.fitTitle = false,
   });
+
+  /// 題名が入りきらないとき、文字を少し小さくして収めるか。
+  final bool fitTitle;
 
   final String title;
   final String? author;
@@ -539,13 +576,18 @@ class _CoverFace extends StatelessWidget {
         final contentWidth = math.max(0, width - inset * 2);
         final columns = width < 64 ? 1 : 2;
         final titleWidth = contentWidth * 0.62;
-        final titleSize = math.min(
+        final roomy = math.min(
           dense ? 14.0 : 26.0,
           math.min(
             (titleWidth - (columns - 1) * 2) / columns / 1.08,
             (height - inset * 2) / 1.08,
           ),
         ).clamp(5.0, 26.0);
+        // 題名が全部入る行数に合わせて縮める（元の7割まで）
+        final rows = (title.characters.length / columns).ceil();
+        final titleSize = fitTitle && rows > 0
+            ? ((height - inset * 2) / rows / 1.09).clamp(roomy * 0.7, roomy)
+            : roomy;
         final authorSize = (contentWidth * 0.15).clamp(7.0, 12.0);
         final authorText = author;
         return Stack(
