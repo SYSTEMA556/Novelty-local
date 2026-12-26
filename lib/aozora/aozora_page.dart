@@ -14,10 +14,10 @@ import 'package:novelty/local_library/data/local_library_store.dart';
 import 'package:novelty/local_library/ui/local_library_view.dart';
 import 'package:novelty/local_library/ui/local_work_reader_page.dart';
 import 'package:novelty/theme/novelty_design.dart';
-import 'package:novelty/widgets/book_cover.dart';
 import 'package:novelty/widgets/choice_picker.dart';
 import 'package:novelty/widgets/indexed_list.dart';
 import 'package:novelty/widgets/motion.dart';
+import 'package:novelty/widgets/shelf_look.dart';
 
 /// 青空文庫の画面を開く（フォークで追加）。
 Future<void> openAozoraPage(BuildContext context) => Navigator.of(context).push(
@@ -193,28 +193,8 @@ class _AozoraBrowserState extends ConsumerState<AozoraBrowser> {
     }
   }
 
-  static IconData _iconOf(AozoraLook look) => switch (look) {
-    AozoraLook.list => Icons.view_list,
-    AozoraLook.band => Icons.grid_view,
-    AozoraLook.quiet => Icons.crop_portrait,
-    AozoraLook.plain => Icons.image_outlined,
-  };
-
-  Future<void> _pickLook(BuildContext anchor, AozoraLook current) async {
-    final look = await showChoicePicker<AozoraLook>(
-      anchor,
-      title: '見せ方',
-      selected: current,
-      choices: [
-        for (final look in AozoraLook.values)
-          Choice(
-            value: look,
-            icon: _iconOf(look),
-            label: look.label,
-            description: look.description,
-          ),
-      ],
-    );
+  Future<void> _pickLook(BuildContext anchor, ShelfLook current) async {
+    final look = await pickShelfLook(anchor, current);
     if (look != null && mounted) {
       ref.read(aozoraViewProvider.notifier).setLook(look);
     }
@@ -291,7 +271,7 @@ class _AozoraBrowserState extends ConsumerState<AozoraBrowser> {
       ),
       _ => KoneriLoading(
         skeleton: BookSkeleton(
-          grid: ref.watch(aozoraViewProvider).look != AozoraLook.list,
+          grid: ref.watch(aozoraViewProvider).look != ShelfLook.list,
         ),
       ),
     };
@@ -329,15 +309,24 @@ class _AozoraBrowserState extends ConsumerState<AozoraBrowser> {
       ];
     }
 
+    bool isOwned(AozoraWork work) =>
+        owned.contains(LocalLibraryStore.idForFileName(work.fileName));
+
     // 表紙には、作品名と作者のほかは1つだけ。くわしくは一覧表示で見せる
-    BookCaption captionOf(AozoraWork work) {
+    Widget coverOf(AozoraWork work) {
       final length = index.lengthOf(work.id);
       final rank = index.rankOf(work.id);
-      return BookCaption(
-        showBand: view.look != AozoraLook.plain,
-        note: view.look != AozoraLook.band
-            ? null
-            : sort == AozoraSort.popular
+      final busy = downloading.contains(work.id);
+      void onDownload() => unawaited(_download(work));
+      return ShelfCover(
+        look: view.look,
+        title: work.fullTitle,
+        author: work.author.isEmpty ? null : work.author,
+        colorSeed: 'local:${work.author}',
+        coverKey: CustomCovers.localKey(
+          LocalLibraryStore.idForFileName(work.fileName),
+        ),
+        note: sort == AozoraSort.popular
             ? (rank == null ? '圏外' : '$rank位')
             : length == null
             ? null
@@ -347,25 +336,23 @@ class _AozoraBrowserState extends ConsumerState<AozoraBrowser> {
             : work.writing.endsWith('旧仮名')
             ? '旧仮名'
             : null,
-        thickness: length == null
-            ? 0
-            : length >= AozoraLength.long.from
-            ? 3
-            : length >= AozoraLength.medium.from
-            ? 2
-            : length >= AozoraLength.short.from
-            ? 1
-            : 0,
+        thickness: bookThickness(length),
         spoken: [
           ...factsOf(work),
           if (work.writing.isNotEmpty) work.writing,
           if (work.copyrighted) '著作権あり',
         ],
+        // 受け取り中に押しても、二重には受け取らない
+        onTap: busy ? () {} : () => unawaited(_read(work)),
+        corner: _ShelfMark(
+          owned: isOwned(work),
+          downloading: busy,
+          onDownload: onDownload,
+          onCover: true,
+        ),
       );
     }
 
-    bool isOwned(AozoraWork work) =>
-        owned.contains(LocalLibraryStore.idForFileName(work.fileName));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -415,14 +402,14 @@ class _AozoraBrowserState extends ConsumerState<AozoraBrowser> {
               ),
               child: KeyedSubtree(
                 key: ValueKey(view.look),
-                child: view.look != AozoraLook.list
+                child: view.look != ShelfLook.list
                     ? LayoutBuilder(
                         builder: (context, constraints) => GridIndexedList(
                           key: listKey,
                           header: header,
                           items: found,
                           options: GridOptions(
-                            columns: aozoraColumns(
+                            columns: shelfColumns(
                               constraints.maxWidth,
                               MediaQuery.textScalerOf(context).scale(10) / 10,
                             ),
@@ -431,14 +418,7 @@ class _AozoraBrowserState extends ConsumerState<AozoraBrowser> {
                           ),
                           showIndex: sort.hasIndex,
                           labelOf: sort.indexOf,
-                          tileBuilder: (context, work) => _WorkCover(
-                            work: work,
-                            caption: captionOf(work),
-                            owned: isOwned(work),
-                            downloading: downloading.contains(work.id),
-                            onRead: () => unawaited(_read(work)),
-                            onDownload: () => unawaited(_download(work)),
-                          ),
+                          tileBuilder: (context, work) => coverOf(work),
                         ),
                       )
                     : IndexedList(
@@ -533,7 +513,7 @@ class _AozoraBrowserState extends ConsumerState<AozoraBrowser> {
               ),
               Builder(
                 builder: (anchor) => IconButton(
-                  icon: Icon(_iconOf(view.look)),
+                  icon: Icon(view.look.icon),
                   tooltip: '見せ方',
                   onPressed: () => unawaited(_pickLook(anchor, view.look)),
                 ),
@@ -601,106 +581,6 @@ class _WorkTile extends StatelessWidget {
     ),
     onTap: downloading ? null : onRead,
   );
-}
-
-/// カード表示の列数。
-///
-/// スマホは1枚150まで（ふつうの縦画面で3列、狭ければ2列）、広い画面は
-/// 180まで。文字を大きくしている端末では、その分だけ1枚を広くする。
-int aozoraColumns(double width, double textScale) {
-  final widest = (width < 600 ? 150 : 180) * textScale.clamp(1.0, 1.6);
-  return ((width - 36) / widest).ceil().clamp(2, 24);
-}
-
-/// カード表示の1作品。本棚に入れたあとと同じ装丁の表紙にする。
-class _WorkCover extends StatelessWidget {
-  const _WorkCover({
-    required this.work,
-    required this.caption,
-    required this.owned,
-    required this.downloading,
-    required this.onRead,
-    required this.onDownload,
-  });
-
-  final AozoraWork work;
-
-  /// 帯に入れるもの。
-  final BookCaption caption;
-  final bool owned;
-  final bool downloading;
-  final VoidCallback onRead;
-  final VoidCallback onDownload;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cover = Stack(
-      children: [
-        BookCover(
-          title: work.fullTitle,
-          author: work.author.isEmpty ? null : work.author,
-          colorSeed: 'local:${work.author}',
-          coverKey: CustomCovers.localKey(
-            LocalLibraryStore.idForFileName(work.fileName),
-          ),
-          caption: caption,
-          // 受け取り中に押しても、二重には受け取らない
-          onTap: downloading ? () {} : onRead,
-        ),
-        Positioned(
-          left: 0,
-          top: 0,
-          child: _ShelfMark(
-            owned: owned,
-            downloading: downloading,
-            onDownload: onDownload,
-            onCover: true,
-          ),
-        ),
-      ],
-    );
-    if (caption.showBand) return cover;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        cover,
-        // 表紙の読み上げに同じことが入っている
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          excludeFromSemantics: true,
-          onTap: downloading ? null : onRead,
-          child: ExcludeSemantics(
-            child: Padding(
-              padding: const EdgeInsets.only(top: NoveltySpace.s),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    work.fullTitle,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.labelLarge?.copyWith(height: 1.3),
-                  ),
-                  Text(
-                    [
-                      if (work.author.isNotEmpty) work.author,
-                      ?caption.mark,
-                    ].join('・'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
 }
 
 /// 本棚に入れるボタン。受け取り中・本棚にある印も兼ねる。

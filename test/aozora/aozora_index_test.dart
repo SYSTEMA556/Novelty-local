@@ -6,8 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:novelty/aozora/aozora_catalog.dart';
 import 'package:novelty/aozora/aozora_index.dart';
-import 'package:novelty/aozora/aozora_page.dart';
 import 'package:novelty/aozora/aozora_view.dart';
+import 'package:novelty/widgets/shelf_look.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 AozoraWork _work(String id, String title, {String author = '作者'}) =>
@@ -118,12 +118,12 @@ void main() {
   });
 
   test('列数は、幅と文字の大きさから決まる', () {
-    expect(aozoraColumns(320, 1), 2);
-    expect(aozoraColumns(393, 1), 3);
-    expect(aozoraColumns(393, 2), 2);
-    expect(aozoraColumns(852, 1), 5);
+    expect(shelfColumns(320, 1), 2);
+    expect(shelfColumns(393, 1), 3);
+    expect(shelfColumns(393, 2), 2);
+    expect(shelfColumns(852, 1), 5);
     for (final width in [600.0, 900.0, 1280.0, 1920.0, 2560.0]) {
-      final card = (width - 36) / aozoraColumns(width, 1);
+      final card = (width - 36) / shelfColumns(width, 1);
       expect(card, inInclusiveRange(120, 180));
     }
   });
@@ -135,7 +135,7 @@ void main() {
     first.read(aozoraViewProvider.notifier)
       ..setSort(AozoraSort.popular)
       ..setLength(AozoraLength.short)
-      ..setLook(AozoraLook.plain)
+      ..setLook(ShelfLook.plain)
       ..setQuery('太宰');
     await pumpEventQueue();
 
@@ -145,7 +145,7 @@ void main() {
     await pumpEventQueue();
     expect(second.read(aozoraViewProvider).sort, AozoraSort.popular);
     expect(second.read(aozoraViewProvider).length, AozoraLength.short);
-    expect(second.read(aozoraViewProvider).look, AozoraLook.plain);
+    expect(second.read(aozoraViewProvider).look, ShelfLook.plain);
     // 探していた言葉は、起動し直したら空から
     expect(second.read(aozoraViewProvider).query, isEmpty);
   });

@@ -19,11 +19,11 @@ import 'package:novelty/sites/novel_source.dart';
 import 'package:novelty/text/plain_text_novel_parser.dart';
 import 'package:novelty/utils/settings_provider.dart';
 import 'package:novelty/widgets/app_bar_source_dropdown.dart';
-import 'package:novelty/widgets/card_view_button.dart';
 import 'package:novelty/widgets/novel_list_tile.dart';
 import 'package:novelty/widgets/ranking_filter_sheet.dart';
 import 'package:novelty/widgets/ranking_list.dart';
 import 'package:novelty/widgets/search_modal.dart';
+import 'package:novelty/widgets/shelf_look.dart';
 
 /// "見つける"ページのウィジェット。
 class ExplorePage extends ConsumerStatefulWidget {
@@ -220,9 +220,9 @@ class _ExplorePageState extends ConsumerState<ExplorePage>
                         ? () => _showOfflineDisabledSnackBar(context)
                         : _showSearchModal,
                   ),
-                  // ランキングのカード表示⇔一覧表示（フォークで追加）
+                  // ランキングの見せ方（フォークで追加）
                   if (!searchState.isSearching)
-                    const CardViewButton(),
+                    const ShelfLookButton(place: ShelfPlace.ranking),
                   if (!searchState.isSearching)
                     IconButton(
                       icon: const Icon(Icons.filter_list),

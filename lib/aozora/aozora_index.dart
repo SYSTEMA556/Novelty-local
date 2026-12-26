@@ -116,6 +116,17 @@ enum AozoraLength {
   }
 }
 
+/// 文字数から決める、表紙に描く本の厚み（0〜3）。
+int bookThickness(int? length) => length == null
+    ? 0
+    : length >= AozoraLength.long.from
+    ? 3
+    : length >= AozoraLength.medium.from
+    ? 2
+    : length >= AozoraLength.short.from
+    ? 1
+    : 0;
+
 /// 文字数と、黙読の目安の時間（例: 12,000字・約24分）。
 String aozoraLengthLabel(int length) =>
     '${groupDigits(length)}字・${readingTimeLabel(length)}';

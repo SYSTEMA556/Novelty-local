@@ -27,12 +27,13 @@ class Choice<T> {
 /// 説明つきの選択肢から1つ選ぶ（フォークで追加）。
 ///
 /// スマホでは下から出るシート、PC では [context] の部品のすぐ下の
-/// 小さな窓。閉じただけなら null。
+/// 小さな窓。閉じただけなら null。[footer] は選択肢の下に置く。
 Future<T?> showChoicePicker<T extends Object>(
   BuildContext context, {
   required String title,
   required List<Choice<T>> choices,
   required T selected,
+  Widget? footer,
 }) {
   final desktop = switch (Theme.of(context).platform) {
     TargetPlatform.windows ||
@@ -76,6 +77,7 @@ Future<T?> showChoicePicker<T extends Object>(
                   selected: choice.value == selected,
                   onTap: () => Navigator.of(context).pop(choice.value),
                 ),
+              ?footer,
             ],
           ),
         ),
@@ -105,6 +107,13 @@ Future<T?> showChoicePicker<T extends Object>(
             choice: choice,
             selected: choice.value == selected,
           ),
+        ),
+      // 押しても閉じない
+      if (footer != null)
+        PopupMenuItem<T>(
+          enabled: false,
+          padding: EdgeInsets.zero,
+          child: footer,
         ),
     ],
   );

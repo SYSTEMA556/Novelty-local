@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:novelty/aozora/aozora_index.dart';
 import 'package:novelty/covers/cover_batch_sheet.dart';
 import 'package:novelty/covers/cover_sheet.dart';
 import 'package:novelty/covers/custom_covers.dart';
@@ -40,6 +41,7 @@ import 'package:novelty/utils/settings_provider.dart';
 import 'package:novelty/widgets/book_cover.dart';
 import 'package:novelty/widgets/indexed_list.dart';
 import 'package:novelty/widgets/motion.dart';
+import 'package:novelty/widgets/shelf_look.dart';
 
 /// ローカル作品の並び順。
 enum LocalSort {
@@ -454,9 +456,15 @@ class LocalLibraryView extends HookConsumerWidget {
     final showHome =
         !isAuthorMode && query.value.isEmpty && (allWorks?.isNotEmpty ?? false);
     final appSettings = ref.watch(settingsProvider).value;
-    final grid = appSettings != null && appSettings.localGridEnabled
+    final look = ref.watch(shelfLookProvider(ShelfPlace.local));
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final grid = look.isCover && appSettings != null
         ? GridOptions(
-            columns: appSettings.localGridColumns.clamp(2, 6),
+            // 広い画面では、表紙が大きくなりすぎないよう列を足す
+            columns: math.max(
+              appSettings.localGridColumns.clamp(2, 6),
+              screenWidth < 600 ? 2 : shelfColumns(screenWidth, 1),
+            ),
             showNames: appSettings.localGridShowNames,
             square: appSettings.localGridSquare,
           )
@@ -579,8 +587,7 @@ class LocalLibraryView extends HookConsumerWidget {
           child: worksAsync.when(
             loading: () => KoneriLoading(
               skeleton: BookSkeleton(
-                grid:
-                    ref.read(settingsProvider).value?.localGridEnabled ?? false,
+                grid: look.isCover,
               ),
             ),
             error: (e, _) => Center(child: Text('読み込めませんでした: $e')),
@@ -648,6 +655,7 @@ class LocalLibraryView extends HookConsumerWidget {
                             sort: sort.value,
                             onSelected: (value) => sort.value = value,
                           ),
+                        const ShelfLookButton(place: ShelfPlace.local),
                         Text(
                           countText,
                           style: Theme.of(context).textTheme.labelMedium
@@ -707,6 +715,12 @@ class LocalLibraryView extends HookConsumerWidget {
                               versionCount:
                                   grouped.versions[work.id]?.length ?? 1,
                               showName: grid.showNames,
+                              // 正方形や細かい並びでは、帯の文字が入らない
+                              look:
+                                  grid.square ||
+                                      (screenWidth - 48) / grid.columns < 84
+                                  ? null
+                                  : look,
                               // おすすめ順では、上からの順位を付ける
                               rank: sort.value == LocalSort.picks
                                   ? rankOf[work.id]
@@ -966,39 +980,15 @@ class GridIndexedList<T> extends StatelessWidget {
       labelOf: (row) => labelOf(items[row * columns]),
       itemBuilder: (context, row) {
         final start = row * columns;
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(
-            NoveltySpace.m,
-            NoveltySpace.s,
-            NoveltySpace.m,
-            NoveltySpace.s,
-          ),
-          child: IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (var c = 0; c < columns; c++)
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: NoveltySpace.s - 2,
-                      ),
-                      child: start + c < items.length
-                          ? (options.square
-                                ? AspectRatio(
-                                    aspectRatio: 1,
-                                    child: tileBuilder(
-                                      context,
-                                      items[start + c],
-                                    ),
-                                  )
-                                : tileBuilder(context, items[start + c]))
-                          : const SizedBox.shrink(),
-                    ),
-                  ),
-              ],
-            ),
-          ),
+        return ShelfRow(
+          columns: columns,
+          children: [
+            for (final item in items.skip(start).take(columns))
+              if (options.square)
+                AspectRatio(aspectRatio: 1, child: tileBuilder(context, item))
+              else
+                tileBuilder(context, item),
+          ],
         );
       },
     );
@@ -1083,9 +1073,13 @@ class _WorkGridTile extends ConsumerWidget {
     required this.showName,
     required this.onTap,
     required this.onLongPress,
+    this.look,
     this.rank,
     this.versionCount = 1,
   });
+
+  /// 見せ方。null なら、題名を絵に重ねるだけの小さな表紙。
+  final ShelfLook? look;
 
   final LocalWork work;
   final ReadingPosition? position;
@@ -1118,6 +1112,37 @@ class _WorkGridTile extends ConsumerWidget {
     );
     final finished = entry?.finished ?? false;
     final percent = '${((progress ?? 0) * 100).round()}%';
+    final shelfLook = look;
+    if (shelfLook != null) {
+      final rating = entry?.rating;
+      return ShelfCover(
+        look: shelfLook,
+        title: displayTitleOf(work.title),
+        author: author,
+        colorSeed: 'local:${author ?? ''}',
+        coverKey: CustomCovers.localKey(work.id),
+        rank: rank,
+        // 未読は読む時間、読みかけは進み具合
+        note: finished
+            ? '読了'
+            : pos != null
+            ? percent
+            : work.charCount > 0
+            ? aozoraShortTime(work.charCount)
+            : null,
+        mark: rating == null ? null : '★$rating',
+        thickness: bookThickness(work.charCount),
+        progress: finished || pos == null ? null : progress,
+        spoken: [
+          formatCharCount(work.charCount),
+          readingTimeLabel(work.charCount),
+          if (finished) '読了',
+          if (versionCount > 1) '$versionCount版',
+        ],
+        onTap: onTap,
+        onLongPress: onLongPress,
+      );
+    }
     return BookCover(
       title: displayTitleOf(work.title),
       colorSeed: 'local:${author ?? ''}',
@@ -1165,7 +1190,8 @@ class _LocalDisplayDialog extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final current = ref.read(settingsProvider).value;
-    final grid = useState(current?.localGridEnabled ?? false);
+    final look = ref.read(shelfLookProvider(ShelfPlace.local));
+    final grid = useState(look.isCover);
     final columns = useState((current?.localGridColumns ?? 3).clamp(2, 6));
     final showNames = useState(current?.localGridShowNames ?? true);
     final square = useState(current?.localGridSquare ?? false);
@@ -1229,6 +1255,11 @@ class _LocalDisplayDialog extends HookConsumerWidget {
         FilledButton(
           onPressed: () async {
             Navigator.pop(context);
+            if (grid.value != look.isCover) {
+              ref
+                  .read(shelfLookProvider(ShelfPlace.local).notifier)
+                  .select(grid.value ? ShelfLook.band : ShelfLook.list);
+            }
             try {
               await ref
                   .read(settingsProvider.notifier)

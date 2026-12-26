@@ -17,6 +17,7 @@ import 'package:flutter/material.dart';
 import 'package:novelty/covers/custom_covers.dart';
 import 'package:novelty/theme/novelty_design.dart';
 import 'package:novelty/utils/font_family.dart';
+import 'package:novelty/widgets/cover_title_size.dart';
 import 'package:novelty/widgets/motion.dart';
 
 /// 文庫本の縦横比（幅 ÷ 高さ）。
@@ -357,6 +358,7 @@ class BookCover extends StatelessWidget {
                         title: title,
                         author: authorText,
                         caption: captionValue,
+                        progress: progressValue,
                       )
                     : LayoutBuilder(
                         builder: (context, constraints) {
@@ -480,7 +482,11 @@ class _CaptionedCover extends StatelessWidget {
     required this.title,
     required this.author,
     required this.caption,
+    this.progress,
   });
+
+  /// 読んだ割合（0〜1。未読なら null）。
+  final double? progress;
 
   final Widget face;
   final Color band;
@@ -494,8 +500,28 @@ class _CaptionedCover extends StatelessWidget {
     final dim = Colors.white.withValues(alpha: 0.82);
     final small = theme.textTheme.labelSmall?.copyWith(color: dim, height: 1.4);
     final noteText = caption.note;
+    final progressValue = progress;
+    final read = progressValue == null
+        ? null
+        : LinearProgressIndicator(
+            minHeight: 3,
+            value: progressValue.clamp(0, 1),
+            color: const Color(0xFFF0D5A1),
+            backgroundColor: const Color(0x55000000),
+          );
     if (!caption.showBand) {
-      return AspectRatio(aspectRatio: bookCoverAspectRatio, child: face);
+      return AspectRatio(
+        aspectRatio: bookCoverAspectRatio,
+        child: read == null
+            ? face
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: face),
+                  read,
+                ],
+              ),
+      );
     }
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1.5,
@@ -504,6 +530,7 @@ class _CaptionedCover extends StatelessWidget {
         children: [
           // 帯の分を引いた、これまでの表紙の絵と同じ比率
           AspectRatio(aspectRatio: 0.86, child: face),
+          ?read,
           Expanded(
             child: DecoratedBox(
               decoration: BoxDecoration(
@@ -517,15 +544,20 @@ class _CaptionedCover extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        color: Colors.white,
-                        fontFamily: novelBodyFontFamily,
-                        fontWeight: FontWeight.w700,
-                        height: 1.3,
+                    ValueListenableBuilder(
+                      valueListenable: CoverTitleSize.current,
+                      builder: (context, size, _) => Text(
+                        title,
+                        maxLines: size.scale > 1 ? 3 : 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelLarge
+                            ?.copyWith(
+                              color: Colors.white,
+                              fontFamily: novelBodyFontFamily,
+                              fontWeight: FontWeight.w700,
+                              height: 1.3,
+                            )
+                            .apply(fontSizeFactor: size.scale),
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -591,7 +623,12 @@ class _CoverFace extends StatelessWidget {
   final bool dense;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: CoverTitleSize.current,
+    builder: (context, size, _) => _build(size.scale),
+  );
+
+  Widget _build(double scale) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
@@ -599,18 +636,30 @@ class _CoverFace extends StatelessWidget {
         final inset = (width * 0.075).clamp(3.0, 17.0);
         final contentWidth = math.max(0, width - inset * 2);
         final columns = width < 64 ? 1 : 2;
-        final titleWidth = contentWidth * 0.62;
+        // 大きくしても、左下の作者には重ねない
+        final titleWidth =
+            contentWidth *
+            (0.62 * scale).clamp(0.62, author == null ? 0.88 : 0.68);
         final roomy = math.min(
-          dense ? 14.0 : 26.0,
+          (dense ? 14.0 : 26.0) * scale,
           math.min(
             (titleWidth - (columns - 1) * 2) / columns / 1.08,
             (height - inset * 2) / 1.08,
           ),
-        ).clamp(5.0, 26.0);
-        // 題名が全部入る行数に合わせて縮める（元の7割まで）
-        final rows = (title.characters.length / columns).ceil();
+        ).clamp(5.0, 39.0);
+        // 題名が全部入る行数に合わせて縮める（元の7割まで。大きくしたいと
+        // 選んだ人には、入りきることより読みやすさを優先して8割まで）
+        // 4文字までの短い題名は、1文字だけ隣の列へ送らず1列に収める
+        final letters = title.characters.length;
+        final short = letters <= 4;
+        final least = short
+            ? 0.6
+            : scale > 1
+            ? 0.8
+            : 0.7;
+        final rows = short ? letters : (letters / columns).ceil();
         final titleSize = fitTitle && rows > 0
-            ? ((height - inset * 2) / rows / 1.09).clamp(roomy * 0.7, roomy)
+            ? ((height - inset * 2) / rows / 1.09).clamp(roomy * least, roomy)
             : roomy;
         final authorSize = (contentWidth * 0.15).clamp(7.0, 12.0);
         final authorText = author;

@@ -9,11 +9,12 @@ import 'package:novelty/providers/ranking_provider.dart';
 import 'package:novelty/router/router.dart';
 import 'package:novelty/sites/novel_site_registry.dart';
 import 'package:novelty/sites/novel_source.dart';
-import 'package:novelty/utils/settings_provider.dart';
 import 'package:novelty/widgets/edge_scrollbar.dart';
 import 'package:novelty/widgets/motion.dart';
 import 'package:novelty/widgets/novel_card.dart';
+import 'package:novelty/widgets/novel_cover_grid.dart';
 import 'package:novelty/widgets/novel_list_tile.dart';
+import 'package:novelty/widgets/shelf_look.dart';
 
 /// ランキングリストを表示するウィジェット。
 class RankingList extends HookConsumerWidget {
@@ -34,6 +35,7 @@ class RankingList extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // RankingNotifierから状態を取得
     final rankingState = ref.watch(rankingProvider(source, rankingType));
+    final look = ref.watch(shelfLookProvider(ShelfPlace.ranking));
 
     // スクロール通知を監視するためのリスナー
     final scrollController = useScrollController();
@@ -87,20 +89,26 @@ class RankingList extends HookConsumerWidget {
     if (rankingState.isLoading && rankingState.novels.isEmpty) {
       return KoneriLoading(
         skeleton: BookSkeleton(
-          grid:
-              ref.watch(
-                settingsProvider.select((s) => s.value?.rankingCardView),
-              ) ??
-              false,
+          grid: look != ShelfLook.list,
         ),
       );
     }
 
-    // カード表示（フォークで追加）
-    final cardView =
-        ref.watch(settingsProvider.select((s) => s.value?.rankingCardView)) ??
-        false;
-    if (cardView) {
+    // 表紙・カードの表示（フォークで追加）
+    if (look.isCover) {
+      return RefreshIndicator(
+        onRefresh: () =>
+            ref.read(rankingProvider(source, rankingType).notifier).refresh(),
+        child: NovelCoverGrid(
+          novels: rankingState.novels,
+          look: look,
+          controller: scrollController,
+          ranked: true,
+          loadingMore: rankingState.isLoadingMore,
+        ),
+      );
+    }
+    if (look == ShelfLook.story) {
       return RefreshIndicator(
         onRefresh: () async {
           await ref

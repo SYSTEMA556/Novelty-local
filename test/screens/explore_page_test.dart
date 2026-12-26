@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:novelty/aozora/aozora_catalog.dart';
 import 'package:novelty/aozora/aozora_index.dart';
 import 'package:novelty/aozora/aozora_providers.dart';
-import 'package:novelty/aozora/aozora_view.dart';
 import 'package:novelty/domain/ranking_filter_state.dart';
 import 'package:novelty/domain/search_state.dart';
 import 'package:novelty/local_library/data/local_library_models.dart';
@@ -14,6 +13,7 @@ import 'package:novelty/screens/explore_page.dart';
 import 'package:novelty/sites/novel_source.dart';
 import 'package:novelty/utils/settings_provider.dart';
 import 'package:novelty/widgets/book_cover.dart';
+import 'package:novelty/widgets/shelf_look.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -211,7 +211,7 @@ void main() {
       expect(find.byTooltip('本棚に入れる'), findsWidgets);
       expect(tester.takeException(), isNull);
 
-      Future<void> look(AozoraLook look) async {
+      Future<void> look(ShelfLook look) async {
         await tester.tap(find.byTooltip('見せ方'));
         await tester.pumpAndSettle();
         await tester.tap(find.text(look.label));
@@ -219,11 +219,11 @@ void main() {
         expect(tester.takeException(), isNull);
       }
 
-      await look(AozoraLook.quiet);
+      await look(ShelfLook.quiet);
       expect(find.byType(BookCover), findsWidgets);
-      await look(AozoraLook.plain);
+      await look(ShelfLook.plain);
       expect(find.byType(BookCover), findsWidgets);
-      await look(AozoraLook.list);
+      await look(ShelfLook.list);
       expect(find.byType(BookCover), findsNothing);
       expect(find.byType(ListTile), findsWidgets);
     });
@@ -292,7 +292,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('見せ方'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text(AozoraLook.list.label));
+      await tester.tap(find.text(ShelfLook.list.label));
       await tester.pumpAndSettle();
       double topOf(String title) => tester.getTopLeft(find.text(title)).dy;
       expect(topOf('一位の短編'), lessThan(topOf('二位の短編')));
@@ -302,7 +302,7 @@ void main() {
       // 見せ方を変えても、別のサイトから戻っても、条件は残る
       await tester.tap(find.byTooltip('見せ方'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text(AozoraLook.band.label));
+      await tester.tap(find.text(ShelfLook.band.label));
       await tester.pumpAndSettle();
       expect(find.byType(BookCover), findsNWidgets(3));
       await pick('小説家になろう');

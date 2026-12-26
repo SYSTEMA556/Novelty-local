@@ -8,6 +8,7 @@ import 'package:novelty/domain/library_filter_state.dart';
 import 'package:novelty/koneri_secrets/koneri_dialog.dart';
 import 'package:novelty/koneri_secrets/koneri_loading.dart';
 import 'package:novelty/local_library/ui/local_library_view.dart';
+import 'package:novelty/models/novel_info.dart';
 import 'package:novelty/models/novel_info_extension.dart';
 import 'package:novelty/models/novel_search_query.dart';
 import 'package:novelty/reading_records/ui/reading_record_tab.dart';
@@ -20,9 +21,12 @@ import 'package:novelty/sites/novel_source.dart';
 import 'package:novelty/theme/novelty_design.dart';
 import 'package:novelty/widgets/app_bar_source_dropdown.dart';
 import 'package:novelty/widgets/edge_scrollbar.dart';
+import 'package:novelty/widgets/motion.dart';
+import 'package:novelty/widgets/novel_cover_grid.dart';
 import 'package:novelty/widgets/novel_list_tile.dart';
 import 'package:novelty/widgets/ranking_filter_sheet.dart';
 import 'package:novelty/widgets/search_modal.dart';
+import 'package:novelty/widgets/shelf_look.dart';
 
 /// "ライブラリ"ページのウィジェット。
 class LibraryPage extends ConsumerWidget {
@@ -98,6 +102,43 @@ class LibraryPage extends ConsumerWidget {
       );
     }
 
+    final webLook = ref.watch(shelfLookProvider(ShelfPlace.web));
+
+    // ライブラリから外す前の確認（一覧でも表紙でも、長押しで出す）
+    void confirmRemove(NovelInfo novel) {
+      final workId = novel.workId ?? novel.ncode;
+      if (workId == null) return;
+      unawaited(
+        showDialog<void>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('削除の確認'),
+            content: Text('"${novel.title}"をライブラリから削除しますか？'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('キャンセル'),
+              ),
+              TextButton(
+                onPressed: () async {
+                  await ref
+                      .read(novelRepositoryProvider)
+                      .removeFromLibrary(novel.source, workId);
+                  if (context.mounted) {
+                    Navigator.pop(context);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('ライブラリから削除しました')),
+                    );
+                  }
+                },
+                child: const Text('削除'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     return DefaultTabController(
       length: 4,
       child: Builder(
@@ -138,70 +179,33 @@ class LibraryPage extends ConsumerWidget {
                               ),
                             );
                           }
+                          if (webLook.isCover) {
+                            return NovelCoverGrid(
+                              novels: [
+                                for (final novel in novels) novel.toModel(),
+                              ],
+                              look: webLook,
+                              onLongPress: confirmRemove,
+                            );
+                          }
                           return EdgeScrollbar(
                             builder: (context, controller) => ListView.builder(
                               controller: controller,
                               itemCount: novels.length,
                               itemBuilder: (context, index) {
-                                final novel = novels[index];
-
                                 // NovelListTileを使用するため、NovelInfoに変換
-                                final novelData = novel.toModel();
-
+                                final novel = novels[index].toModel();
                                 return NovelListTile(
-                                  item: novelData,
-                                  onLongPress: () {
-                                    unawaited(
-                                      showDialog<void>(
-                                        context: context,
-                                        builder: (context) => AlertDialog(
-                                          title: const Text('削除の確認'),
-                                          content: Text(
-                                            '"${novel.title}"をライブラリから削除しますか？',
-                                          ),
-                                          actions: [
-                                            TextButton(
-                                              onPressed: () =>
-                                                  Navigator.pop(context),
-                                              child: const Text('キャンセル'),
-                                            ),
-                                            TextButton(
-                                              onPressed: () async {
-                                                await ref
-                                                    .read(
-                                                      novelRepositoryProvider,
-                                                    )
-                                                    .removeFromLibrary(
-                                                      novel.source,
-                                                      novel.workId,
-                                                    );
-                                                if (context.mounted) {
-                                                  Navigator.pop(context);
-                                                  ScaffoldMessenger.of(
-                                                    context,
-                                                  ).showSnackBar(
-                                                    const SnackBar(
-                                                      content: Text(
-                                                        'ライブラリから削除しました',
-                                                      ),
-                                                    ),
-                                                  );
-                                                }
-                                              },
-                                              child: const Text('削除'),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    );
-                                  },
+                                  item: novel,
+                                  onLongPress: () => confirmRemove(novel),
                                 );
                               },
                             ),
                           );
                         },
-                        loading: () =>
-                            const KoneriLoading(),
+                        loading: () => KoneriLoading(
+                          skeleton: BookSkeleton(grid: webLook.isCover),
+                        ),
                         error: (err, stack) =>
                             Center(child: Text('Error: $err')),
                       ),
@@ -322,6 +326,7 @@ class LibraryPage extends ConsumerWidget {
                         );
                       },
                     ),
+                    const ShelfLookButton(place: ShelfPlace.web),
                     IconButton(
                       icon: const Icon(Icons.filter_list),
                       tooltip: 'Web小説を絞り込む',

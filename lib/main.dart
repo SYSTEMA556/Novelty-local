@@ -24,6 +24,7 @@ import 'package:novelty/services/backup_service.dart';
 import 'package:novelty/theme/novelty_design.dart';
 import 'package:novelty/utils/font_family.dart';
 import 'package:novelty/utils/settings_provider.dart';
+import 'package:novelty/widgets/cover_title_size.dart';
 import 'package:novelty/widgets/network_fallback_snackbar.dart';
 
 export 'package:novelty/database/database_initialization.dart';
@@ -47,6 +48,11 @@ Future<void> main() async {
     await CustomCovers.load();
   } on Object catch (error) {
     debugPrint('選んだ表紙を読み込めませんでした: $error');
+  }
+  try {
+    await CoverTitleSize.load();
+  } on Object catch (error) {
+    debugPrint('題名の大きさを読み込めませんでした: $error');
   }
 
   runApp(

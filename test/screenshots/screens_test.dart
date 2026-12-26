@@ -35,6 +35,7 @@ import 'package:novelty/local_library/data/local_library_store.dart';
 import 'package:novelty/local_library/meta/kanji_reader.dart';
 import 'package:novelty/local_library/ui/local_text_reader_page.dart';
 import 'package:novelty/local_library/ui/local_work_reader_page.dart';
+import 'package:novelty/models/novel_info.dart';
 import 'package:novelty/read_aloud/presynth/presynth.dart';
 import 'package:novelty/read_aloud/presynth/presynth_sheet.dart';
 import 'package:novelty/read_aloud/read_aloud_controller.dart';
@@ -57,8 +58,11 @@ import 'package:novelty/screens/settings/reader_settings_page.dart';
 import 'package:novelty/theme/novelty_design.dart';
 import 'package:novelty/utils/font_family.dart';
 import 'package:novelty/widgets/book_cover.dart';
+import 'package:novelty/widgets/cover_title_size.dart';
 import 'package:novelty/widgets/motion.dart';
 import 'package:novelty/widgets/novel_card.dart';
+import 'package:novelty/widgets/novel_cover_grid.dart';
+import 'package:novelty/widgets/shelf_look.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
@@ -1138,6 +1142,97 @@ void main() {
         },
       );
       timeDilation = 1;
+    });
+  }
+
+  screen('見せ方と題名の大きさ', (tester) async {
+    await shoot(
+      tester,
+      '68_look_sheet',
+      const LibraryPage(),
+      then: (t) async {
+        await t.tap(find.byTooltip('見せ方'));
+        await t.pump();
+      },
+    );
+  });
+
+  for (final (name, look) in [
+    ('63_local_band', 'band'),
+    ('64_local_quiet', 'quiet'),
+    ('65_local_plain', 'plain'),
+  ]) {
+    screen('手持ちの本 $name', (tester) async {
+      await shoot(
+        tester,
+        name,
+        const LibraryPage(),
+        prefs: {'shelf_look_local': look},
+        then: (t) async {
+          await tab(t, 'ローカル');
+          // 本棚の読み込み（本物の非同期）を待つ
+          for (var i = 0; i < 6; i++) {
+            await t.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 300)),
+            );
+            await t.pump(const Duration(milliseconds: 300));
+          }
+          await t.drag(find.text('すべての本'), const Offset(0, -420));
+          await t.pump(const Duration(seconds: 1));
+        },
+      );
+    });
+  }
+
+  for (final look in [ShelfLook.band, ShelfLook.plain]) {
+    screen('ランキングの表紙 ${look.name}', (tester) async {
+      await shoot(
+        tester,
+        '66_web_${look.name}',
+        Scaffold(
+          appBar: AppBar(title: const Text('見つける')),
+          body: NovelCoverGrid(
+            look: look,
+            ranked: true,
+            novels: [
+              for (final (i, (title, _, _, _)) in _RankingCards._items.indexed)
+                NovelInfo(
+                  workId: 'n$i',
+                  title: title,
+                  writer: '作者その${i + 1}',
+                  novelType: i == 3 ? 2 : 1,
+                  end: i.isEven ? 1 : 0,
+                  generalAllNo: (i + 1) * 47,
+                ),
+            ],
+          ),
+        ),
+      );
+    });
+  }
+
+  for (final size in [CoverTitleSize.small, CoverTitleSize.huge]) {
+    screen('題名の大きさ ${size.name}', (tester) async {
+      CoverTitleSize.current.value = size;
+      await shoot(
+        tester,
+        '67_title_${size.name}',
+        const LibraryPage(),
+        prefs: {'shelf_look_local': 'band'},
+        then: (t) async {
+          await tab(t, 'ローカル');
+          // 本棚の読み込み（本物の非同期）を待つ
+          for (var i = 0; i < 6; i++) {
+            await t.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 300)),
+            );
+            await t.pump(const Duration(milliseconds: 300));
+          }
+          await t.drag(find.text('すべての本'), const Offset(0, -420));
+          await t.pump(const Duration(seconds: 1));
+        },
+      );
+      CoverTitleSize.current.value = CoverTitleSize.normal;
     });
   }
 
